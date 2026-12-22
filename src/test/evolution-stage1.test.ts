@@ -6,7 +6,7 @@ import {
 } from "@/lib/cobra/evolution-config.server";
 import { loadEvolutionCredentials, dispatchEvolutionMessage } from "@/lib/cobra/evolution.server";
 import { sealIntegration } from "@/lib/cobra/integration-secrets.server";
-import { safeEvolutionConfig } from "@/lib/cobra/evolution-control.server";
+import { safeEvolutionConfig, evolutionApiBaseUrl, evolutionControl } from "@/lib/cobra/evolution-control.server";
 import { sendPaymentConfirmedWhatsAppOnce } from "@/lib/cobra/mercadopago.server";
 afterEach(() => {
   vi.restoreAllMocks();
@@ -32,6 +32,36 @@ function database(row: Record<string, unknown> | null, error: unknown = null, sa
   return { client: { from } as unknown as SupabaseClient, eq, from, chain, row: () => saved };
 }
 describe("Etapa 1: gravação e leitura Evolution por empresa", () => {
+  it("remove o painel Manager da URL de envio sem perder o prefixo do servidor", () => {
+    expect(evolutionApiBaseUrl("https://evolution.example/manager/")).toBe("https://evolution.example");
+    expect(evolutionApiBaseUrl("https://evolution.example/evo/manager")).toBe("https://evolution.example/evo");
+    expect(evolutionApiBaseUrl("https://evolution.example/evo")).toBe("https://evolution.example/evo");
+    expect(() => evolutionApiBaseUrl("https://evolution.example/manager?token=private")).toThrow();
+  });
+  it("salva e recupera a URL da API quando o operador informa o endereço do painel", async () => {
+    vi.stubEnv("CF_INTEGRATION_ENCRYPTION_KEY", "test-only-encryption");
+    const db = database(null);
+    const saved = await saveEvolutionConfiguration(db.client, "company-a", "operator-a", null, {
+      base_url: "https://evolution.example/manager",
+      selected_instance: "instance-a",
+      api_key: "test-only-key",
+      revision: 0,
+    });
+    expect(saved.base_url).toBe("https://evolution.example");
+    expect((await loadEvolutionCredentials(db.client, "company-a"))?.baseUrl).toBe("https://evolution.example");
+    const legacy = database({ ...saved, base_url: "https://evolution.example/manager" });
+    expect((await loadEvolutionCredentials(legacy.client, "company-a"))?.baseUrl).toBe("https://evolution.example");
+  });
+  it("verifica a instância fora do painel Manager sem enviar mensagens", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ instance: { instanceName: "instance-a", state: "open" } }),
+    );
+    await evolutionControl("https://evolution.example/manager", "instance-a", "test-only-key", "verify");
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      "https://evolution.example/instance/connectionState/instance-a",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
   it("não falha uma confirmação de pagamento quando o WhatsApp opcional está incompleto", async () => {
     const db = database(null);
     const fetch = vi.spyOn(globalThis, "fetch");

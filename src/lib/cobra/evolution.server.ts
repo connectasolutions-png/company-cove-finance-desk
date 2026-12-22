@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateEvolutionConfiguration } from "./evolution-config.server";
 import { ResponseError } from "./supabase.server";
-import { safeEvolutionUrl } from "./evolution-control.server";
+import { evolutionApiBaseUrl } from "./evolution-control.server";
 import { openIntegration } from "./integration-secrets.server";
 import {
   clampAntiBanSettings,
@@ -52,7 +52,7 @@ export async function loadEvolutionCredentials(
   if (!apiKey) throw new ResponseError("Salve novamente o token ou a API Key desta empresa.", 400);
 
   return {
-    baseUrl: String(data.base_url).replace(/\/+$/, ""),
+    baseUrl: evolutionApiBaseUrl(String(data.base_url)),
     apiKey,
     selectedInstance: String(data.selected_instance ?? ""),
     settings: clampAntiBanSettings(data as Partial<AntiBanSettings>),
@@ -102,7 +102,7 @@ export async function listEvolutionInstances(
     profileName: string;
   }>
 > {
-  const base = safeEvolutionUrl(baseUrl);
+  const base = evolutionApiBaseUrl(baseUrl);
   const resp = await fetch(`${base}/instance/fetchInstances`, {
     method: "GET",
     redirect: "error",

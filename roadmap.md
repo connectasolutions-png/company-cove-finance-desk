@@ -27,3 +27,8 @@
 
 - [ ] Proprietário: configurar a empresa correta com credenciais reais e confirmar conexão/QR no servidor Evolution; nenhum envio real executado.
 - [x] Proprietário informou os cinco planos, preços e condições; apresentação pública atualizada sem ativar contratação ou pagamentos.
+
+## Correção do erro 404 no WhatsApp
+- [x] Confirmar a causa: URL da empresa apontava para /manager, o painel web, em vez da API.
+- [x] Corrigir o endereço salvo e normalizar o endereço do painel nos serviços Evolution.
+- [x] 26 testes pontuais passaram; consulta na tela encontrou cobrancasolutions com estado open, sem gerar cobranças ou enviar mensagens.

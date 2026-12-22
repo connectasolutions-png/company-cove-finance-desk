@@ -30,6 +30,12 @@ export function safeEvolutionUrl(value: string) {
     throw new ResponseError("Use uma URL HTTPS pública, sem credenciais ou parâmetros.", 400);
   return result.normalized;
 }
+export function evolutionApiBaseUrl(value: string) {
+  const url = new URL(safeEvolutionUrl(value));
+  // The Manager is a web UI, not an API prefix. Preserve reverse-proxy prefixes.
+  url.pathname = url.pathname.replace(/\/manager\/?$/i, "").replace(/\/+$/, "");
+  return url.toString().replace(/\/+$/, "");
+}
 export function safeEvolutionConfig(row: Record<string, unknown> | null) {
   return {
     base_url: String(row?.base_url ?? ""),
@@ -50,7 +56,7 @@ export async function evolutionControl(
   credential: string,
   action: string,
 ) {
-  const base = safeEvolutionUrl(baseUrl);
+  const base = evolutionApiBaseUrl(baseUrl);
   if (!instance || !credential)
     throw new ResponseError("Salve o nome da instância e uma credencial antes de verificar.", 400);
   const endpoint =

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sealIntegration, openIntegration } from "./integration-secrets.server";
-import { safeEvolutionUrl, evolutionControl } from "./evolution-control.server";
+import { safeEvolutionUrl, evolutionApiBaseUrl, evolutionControl } from "./evolution-control.server";
 import { ResponseError } from "./supabase.server";
 
 export function validateEvolutionConfiguration(row: Record<string, unknown> | null) {
@@ -43,7 +43,7 @@ export async function saveEvolutionConfiguration(
   const values: Record<string, unknown> = {
     ...extras,
     [field]: target,
-    base_url: base ? safeEvolutionUrl(base) : "",
+    base_url: base ? evolutionApiBaseUrl(base) : "",
     selected_instance: instance,
     webhook_url: webhook,
     api_key_ciphertext: existing?.api_key_ciphertext ?? "",

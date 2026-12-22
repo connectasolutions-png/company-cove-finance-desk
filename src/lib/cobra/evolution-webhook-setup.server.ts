@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { safeEvolutionUrl } from "./evolution-control.server";
+import { evolutionApiBaseUrl } from "./evolution-control.server";
 import { openIntegration } from "./integration-secrets.server";
 import { ResponseError } from "./supabase.server";
 const callbackOrigin = "https://project--4c418358-5c00-42fc-8911-45a03fd11d02.lovable.app";
@@ -15,7 +15,7 @@ export async function installEvolutionWebhook(admin: SupabaseClient, workspaceId
   if (config.error || company.error || !config.data || !company.data)
     throw new ResponseError("Configuração da empresa não encontrada.", 400);
   const c = config.data;
-  const base = safeEvolutionUrl(c.base_url);
+  const base = evolutionApiBaseUrl(c.base_url);
   const credential = await openIntegration(String(c.auth_token_ciphertext || c.api_key_ciphertext));
   if (!credential || !c.selected_instance)
     throw new ResponseError("Salve a credencial e a instância primeiro.", 400);
