@@ -1,4 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validateEvolutionConfiguration } from "./evolution-config.server";
+import { ResponseError } from "./supabase.server";
+import { safeEvolutionUrl } from "./evolution-control.server";
 import { openIntegration } from "./integration-secrets.server";
 import {
   clampAntiBanSettings,
@@ -21,16 +24,32 @@ export interface EvolutionCredentials {
 export async function loadEvolutionCredentials(
   admin: SupabaseClient,
   workspaceId: string,
+  requireInstance = true,
 ): Promise<EvolutionCredentials | null> {
-  const { data } = await admin
+  const { data, error } = await admin
     .from("cf_evolution_config")
     .select("*")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  if (!data || !data.base_url || !(data.auth_token_ciphertext || data.api_key_ciphertext)) return null;
-  const apiKey = await openIntegration(String(data.auth_token_ciphertext || data.api_key_ciphertext));
-  if (!apiKey) return null;
+  if (error)
+    throw new ResponseError(
+      "Não foi possível consultar a configuração Evolution desta empresa. Tente novamente.",
+      500,
+    );
+  validateEvolutionConfiguration(
+    requireInstance ? data : { ...data, selected_instance: "discovery" },
+  );
+  let apiKey: string;
+  try {
+    apiKey = await openIntegration(String(data.auth_token_ciphertext || data.api_key_ciphertext));
+  } catch {
+    throw new ResponseError(
+      "Não foi possível recuperar a credencial protegida. Salve novamente o token ou a API Key desta empresa.",
+      400,
+    );
+  }
+  if (!apiKey) throw new ResponseError("Salve novamente o token ou a API Key desta empresa.", 400);
 
   return {
     baseUrl: String(data.base_url).replace(/\/+$/, ""),
@@ -83,18 +102,18 @@ export async function listEvolutionInstances(
     profileName: string;
   }>
 > {
-  const urlCheck = validateSafeExternalUrl(baseUrl);
-  if (!urlCheck.valid) {
-    throw new Error(urlCheck.error || "URL Evolution inválida.");
-  }
-  const resp = await fetch(`${urlCheck.normalized}/instance/fetchInstances`, {
+  const base = safeEvolutionUrl(baseUrl);
+  const resp = await fetch(`${base}/instance/fetchInstances`, {
     method: "GET",
     redirect: "error",
     headers: { apikey: apiKey, Accept: "application/json" },
     signal: AbortSignal.timeout(12_000),
   });
   if (!resp.ok) {
-    throw new Error(`Evolution API retornou HTTP ${resp.status}. Verifique as credenciais e a instância.`);
+    throw new ResponseError(
+      `Evolution API retornou HTTP ${resp.status}. Verifique as credenciais e a instância.`,
+      502,
+    );
   }
   const rawJson = await resp.json();
   const rawList = Array.isArray(rawJson)
@@ -161,7 +180,22 @@ export async function dispatchEvolutionMessage(params: {
     };
   }
 
-  const creds = await loadEvolutionCredentials(params.admin, params.workspaceId);
+  let creds: EvolutionCredentials | null;
+  try {
+    creds = await loadEvolutionCredentials(params.admin, params.workspaceId);
+  } catch (err) {
+    return {
+      ok: false,
+      status: "failed",
+      messageId: null,
+      phoneSanitized: phoneCheck.sanitized,
+      attempts: 0,
+      error:
+        err instanceof ResponseError
+          ? err.message
+          : "Não foi possível recuperar a configuração da empresa.",
+    };
+  }
   if (!creds || !creds.selectedInstance) {
     return {
       ok: false,
@@ -265,6 +299,7 @@ export async function dispatchEvolutionMessage(params: {
     try {
       let mediaResp = await fetch(mediaUrl, {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json", apikey: creds.apiKey },
         body: JSON.stringify({
           number: phoneCheck.sanitized,
@@ -282,6 +317,7 @@ export async function dispatchEvolutionMessage(params: {
         if (mediaResp.status === 400 && /mediaMessage|options|property/i.test(errBody)) {
           mediaResp = await fetch(mediaUrl, {
             method: "POST",
+            redirect: "error",
             headers: { "Content-Type": "application/json", apikey: creds.apiKey },
             body: JSON.stringify({
               number: phoneCheck.sanitized,
@@ -297,7 +333,7 @@ export async function dispatchEvolutionMessage(params: {
             signal: AbortSignal.timeout(12_000),
           });
         } else {
-          mediaError = `sendMedia HTTP ${mediaResp.status}: ${errBody.slice(0, 140)}`;
+          mediaError = `Falha no envio de imagem (HTTP ${mediaResp.status}). Verifique a instância e a credencial.`;
         }
       }
 
@@ -305,14 +341,11 @@ export async function dispatchEvolutionMessage(params: {
         mediaSent = true;
         mediaError = "";
       } else if (!mediaError) {
-        const errTxt = await mediaResp.text().catch(() => "");
-        mediaError = `sendMedia HTTP ${mediaResp.status}: ${errTxt.slice(0, 140)}`;
+        mediaError = `Falha no envio de imagem (HTTP ${mediaResp.status}). Verifique a instância e a credencial.`;
       }
     } catch (err) {
       mediaError =
-        err instanceof Error
-          ? `sendMedia: ${err.message.slice(0, 140)}`
-          : "Falha de rede no sendMedia";
+        err instanceof Error ? "Falha de rede no envio de imagem." : "Falha de rede no sendMedia";
     }
   }
 
@@ -333,6 +366,7 @@ export async function dispatchEvolutionMessage(params: {
 
       let resp = await fetch(textEndpoint, {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json", apikey: creds.apiKey },
         body: JSON.stringify(v2Payload),
         signal: AbortSignal.timeout(12_000),
@@ -343,6 +377,7 @@ export async function dispatchEvolutionMessage(params: {
         if (resp.status === 400 && /textMessage|options|property/i.test(errBody)) {
           resp = await fetch(textEndpoint, {
             method: "POST",
+            redirect: "error",
             headers: { "Content-Type": "application/json", apikey: creds.apiKey },
             body: JSON.stringify({
               number: phoneCheck.sanitized,
@@ -352,19 +387,20 @@ export async function dispatchEvolutionMessage(params: {
             signal: AbortSignal.timeout(12_000),
           });
         } else {
-          lastError = `HTTP ${resp.status}: ${errBody.slice(0, 140)}`;
+          lastError = `Evolution API retornou HTTP ${resp.status}. Verifique a instância e a credencial.`;
         }
       }
 
       if (resp.ok) {
         sentOk = true;
       } else if (!lastError) {
-        const errTxt = await resp.text().catch(() => "");
-        lastError = `HTTP ${resp.status}: ${errTxt.slice(0, 140)}`;
+        lastError = `Evolution API retornou HTTP ${resp.status}. Verifique a instância e a credencial.`;
       }
     } catch (err) {
       lastError =
-        err instanceof Error ? err.message.slice(0, 140) : "Falha de rede na Evolution API";
+        err instanceof Error
+          ? "Falha de rede na Evolution API. Verifique o servidor."
+          : "Falha de rede na Evolution API";
     }
 
     if (!sentOk && attempts < maxRetries) {
@@ -380,6 +416,7 @@ export async function dispatchEvolutionMessage(params: {
     try {
       const followResp = await fetch(textEndpoint, {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json", apikey: creds.apiKey },
         body: JSON.stringify({
           number: phoneCheck.sanitized,
@@ -392,6 +429,7 @@ export async function dispatchEvolutionMessage(params: {
         if (followResp.status === 400 && /textMessage|options|property/i.test(errBody)) {
           await fetch(textEndpoint, {
             method: "POST",
+            redirect: "error",
             headers: { "Content-Type": "application/json", apikey: creds.apiKey },
             body: JSON.stringify({
               number: phoneCheck.sanitized,

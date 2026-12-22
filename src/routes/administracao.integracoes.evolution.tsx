@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { adminRequest, type EvolutionAdminConfig, type AdminList } from "@/services/admin";
-import QRCode from "qrcode";
+import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
+import { useApp } from "@/context/AppContext";
 export const Route = createFileRoute("/administracao/integracoes/evolution")({
   validateSearch: (s: Record<string, unknown>): { workspace_id?: string; page?: number } => ({
     workspace_id: typeof s.workspace_id === "string" ? s.workspace_id : undefined,
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/administracao/integracoes/evolution")({
 });
 function EvolutionPage() {
   const { workspace_id, page = 1 } = Route.useSearch();
+  const { workspace } = useApp();
   const companies = useQuery({
     queryKey: ["admin", "companies", page],
     queryFn: () => adminRequest<AdminList>("companies", { page }),
@@ -39,6 +41,23 @@ function EvolutionPage() {
       <p className="text-muted-foreground">
         Evolution 2.x · Credenciais protegidas no servidor · Nenhuma mensagem é enviada nesta área.
       </p>
+      {!workspace_id && (
+        <div role="status" className="cf-card-subtle p-4 space-y-2">
+          <p>
+            <strong>Você está no ambiente global.</strong> Salvar aqui não configura o WhatsApp da
+            sua empresa. Para enviar mensagens, configure o ambiente da empresa.
+          </p>
+          {workspace && (
+            <Link
+              to="/administracao/integracoes/evolution"
+              search={{ workspace_id: workspace.id }}
+              className="cf-btn-primary inline-flex px-4 py-2"
+            >
+              Configurar minha empresa
+            </Link>
+          )}
+        </div>
+      )}
       <section className="cf-card p-5 space-y-3">
         <h2 className="font-bold">Escolha o ambiente</h2>
         <div className="flex flex-wrap gap-2">
@@ -110,7 +129,7 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
   const values = draft ?? q.data ?? { base_url: "", selected_instance: "", webhook_url: "" };
   const save = useMutation({
     mutationFn: () =>
-      adminRequest("evolution", {
+      adminRequest<EvolutionAdminConfig>("evolution", {
         method: "PUT",
         workspaceId,
         body: {
@@ -122,7 +141,8 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
           revision: q.data?.revision ?? 0,
         },
       }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      qc.setQueryData(["admin", "evolution", workspaceId], saved);
       setApiKey("");
       setToken("");
       setDraft(null);
@@ -130,8 +150,17 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
       setResult("Configuração salva. Verifique a conexão para obter o estado real.");
       qc.invalidateQueries({ queryKey: ["admin"] });
     },
+    onMutate: () => {
+      setResult("");
+      setQr(null);
+    },
+    onError: () => setResult(""),
   });
   const control = useMutation({
+    onMutate: () => {
+      setResult("");
+      setQr(null);
+    },
     mutationFn: (action: string) =>
       adminRequest<{ state: string; qr_code: string | null }>(action, {
         method: "POST",
@@ -221,6 +250,7 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
             </div>
           </div>
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               save.mutate();
@@ -336,35 +366,12 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
             <p role="alert">{save.error?.message ?? control.error?.message}</p>
           )}
           {result && <p role="status">{result}</p>}
-          {qr && <PairingQR code={qr} />}
+          <Link to="/administracao" search={{ section: "audit" }} className="text-sm underline">
+            Ver histórico de tentativas e alterações
+          </Link>
+          {qr && <EvolutionPairingQR code={qr} />}
         </>
       )}
     </section>
-  );
-}
-function PairingQR({ code }: { code: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    if (canvas.current)
-      QRCode.toCanvas(canvas.current, code, { width: 256, margin: 2 }).catch(() => setError(true));
-  }, [code]);
-  return (
-    <div className="cf-card-subtle p-5">
-      <h3 className="font-bold">Conectar WhatsApp</h3>
-      <p className="text-sm">
-        Escaneie com o WhatsApp. O código fica apenas nesta tela e pode expirar.
-      </p>
-      {error ? (
-        <p role="alert">Não foi possível exibir o QR Code.</p>
-      ) : (
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-label="QR Code para conectar a instância WhatsApp"
-          className="mt-3 max-w-full"
-        />
-      )}
-    </div>
   );
 }

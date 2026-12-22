@@ -1,7 +1,20 @@
+import demoScreen from "@/assets/connect-finance-demo.asset.json";
 import { ForgotPassword } from "./ForgotPassword";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { ArrowRight, CheckCircle2, Moon, PlayCircle, Sun } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Moon,
+  PlayCircle,
+  Sun,
+  CreditCard,
+  Wallet,
+  Users,
+  CalendarDays,
+  Workflow,
+  ShieldCheck,
+} from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { isReducedMotion, MOTION_DURATION, MOTION_EASE, q } from "../utils/motionConfig";
 
@@ -17,6 +30,14 @@ export const LoginPage: React.FC = () => {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const openAccess = (next: "login" | "signup") => {
+    setMode(next);
+    setError(null);
+    setInfoMessage(null);
+    document
+      .getElementById("acesso")
+      ?.scrollIntoView({ behavior: isReducedMotion() ? "instant" : "smooth", block: "center" });
+  };
 
   useLayoutEffect(() => {
     if (isReducedMotion() || !containerRef.current) return;
@@ -75,7 +96,7 @@ export const LoginPage: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="min-h-screen flex flex-col justify-between px-4 py-6 md:px-10 md:py-8"
+      className="cf-public min-h-screen px-5 py-6 md:px-10 md:py-8"
       style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}
     >
       {/* Topo discreto e amigável */}
@@ -87,19 +108,35 @@ export const LoginPage: React.FC = () => {
           >
             CF
           </span>
-          <span className="font-display font-bold text-lg tracking-tight">Connect Finance 2.0</span>
+          <span className="font-display font-bold text-lg tracking-tight">Connect Finance</span>
         </div>
 
+        <nav
+          aria-label="Navegação institucional"
+          className="hidden lg:flex items-center gap-6 text-sm font-semibold"
+        >
+          <a href="#beneficios">Benefícios</a>
+          <a href="#funcionalidades">Funcionalidades</a>
+          <a href="#demonstracao">Demonstração</a>
+          <a href="#planos">Planos</a>
+        </nav>
         <div className="flex items-center gap-3">
           <a
             href="/guia.html"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm font-medium hover:underline"
+            className="hidden sm:inline text-sm font-medium hover:underline"
             style={{ color: "var(--ink-2)" }}
           >
             Guia de Uso
           </a>
+          <button
+            type="button"
+            onClick={() => openAccess("login")}
+            className="cf-btn-secondary px-3 py-2 text-sm"
+          >
+            Acessar
+          </button>
           <button
             type="button"
             onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
@@ -113,80 +150,57 @@ export const LoginPage: React.FC = () => {
       </header>
 
       {/* Conteúdo central em 2 colunas equilibradas */}
-      <main className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center my-8">
-        {/* Coluna Editorial Esquerda — Benefícios em linguagem humana */}
-        <div className="lg:col-span-6 space-y-6" data-login-anim>
-          <div className="space-y-3">
-            <p className="cf-eyebrow" style={{ color: "var(--accent)" }}>
-              Gestão de Cobranças & Relacionamento · Editorial Console
-            </p>
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.06] tracking-[-0.025em]">
-              Receba em dia com cobranças PIX enviadas direto no WhatsApp.
-            </h1>
-            <p className="text-base leading-relaxed max-w-xl" style={{ color: "var(--ink-2)" }}>
-              Reúna clientes, cobranças com QR Code, fluxo de caixa, oportunidades comerciais e
-              agenda de retornos em um único espaço simples de operar.
-            </p>
-          </div>
-
-          {/* Mini preview Noir editorial */}
-          <div className="cf-card-noir p-4 sm:p-5 max-w-lg flex items-center justify-between gap-4">
-            <div>
-              <p className="cf-eyebrow" style={{ color: "rgba(244,244,240,0.56)" }}>
-                Conciliação Automática PIX
-              </p>
-              <p className="font-display text-2xl font-bold mt-1 text-white">
-                QR Code + Copia e Cola
-              </p>
-              <p className="text-xs mt-1" style={{ color: "rgba(244,244,240,0.68)" }}>
-                Mercado Pago + Evolution API em tempo real
-              </p>
-            </div>
-            <span
-              className="px-3 py-1 rounded-full text-xs font-bold shrink-0"
-              style={{ backgroundColor: "var(--lime)", color: "var(--lime-ink)" }}
+      <main className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center my-14 lg:my-24">
+        <div className="lg:col-span-7 space-y-7 min-w-0" data-login-anim>
+          <p className="cf-public-kicker">
+            <span /> FINANÇAS NO FLUXO CERTO
+          </p>
+          <h1 className="cf-public-title font-display">
+            Sua gestão financeira <span>automatizada.</span>
+            <br />
+            Do vencimento ao recebimento.
+          </h1>
+          <p className="text-lg leading-relaxed max-w-xl" style={{ color: "var(--ink-2)" }}>
+            Menos tarefas repetitivas. Mais clareza para cuidar do seu negócio. Clientes, cobranças
+            PIX e relacionamento em um só lugar.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => openAccess("signup")}
+              className="cf-btn-primary px-6 py-3.5 inline-flex items-center gap-2 font-semibold"
             >
-              Ao vivo
-            </span>
-          </div>
-
-          <ul className="space-y-3 pt-1">
-            {[
-              "Envie QR Code e chave PIX Copia e Cola automaticamente para seus clientes no WhatsApp",
-              "Acompanhe entradas, saídas e recebimentos em tempo real sem planilhas manuais",
-              "Organize leads no funil comercial e conecte agendamentos aos seus clientes",
-            ].map((benefit) => (
-              <li
-                key={benefit}
-                className="flex items-start gap-2.5 text-sm"
-                style={{ color: "var(--ink-2)" }}
-              >
-                <CheckCircle2
-                  className="w-4 h-4 mt-0.5 shrink-0"
-                  style={{ color: "var(--good)" }}
-                />
-                <span>{benefit}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="pt-2">
+              Criar minha empresa <ArrowRight className="size-4" />
+            </button>
             <button
               type="button"
               onClick={enterDemoMode}
-              className="cf-btn-secondary px-5 py-3 text-sm inline-flex items-center gap-2.5"
+              className="cf-btn-secondary px-5 py-3.5 inline-flex items-center gap-2"
             >
-              <PlayCircle className="w-4 h-4" style={{ color: "var(--accent)" }} />
+              <PlayCircle className="size-4" />
               Explorar Demonstração Interativa
             </button>
-            <p className="text-xs mt-2" style={{ color: "var(--ink-3)" }}>
-              Conheça todos os módulos agora mesmo com dados de exemplo, sem precisar criar conta.
-            </p>
+          </div>
+          <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+            Demonstração com dados de exemplo. Nenhuma cobrança ou mensagem real é enviada.
+          </p>
+          <div className="cf-public-flow">
+            <span>
+              01 <strong>Organize</strong>
+            </span>
+            <ArrowRight className="size-4" />
+            <span>
+              02 <strong>Acompanhe</strong>
+            </span>
+            <ArrowRight className="size-4" />
+            <span>
+              03 <strong>Receba</strong>
+            </span>
           </div>
         </div>
 
         {/* Coluna Direita — Card de Login / Cadastro de Workspace */}
-        <div className="lg:col-span-6 w-full max-w-md lg:ml-auto" data-login-anim>
+        <div id="acesso" className="lg:col-span-5 w-full max-w-md lg:ml-auto" data-login-anim>
           <div className="cf-card p-6 sm:p-7 space-y-5">
             {/* Segmented Tab */}
             <div
@@ -232,7 +246,7 @@ export const LoginPage: React.FC = () => {
               <p className="text-sm mt-1" style={{ color: "var(--ink-3)" }}>
                 {mode === "login"
                   ? "Entre com seu e-mail e senha para gerenciar suas cobranças."
-                  : "Comece gratuitamente organizando clientes, cobranças e finanças."}
+                  : "Organize clientes, cobranças e finanças no espaço da sua empresa."}
               </p>
             </div>
 
@@ -364,12 +378,233 @@ export const LoginPage: React.FC = () => {
         </div>
       </main>
 
-      <footer
-        className="w-full max-w-6xl mx-auto text-xs flex flex-wrap items-center justify-between gap-2 pt-4"
-        style={{ color: "var(--ink-3)" }}
-      >
-        <span>Connect Finance 2.0 · Gestão Financeira e Cobranças Inteligentes</span>
-        <span>Privacidade e segurança para o seu negócio</span>
+      <section id="beneficios" className="cf-public-section max-w-6xl mx-auto">
+        <p className="cf-public-kicker">MAIS CONTROLE. MENOS COMPLEXIDADE.</p>
+        <div className="grid md:grid-cols-2 gap-5 items-end mb-8">
+          <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+            Sua operação organizada.
+            <br />
+            Seu tempo de volta.
+          </h2>
+          <p style={{ color: "var(--ink-2)" }}>
+            Conecte o que acontece antes, durante e depois do recebimento, sem perder o histórico do
+            seu cliente.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-3 gap-5">
+          {[
+            [
+              "01",
+              "Uma visão que faz sentido",
+              "Acompanhe cobranças, vencimentos e movimentações financeiras em um painel central.",
+            ],
+            [
+              "02",
+              "Relacionamento no contexto",
+              "Mantenha clientes, oportunidades e próximos contatos conectados à sua operação.",
+            ],
+            [
+              "03",
+              "Rotinas mais inteligentes",
+              "Configure lembretes e integrações para reduzir trabalho repetitivo. Ativação depende dos serviços conectados.",
+            ],
+          ].map(([n, title, text]) => (
+            <article key={n} className="cf-card p-6">
+              <p className="cf-public-number font-mono-num">{n}</p>
+              <h3 className="text-xl font-bold mt-6 mb-3">{title}</h3>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--ink-2)" }}>
+                {text}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section id="funcionalidades" className="cf-public-section max-w-6xl mx-auto">
+        <p className="cf-public-kicker">DO PRIMEIRO CONTATO AO RECEBIMENTO</p>
+        <h2 className="font-display text-3xl sm:text-4xl font-bold mb-8">
+          Tudo conectado ao seu financeiro.
+        </h2>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-9">
+          {[
+            [
+              CreditCard,
+              "Cobranças PIX",
+              "Organize vencimentos, QR Code e PIX Copia e Cola com integração Mercado Pago.",
+            ],
+            [
+              Wallet,
+              "Visão financeira",
+              "Consulte entradas, saídas e o fluxo de caixa para acompanhar sua operação.",
+            ],
+            [
+              Users,
+              "Clientes e CRM",
+              "Centralize seus contatos e acompanhe oportunidades em cada etapa do funil.",
+            ],
+            [
+              CalendarDays,
+              "Agenda conectada",
+              "Organize compromissos, retornos e próximos passos com seus clientes.",
+            ],
+            [
+              Workflow,
+              "Automação e WhatsApp",
+              "Configure mensagens e lembretes com sua instância Evolution API 2.x.",
+            ],
+            [
+              ShieldCheck,
+              "Ambientes separados",
+              "Cada empresa mantém seus próprios dados, acessos e configurações.",
+            ],
+          ].map(([Icon, title, text]) => {
+            const FeatureIcon = Icon as typeof CreditCard;
+            return (
+              <article key={String(title)} className="flex gap-4">
+                <div className="cf-public-icon">
+                  <FeatureIcon className="size-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg mb-2">{String(title)}</h3>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--ink-2)" }}>
+                    {String(text)}
+                  </p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+      <section id="demonstracao" className="cf-public-section max-w-6xl mx-auto">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] gap-10 items-center">
+          <div>
+            <p className="cf-public-kicker">VEJA POR DENTRO</p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold mb-5">
+              Clareza para decidir.
+              <br />
+              Simplicidade para agir.
+            </h2>
+            <p className="leading-relaxed mb-6" style={{ color: "var(--ink-2)" }}>
+              Esta é uma tela real do Connect Finance, capturada no modo demonstração. Explore os
+              módulos e conheça a experiência antes de criar sua conta.
+            </p>
+            <button
+              type="button"
+              onClick={enterDemoMode}
+              className="cf-btn-primary px-5 py-3 inline-flex items-center gap-2"
+            >
+              Conhecer o painel <ArrowRight className="size-4" />
+            </button>
+            <p className="text-xs mt-3" style={{ color: "var(--ink-3)" }}>
+              Os valores e contatos da captura são ilustrativos.
+            </p>
+          </div>
+          <figure className="cf-public-screen">
+            <div className="cf-public-screen-bar">
+              <span />
+              <span />
+              <span />
+              <strong>Connect Finance · Demonstração</strong>
+            </div>
+            <img
+              src={demoScreen.url}
+              alt="Tela real do painel Connect Finance no modo demonstração, com dados ilustrativos"
+              width={1280}
+              height={1800}
+              loading="lazy"
+            />
+            <figcaption className="p-3 text-xs text-center" style={{ color: "var(--ink-3)" }}>
+              Painel real do sistema · dados de exemplo
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="planos" className="cf-public-section max-w-6xl mx-auto">
+        <div className="cf-public-plan grid md:grid-cols-2 gap-8 items-center p-7 sm:p-12">
+          <div>
+            <p className="cf-public-kicker">PLANOS E CONDIÇÕES</p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold mb-5">
+              Uma solução para a sua operação.
+            </h2>
+            <p style={{ color: "var(--ink-2)" }}>
+              Conheça as funcionalidades na demonstração. Os planos e condições comerciais serão
+              apresentados aqui quando estiverem definidos.
+            </p>
+          </div>
+          <div className="space-y-5">
+            <ul className="space-y-3">
+              {[
+                "Gestão de clientes e cobranças",
+                "Financeiro, CRM e agenda",
+                "Configuração de integrações por empresa",
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-3">
+                  <CheckCircle2 className="size-4 shrink-0" style={{ color: "var(--good)" }} />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => openAccess("signup")}
+              className="cf-btn-primary px-5 py-3"
+            >
+              Criar minha conta
+            </button>
+            <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+              O cadastro não realiza cobranças nesta página.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="perguntas" className="cf-public-section max-w-3xl mx-auto">
+        <p className="cf-public-kicker">SEM DÚVIDAS NO CAMINHO</p>
+        <h2 className="font-display text-3xl sm:text-4xl font-bold mb-8">Perguntas frequentes</h2>
+        {[
+          [
+            "Posso conhecer o sistema antes de criar uma conta?",
+            "Sim. A demonstração interativa permite navegar pelas telas reais com dados de exemplo, sem enviar mensagens ou movimentar dinheiro.",
+          ],
+          [
+            "Como funcionam as integrações?",
+            "Você configura suas credenciais Mercado Pago e sua instância Evolution API por empresa. A conexão precisa ser verificada e os serviços externos precisam estar disponíveis.",
+          ],
+          [
+            "A configuração global ativa o WhatsApp da minha empresa?",
+            "Não. O envio utiliza a configuração da própria empresa. Em Administração → Integrações, selecione a empresa correta antes de salvar.",
+          ],
+          [
+            "Como crio a conta da minha empresa?",
+            "Use Criar minha empresa, preencha o cadastro existente e confirme o e-mail recebido. Depois, entre com seu e-mail e senha.",
+          ],
+          [
+            "Onde encontro os preços?",
+            "As condições comerciais ainda precisam ser definidas para esta apresentação. Não há contratação ou pagamento automático nesta página.",
+          ],
+        ].map(([title, text]) => (
+          <details key={title} className="cf-public-faq">
+            <summary className="font-semibold cursor-pointer py-5">{title}</summary>
+            <p className="pb-5 text-sm leading-relaxed" style={{ color: "var(--ink-2)" }}>
+              {text}
+            </p>
+          </details>
+        ))}
+      </section>
+      <footer className="w-full max-w-6xl mx-auto cf-public-footer flex flex-wrap items-center justify-between gap-6">
+        <div>
+          <strong className="font-display text-lg">Connect Finance</strong>
+          <p className="text-xs mt-2" style={{ color: "var(--ink-3)" }}>
+            Gestão financeira, cobranças e relacionamento em um só lugar.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-5 text-sm">
+          <a href="#perguntas">Perguntas frequentes</a>
+          <a href="/guia.html" target="_blank" rel="noopener noreferrer">
+            Guia de uso
+          </a>
+          <button type="button" onClick={() => openAccess("login")}>
+            Acessar minha conta
+          </button>
+        </div>
       </footer>
     </div>
   );

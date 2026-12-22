@@ -160,6 +160,13 @@ export interface AntiBanSettings {
 }
 
 export interface EvolutionConfig extends AntiBanSettings {
+  has_auth_token?: boolean;
+  revision?: number;
+  workspace_id?: string;
+  global_config_available?: boolean;
+  connection_status?: string;
+  last_checked_at?: string | null;
+  last_error?: string | null;
   base_url: string;
   has_api_key: boolean;
   api_key_masked: string;

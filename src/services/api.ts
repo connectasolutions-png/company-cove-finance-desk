@@ -952,9 +952,16 @@ export const api = {
   },
 
   // ── Integrations: Evolution API + Messages ─────────────────────────────────
-  async configureEvolutionWebhook(): Promise<{configured:boolean}> {
-    if (demoModeActive) throw new ApiError("Configure o webhook somente no ambiente real.",400);
-    return invokeEdge("cf-evolution", {method:"POST",query:{action:"configure_webhook"}});
+  async configureEvolutionWebhook(): Promise<{ configured: boolean }> {
+    if (demoModeActive) throw new ApiError("Configure o webhook somente no ambiente real.", 400);
+    return invokeEdge("cf-evolution", { method: "POST", query: { action: "configure_webhook" } });
+  },
+
+  async controlEvolution(
+    action: "verify" | "status" | "qr" | "disconnect",
+  ): Promise<{ state: string; qr_code: string | null }> {
+    if (demoModeActive) throw new ApiError("Verifique a conexão somente no ambiente real.", 400);
+    return invokeEdge("cf-evolution", { method: "POST", query: { action } });
   },
 
   async getEvolutionConfig(): Promise<EvolutionConfig> {
@@ -963,7 +970,7 @@ export const api = {
   },
 
   async saveEvolutionConfig(
-    input: Partial<EvolutionConfig> & { api_key?: string },
+    input: Partial<EvolutionConfig> & { api_key?: string; auth_token?: string },
   ): Promise<Record<string, unknown>> {
     if (demoModeActive) {
       const clamped = clampAntiBanSettings(input);
@@ -971,9 +978,7 @@ export const api = {
         ...demoStore.evolution,
         ...input,
         ...clamped,
-        ...(input.api_key
-          ? { has_api_key: true, api_key_masked: `••••••••${input.api_key.slice(-4)}` }
-          : {}),
+        ...(input.api_key ? { has_api_key: true, api_key_masked: "Configurada" } : {}),
       };
       return { saved: true };
     }

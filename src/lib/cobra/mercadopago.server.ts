@@ -167,7 +167,8 @@ export async function sendPaymentConfirmedWhatsAppOnce(
   const chargeId = String(charge.id ?? "").trim();
   if (!chargeId) return false;
 
-  const evoCreds = await loadEvolutionCredentials(admin, workspaceId);
+  // WhatsApp is optional: its setup must never turn a confirmed payment into an error.
+  const evoCreds = await loadEvolutionCredentials(admin, workspaceId).catch(() => null);
   if (!evoCreds || evoCreds.rawRow?.auto_on_payment_confirmed === false) return false;
 
   const client = (charge.cf_clients ?? {}) as Record<string, unknown>;

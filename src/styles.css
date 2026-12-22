@@ -757,3 +757,132 @@ body {
   border-radius: var(--r-pill);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
+
+/* Institutional presentation: existing brand tokens, no changes to the app shell. */
+.cf-public {
+  overflow-x: clip;
+  background: radial-gradient(ellipse at 10% 10%, var(--accent-soft), transparent 38%), var(--bg);
+}
+.cf-public header {
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.cf-public-title {
+  font-size: clamp(2.6rem, 4.5vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+.cf-public-title > span {
+  color: var(--accent);
+}
+.cf-public-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 18px;
+}
+.cf-public-kicker > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cf-public-flow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 26px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+.cf-public-flow strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.cf-public-flow > span {
+  flex: 1;
+}
+.cf-public-section {
+  padding: 64px 0;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 28px;
+}
+.cf-public-number {
+  color: var(--accent);
+  font-size: 12px;
+}
+.cf-public-icon {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+.cf-public-screen {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+.cf-public-screen-bar {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+.cf-public-screen-bar > span {
+  height: 6px;
+  width: 6px;
+  background: var(--line-2);
+  border-radius: 50%;
+}
+.cf-public-screen-bar > strong {
+  margin-left: auto;
+  margin-right: auto;
+}
+.cf-public-screen img {
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+  object-position: top;
+}
+.cf-public-plan {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--accent-soft);
+}
+.cf-public-faq {
+  border-bottom: 1px solid var(--line);
+}
+.cf-public-footer {
+  padding: 36px 0 10px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 639px) {
+  .cf-public-section {
+    padding: 42px 0;
+  }
+  .cf-public-title {
+    font-size: 2.65rem;
+  }
+  .cf-public-screen img {
+    max-height: 300px;
+  }
+}

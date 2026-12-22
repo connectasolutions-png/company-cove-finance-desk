@@ -1,24 +1,22 @@
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
-import { sealIntegration } from "./integration-secrets.server";
+import {
+  saveEvolutionConfiguration,
+  controlEvolutionConfiguration,
+} from "./evolution-config.server";
+import { safeEvolutionConfig } from "./evolution-control.server";
 import {
   dispatchEvolutionMessage,
   getEvolutionQuotaUsage,
   listEvolutionInstances,
   loadEvolutionCredentials,
 } from "./evolution.server";
-import {
-  assertAdminRole,
-  getSupabaseUrl,
-  requireAuthContext,
-  ResponseError,
-} from "./supabase.server";
+import { assertAdminRole, requireAuthContext, ResponseError } from "./supabase.server";
 import {
   clampAntiBanSettings,
   formatCurrencyBRL,
   formatDateBR,
   normalizeTemplateNewlines,
   renderTemplate,
-  validateSafeExternalUrl,
   type AntiBanSettings,
 } from "./validators.server";
 
@@ -35,31 +33,50 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "POST" && action === "configure_webhook") {
       const { installEvolutionWebhook } = await import("./evolution-webhook-setup.server");
       const data = await installEvolutionWebhook(admin, auth.workspaceId);
-      const logged = await admin.from("cf_platform_audit_logs").insert({actor_user_id:auth.userId,action:"evolution.webhook_configured",details:{workspace_id:auth.workspaceId}});
-      if (logged.error) throw new ResponseError("Webhook configurado, mas não foi possível registrar o histórico.",500);
-      return jsonResponse(req,{data,error:null});
+      const logged = await admin
+        .from("cf_platform_audit_logs")
+        .insert({
+          actor_user_id: auth.userId,
+          action: "evolution.webhook_configured",
+          details: { workspace_id: auth.workspaceId },
+        });
+      if (logged.error)
+        throw new ResponseError(
+          "Webhook configurado, mas não foi possível registrar o histórico.",
+          500,
+        );
+      return jsonResponse(req, { data, error: null });
     }
     // =========================================================================
     // GET ?action=config — retorna config Evolution + Anti-Ban + cotas ao vivo
     // =========================================================================
     if (req.method === "GET" && (action === "config" || action === "")) {
-      const [{ data: cfg }, { data: ws }, usage] = await Promise.all([
-        admin
-          .from("cf_evolution_config")
-          .select("*")
-          .eq("workspace_id", auth.workspaceId)
-          .maybeSingle(),
-        admin
-          .from("cf_workspaces")
-          .select("slug")
-          .eq("id", auth.workspaceId)
-          .maybeSingle(),
-        getEvolutionQuotaUsage(admin, auth.workspaceId),
-      ]);
+      const [{ data: cfg, error: configError }, { data: ws }, usage, { data: globalConfig }] =
+        await Promise.all([
+          admin
+            .from("cf_evolution_config")
+            .select("*")
+            .eq("workspace_id", auth.workspaceId)
+            .maybeSingle(),
+          admin.from("cf_workspaces").select("slug").eq("id", auth.workspaceId).maybeSingle(),
+          getEvolutionQuotaUsage(admin, auth.workspaceId),
+          admin
+            .from("cf_platform_evolution_config")
+            .select("base_url,selected_instance")
+            .eq("id", "global")
+            .maybeSingle(),
+        ]);
+      if (configError)
+        throw new ResponseError("Não foi possível carregar a configuração desta empresa.", 500);
 
       const safeSettings = clampAntiBanSettings((cfg ?? {}) as Partial<AntiBanSettings>);
       return jsonResponse(req, {
         data: {
+          ...safeEvolutionConfig(cfg),
+          workspace_id: auth.workspaceId,
+          global_config_available: Boolean(
+            globalConfig?.base_url && globalConfig?.selected_instance,
+          ),
           base_url: cfg?.base_url ?? "",
           has_api_key: Boolean(cfg?.api_key_ciphertext),
           api_key_masked: cfg?.api_key_ciphertext ? "Configurada" : "",
@@ -93,91 +110,71 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "PUT" && (action === "config" || action === "")) {
       assertAdminRole(auth);
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-      const { data: existing } = await admin
+      const { data: existing, error: readError } = await admin
         .from("cf_evolution_config")
-        .select("base_url, api_key_ciphertext, api_key_last4, revision")
+        .select("*")
         .eq("workspace_id", auth.workspaceId)
         .maybeSingle();
-
-      let baseUrl = existing?.base_url ?? "";
-      if (typeof body.base_url === "string" && body.base_url.trim().length > 0) {
-        const check = validateSafeExternalUrl(body.base_url);
-        if (!check.valid) {
-          return jsonResponse(req, { data: null, error: check.error || "URL inválida." }, 400);
-        }
-        baseUrl = check.normalized;
-      }
-
-      const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
-      let apiKeyCipher = existing?.api_key_ciphertext ?? "";
-      let apiKeyLast4 = existing?.api_key_last4 ?? "";
-      if (rawKey.length > 0) {
-        apiKeyCipher = await sealIntegration(rawKey);
-        apiKeyLast4 = "";
-      }
-
-      const safeAntiBan = clampAntiBanSettings(body as Partial<AntiBanSettings>);
-
-      const { error } = await admin.from("cf_evolution_config").upsert(
-        {
-          workspace_id: auth.workspaceId,
-          updated_by: auth.userId,
-          revision: Number(existing?.revision ?? 0) + 1,
-          connection_status: "not_verified",
-          last_checked_at: null,
-          last_error: null,
-          base_url: baseUrl,
-          api_key_ciphertext: apiKeyCipher,
-          api_key_last4: apiKeyLast4,
-          selected_instance:
-            typeof body.selected_instance === "string"
-              ? body.selected_instance.trim().slice(0, 80)
-              : "",
-          auto_on_charge_created: body.auto_on_charge_created !== false,
-          auto_on_due_reminder: body.auto_on_due_reminder !== false,
-          auto_on_overdue: body.auto_on_overdue !== false,
-          auto_on_payment_confirmed: body.auto_on_payment_confirmed !== false,
-          auto_on_appointment_reminder: body.auto_on_appointment_reminder !== false,
-          ...(typeof body.tpl_charge_pix === "string"
-            ? { tpl_charge_pix: body.tpl_charge_pix.slice(0, 1500) }
-            : {}),
-          ...(typeof body.tpl_due_reminder === "string"
-            ? { tpl_due_reminder: body.tpl_due_reminder.slice(0, 1500) }
-            : {}),
-          ...(typeof body.tpl_overdue_notice === "string"
-            ? { tpl_overdue_notice: body.tpl_overdue_notice.slice(0, 1500) }
-            : {}),
-          ...(typeof body.tpl_payment_confirmed === "string"
-            ? { tpl_payment_confirmed: body.tpl_payment_confirmed.slice(0, 1500) }
-            : {}),
-          ...(typeof body.tpl_appointment_reminder === "string"
-            ? { tpl_appointment_reminder: body.tpl_appointment_reminder.slice(0, 1500) }
-            : {}),
-          ...safeAntiBan,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "workspace_id" },
+      if (readError)
+        throw new ResponseError("Não foi possível carregar a configuração antes de salvar.", 500);
+      const extras: Record<string, unknown> = {
+        ...clampAntiBanSettings({ ...existing, ...body } as Partial<AntiBanSettings>),
+      };
+      for (const key of [
+        "auto_on_charge_created",
+        "auto_on_due_reminder",
+        "auto_on_overdue",
+        "auto_on_payment_confirmed",
+        "auto_on_appointment_reminder",
+      ])
+        if (typeof body[key] === "boolean") extras[key] = body[key];
+      for (const key of [
+        "tpl_charge_pix",
+        "tpl_due_reminder",
+        "tpl_overdue_notice",
+        "tpl_payment_confirmed",
+        "tpl_appointment_reminder",
+      ])
+        if (typeof body[key] === "string") extras[key] = body[key].slice(0, 1500);
+      // webhook_url returned by this endpoint is a derived callback, not an editable URL.
+      const { webhook_url: _callback, ...configurationInput } = body;
+      const saved = await saveEvolutionConfiguration(
+        admin,
+        auth.workspaceId,
+        auth.userId,
+        existing,
+        configurationInput,
+        extras,
       );
-
-      if (error) {
-        return jsonResponse(
-          req,
-          { data: null, error: "Erro ao salvar configurações da Evolution API." },
-          500,
-        );
-      }
-
       const usage = await getEvolutionQuotaUsage(admin, auth.workspaceId);
       return jsonResponse(req, {
         data: {
           saved: true,
-          has_api_key: Boolean(apiKeyCipher),
-          api_key_masked: apiKeyCipher ? "Configurada" : "",
-          ...safeAntiBan,
+          ...safeEvolutionConfig(saved),
+          api_key_masked: saved.api_key_ciphertext ? "Configurada" : "",
+          ...extras,
           usage: { sent_last_hour: usage.sentLastHour, sent_today: usage.sentToday },
         },
         error: null,
       });
+    }
+
+    if (req.method === "POST" && ["verify", "status", "qr", "disconnect"].includes(action)) {
+      const row = await admin
+        .from("cf_evolution_config")
+        .select("*")
+        .eq("workspace_id", auth.workspaceId)
+        .maybeSingle();
+      if (row.error)
+        throw new ResponseError("Não foi possível carregar a configuração da empresa.", 500);
+      const data = await controlEvolutionConfiguration(
+        admin,
+        auth.workspaceId,
+        auth.userId,
+        row.data,
+        action,
+      );
+      return jsonResponse(req, { data, error: null });
     }
 
     // =========================================================================
@@ -186,7 +183,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "POST" && action === "list_instances") {
       assertAdminRole(auth);
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-      const saved = await loadEvolutionCredentials(admin, auth.workspaceId);
+      const saved =
+        body.base_url && body.api_key
+          ? null
+          : await loadEvolutionCredentials(admin, auth.workspaceId, false);
       const baseUrl = String(body.base_url ?? saved?.baseUrl ?? "").trim();
       const apiKey = String(body.api_key ?? saved?.apiKey ?? "").trim();
 

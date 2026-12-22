@@ -2,13 +2,11 @@ import { z } from "zod";
 import { requireGlobalAdmin } from "./admin-access.server";
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
 import { ResponseError } from "./supabase.server";
+import { evolutionForm, safeEvolutionConfig } from "./evolution-control.server";
 import {
-  evolutionForm,
-  evolutionControl,
-  safeEvolutionConfig,
-  safeEvolutionUrl,
-} from "./evolution-control.server";
-import { sealIntegration, openIntegration } from "./integration-secrets.server";
+  saveEvolutionConfiguration,
+  controlEvolutionConfiguration,
+} from "./evolution-config.server";
 const idSchema = z.string().uuid();
 const planSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -154,13 +152,11 @@ export async function handleRequest(req: Request) {
         throw new ResponseError("O webhook pertence a uma empresa. Selecione a empresa.", 400);
       const { installEvolutionWebhook } = await import("./evolution-webhook-setup.server");
       const data = await installEvolutionWebhook(admin, workspaceId);
-      const log = await admin
-        .from("cf_platform_audit_logs")
-        .insert({
-          actor_user_id: userId,
-          action: "evolution.webhook_configured",
-          details: { workspace_id: workspaceId },
-        });
+      const log = await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "evolution.webhook_configured",
+        details: { workspace_id: workspaceId },
+      });
       check(log.error);
       return jsonResponse(req, { data, error: null });
     }
@@ -178,92 +174,17 @@ export async function handleRequest(req: Request) {
         return jsonResponse(req, { data: safeEvolutionConfig(existing), error: null });
       if (req.method === "PUT" && action === "evolution") {
         const body = evolutionForm.parse(await req.json());
-        const base = body.base_url ? safeEvolutionUrl(body.base_url) : "";
-        if (body.webhook_url) safeEvolutionUrl(body.webhook_url);
-        if (body.revision !== Number(existing?.revision ?? 0))
-          throw new ResponseError("A configuração mudou. Atualize a página antes de salvar.", 409);
-        const values = {
-          [field]: target,
-          base_url: base,
-          selected_instance: body.selected_instance,
-          webhook_url: body.webhook_url,
-          api_key_ciphertext: body.api_key
-            ? await sealIntegration(body.api_key)
-            : (existing?.api_key_ciphertext ?? ""),
-          auth_token_ciphertext: body.auth_token
-            ? await sealIntegration(body.auth_token)
-            : (existing?.auth_token_ciphertext ?? ""),
-          connection_status: base && body.selected_instance ? "not_verified" : "not_configured",
-          last_checked_at: null,
-          last_error: null,
-          revision: body.revision + 1,
-          updated_by: userId,
-          updated_at: new Date().toISOString(),
-        };
-        if (existing) {
-          const result = await admin
-            .from(table)
-            .update(values)
-            .eq(field, target)
-            .eq("revision", body.revision)
-            .select("id");
-          check(result.error);
-          if (!result.data?.length)
-            throw new ResponseError("A configuração mudou. Atualize antes de salvar.", 409);
-        } else {
-          const result = await admin.from(table).insert(values);
-          check(result.error);
-        }
-        return jsonResponse(req, { data: safeEvolutionConfig(values), error: null });
+        const saved = await saveEvolutionConfiguration(admin, workspaceId, userId, existing, body);
+        return jsonResponse(req, { data: safeEvolutionConfig(saved), error: null });
       }
       if (req.method === "POST" && action !== "evolution") {
-        if (!existing) throw new ResponseError("Salve a configuração antes de verificar.", 400);
-        const version = existing.api_version;
-        if (version !== "2")
-          throw new ResponseError("Versão não suportada. Confirme a Evolution API 2.x.", 400);
-        const revision = Number(existing.revision ?? 0);
-        let outcome: { state: string; qr_code: string | null };
-        let failure: ResponseError | null = null;
-        try {
-          const credential = await openIntegration(
-            String(existing.auth_token_ciphertext || existing.api_key_ciphertext || ""),
-          );
-          outcome = await evolutionControl(
-            existing.base_url,
-            existing.selected_instance,
-            credential,
-            action,
-          );
-        } catch (err) {
-          failure =
-            err instanceof ResponseError
-              ? err
-              : new ResponseError(
-                  "Não foi possível conectar à Evolution API. Verifique o servidor e as credenciais.",
-                  502,
-                );
-          outcome = { state: "error", qr_code: null };
-        }
-        const result = await admin
-          .from(table)
-          .update({
-            connection_status: outcome.state,
-            last_error: failure?.message ?? null,
-            last_checked_at: new Date().toISOString(),
-            updated_by: userId,
-            revision: revision + 1,
-            updated_at: new Date().toISOString(),
-          })
-          .eq(field, target)
-          .eq("revision", revision)
-          .select("id");
-        check(result.error);
-        if (!result.data?.length)
-          throw new ResponseError(
-            "A configuração mudou durante a verificação. Atualize o status.",
-            409,
-          );
-        if (failure) throw failure;
+        const outcome = await controlEvolutionConfiguration(
+          admin,
+          workspaceId,
+          userId,
+          existing,
+          action,
+        );
         return jsonResponse(req, { data: outcome, error: null });
       }
     }

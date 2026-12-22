@@ -278,6 +278,7 @@ const AutomationPage: React.FC = () => {
       notify("Digite a mensagem a enviar.", "warn");
       return;
     }
+    if (!window.confirm("Enviar esta mensagem real pelo WhatsApp para o número informado? Confira o destinatário e o conteúdo antes de confirmar.")) return;
     setSingleSending(true);
     try {
       const rendered = evoConfig?.spintax_enabled ? resolveSpintax(singleMsg) : singleMsg;

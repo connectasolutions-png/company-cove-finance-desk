@@ -593,13 +593,17 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Visão geral | Connect Finance 2.0" },
+      { title: "Connect Finance | Sua gestão financeira automatizada" },
       {
         name: "description",
-        content: "Visão geral e gestão financeira da sua empresa no Connect Finance 2.0.",
+        content:
+          "Do vencimento ao recebimento: organize clientes, cobranças PIX, financeiro, CRM e agenda com Connect Finance.",
       },
-      { property: "og:title", content: "Visão geral | Connect Finance 2.0" },
-      { property: "og:description", content: "Visão geral e gestão financeira da sua empresa." },
+      { property: "og:title", content: "Connect Finance | Sua gestão financeira automatizada" },
+      {
+        property: "og:description",
+        content: "Sua gestão financeira automatizada. Do vencimento ao recebimento.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

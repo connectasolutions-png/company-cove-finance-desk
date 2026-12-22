@@ -12,6 +12,7 @@ import {
   Upload,
   Wifi,
 } from "lucide-react";
+import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import type { EvolutionConfig, EvolutionInstance, MercadoPagoConfig, Workspace } from "../types";
@@ -54,6 +55,57 @@ const IntegrationsPage: React.FC = () => {
   const [instances, setInstances] = useState<EvolutionInstance[]>([]);
   const [loadingInstances, setLoadingInstances] = useState(false);
   const [savingEvo, setSavingEvo] = useState(false);
+  const [evoToken, setEvoToken] = useState("");
+  const [evoFeedback, setEvoFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  const [evoControlPending, setEvoControlPending] = useState(false);
+  const [evoQR, setEvoQR] = useState<string | null>(null);
+  const evoDirty =
+    evoBaseUrl.trim() !== evoConfig?.base_url ||
+    evoSelectedInstance.trim() !== evoConfig?.selected_instance ||
+    Boolean(evoApiKey || evoToken);
+  const canControlEvo = Boolean(
+    evoConfig?.base_url &&
+    evoConfig.selected_instance &&
+    (evoConfig.has_api_key || evoConfig.has_auth_token) &&
+    !evoDirty &&
+    !savingEvo &&
+    !evoControlPending,
+  );
+  const handleControlEvo = async (action: "verify" | "status" | "qr" | "disconnect") => {
+    if (
+      action === "disconnect" &&
+      !window.confirm("Desconectar esta instância do WhatsApp? Nenhuma mensagem será enviada.")
+    )
+      return;
+    setEvoControlPending(true);
+    setEvoFeedback(null);
+    setEvoQR(null);
+    try {
+      const result = await api.controlEvolution(action);
+      setEvoQR(result.qr_code);
+      setEvoFeedback({
+        text:
+          result.state === "open"
+            ? "Conexão confirmada pelo servidor."
+            : result.state === "close"
+              ? "Instância desconectada."
+              : "Aguardando conexão da instância.",
+        error: false,
+      });
+    } catch (err) {
+      setEvoFeedback({
+        text: err instanceof Error ? err.message : "Não foi possível verificar a conexão.",
+        error: true,
+      });
+    } finally {
+      try {
+        setEvoConfig(await api.getEvolutionConfig());
+      } catch {
+        /* The operation error remains visible. */
+      }
+      setEvoControlPending(false);
+    }
+  };
 
   // Workspace profile & Auto reminders
   const [wsForm, setWsForm] = useState<Partial<Workspace>>({});
@@ -182,18 +234,31 @@ const IntegrationsPage: React.FC = () => {
   const handleSaveEvo = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingEvo(true);
+    setEvoFeedback(null);
+    setEvoQR(null);
     try {
       await api.saveEvolutionConfig({
         base_url: evoBaseUrl.trim(),
         selected_instance: evoSelectedInstance.trim(),
+        revision: evoConfig?.revision,
+        ...(evoToken.trim() ? { auth_token: evoToken.trim() } : {}),
         ...(evoApiKey.trim() ? { api_key: evoApiKey.trim() } : {}),
       });
       setEvoApiKey("");
+      setEvoToken("");
       const refreshed = await api.getEvolutionConfig();
       setEvoConfig(refreshed);
-      notify("Conexão Evolution API salva com segurança.", "good");
+      setEvoBaseUrl(refreshed.base_url);
+      setEvoSelectedInstance(refreshed.selected_instance);
+      setEvoFeedback({
+        text: "Configuração gravada e recuperada para esta empresa. Verifique a conexão para obter o estado real.",
+        error: false,
+      });
+      notify("Configuração Evolution API salva para esta empresa.", "good");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Erro ao salvar Evolution API.", "bad");
+      const text = err instanceof Error ? err.message : "Erro ao salvar Evolution API.";
+      setEvoFeedback({ text, error: true });
+      notify(text, "bad");
     } finally {
       setSavingEvo(false);
     }
@@ -444,7 +509,7 @@ const IntegrationsPage: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold" style={{ color: "var(--ink)" }}>
-                    Evolution API (v1/v2) — WhatsApp Oficial
+                    Evolution API 2.x — WhatsApp
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
                     Conecta-se somente em modo leitura às instâncias existentes (fetchInstances),
@@ -463,7 +528,37 @@ const IntegrationsPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEvo} className="space-y-4">
+            <div className="cf-card-subtle p-4 text-sm space-y-2">
+              <p>
+                <strong>Ambiente da empresa: {workspace?.name}</strong> · Esta é a configuração
+                utilizada pelo envio de mensagens.
+              </p>
+              {evoConfig?.global_config_available &&
+                !(evoConfig.has_api_key || evoConfig.has_auth_token) && (
+                  <p role="status">
+                    Há uma configuração no ambiente global, mas esta empresa ainda não está
+                    configurada. Em Administração → Integrações, selecione esta empresa ou preencha
+                    os campos abaixo. Credenciais globais não são herdadas.
+                  </p>
+                )}
+              <p>
+                Estado:{" "}
+                {evoConfig?.connection_status === "open"
+                  ? "Conectada"
+                  : evoConfig?.connection_status === "close"
+                    ? "Desconectada"
+                    : evoConfig?.connection_status === "error"
+                      ? "Erro de conexão"
+                      : "Aguardando configuração ou verificação"}
+              </p>
+              {evoConfig?.last_checked_at && (
+                <p>
+                  Última verificação: {new Date(evoConfig.last_checked_at).toLocaleString("pt-BR")}
+                </p>
+              )}
+              {evoConfig?.last_error && <p role="alert">{evoConfig.last_error}</p>}
+            </div>
+            <form noValidate onSubmit={handleSaveEvo} className="space-y-4" aria-busy={savingEvo}>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label
@@ -473,7 +568,9 @@ const IntegrationsPage: React.FC = () => {
                     URL Base da Evolution API (HTTPS)
                   </label>
                   <input
+                    aria-label="URL Base da Evolution API (HTTPS)"
                     type="url"
+                    disabled={savingEvo || evoControlPending}
                     value={evoBaseUrl}
                     onChange={(e) => setEvoBaseUrl(e.target.value)}
                     placeholder="https://evolution.suaempresa.com.br"
@@ -488,7 +585,10 @@ const IntegrationsPage: React.FC = () => {
                     Global API Key {evoConfig?.has_api_key ? `(${evoConfig.api_key_masked})` : ""}
                   </label>
                   <input
+                    aria-label="Global API Key"
                     type="password"
+                    autoComplete="new-password"
+                    disabled={savingEvo || evoControlPending}
                     value={evoApiKey}
                     onChange={(e) => setEvoApiKey(e.target.value)}
                     placeholder={
@@ -505,7 +605,9 @@ const IntegrationsPage: React.FC = () => {
                     Instância Selecionada
                   </label>
                   <input
+                    aria-label="Instância Selecionada"
                     type="text"
+                    disabled={savingEvo || evoControlPending}
                     value={evoSelectedInstance}
                     onChange={(e) => setEvoSelectedInstance(e.target.value)}
                     placeholder="Ex.: financeiro-principal"
@@ -514,6 +616,23 @@ const IntegrationsPage: React.FC = () => {
                 </div>
               </div>
 
+              <label className="block text-xs space-y-2">
+                <span>Token de autenticação da instância</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={4096}
+                  value={evoToken}
+                  onChange={(e) => setEvoToken(e.target.value)}
+                  disabled={savingEvo || evoControlPending}
+                  className="cf-input w-full px-3.5 py-2.5"
+                />
+                <span>
+                  {evoConfig?.has_auth_token
+                    ? "Token salvo. Deixe vazio para manter."
+                    : "Informe token da instância ou API Key."}
+                </span>
+              </label>
               {instances.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
@@ -576,8 +695,28 @@ const IntegrationsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!window.confirm("Configurar no servidor Evolution o webhook desta empresa? Publique o aplicativo antes de receber eventos.")) return;
-                      void api.configureEvolutionWebhook().then(() => notify("Webhook configurado no servidor. A recepção depende do aplicativo publicado.","good")).catch(err => notify(err instanceof Error ? err.message : "Não foi possível configurar o webhook.","bad"));
+                      if (
+                        !window.confirm(
+                          "Configurar no servidor Evolution o webhook desta empresa? Publique o aplicativo antes de receber eventos.",
+                        )
+                      )
+                        return;
+                      void api
+                        .configureEvolutionWebhook()
+                        .then(() =>
+                          notify(
+                            "Webhook configurado no servidor. A recepção depende do aplicativo publicado.",
+                            "good",
+                          ),
+                        )
+                        .catch((err) =>
+                          notify(
+                            err instanceof Error
+                              ? err.message
+                              : "Não foi possível configurar o webhook.",
+                            "bad",
+                          ),
+                        );
                     }}
                     className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0"
                   >
@@ -590,13 +729,39 @@ const IntegrationsPage: React.FC = () => {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={savingEvo}
+                  disabled={savingEvo || evoControlPending}
                   className="cf-btn-primary px-5 py-2.5 text-sm"
                 >
                   {savingEvo ? "Salvando..." : "Salvar Evolution API"}
                 </button>
               </div>
             </form>
+            <div className="flex flex-wrap gap-2">
+              {(["verify", "status", "qr", "disconnect"] as const).map((action, i) => (
+                <button
+                  key={action}
+                  type="button"
+                  disabled={!canControlEvo}
+                  onClick={() => void handleControlEvo(action)}
+                  className="cf-btn-secondary px-4 py-2 text-sm"
+                >
+                  {["Verificar conexão", "Consultar estado", "Obter QR Code", "Desconectar"][i]}
+                </button>
+              ))}
+            </div>
+            {evoControlPending && <p role="status">Verificando no servidor Evolution...</p>}
+            {evoDirty && (
+              <p className="text-xs">Salve as alterações antes de consultar a instância.</p>
+            )}
+            {evoFeedback && (
+              <p
+                role={evoFeedback.error ? "alert" : "status"}
+                className="cf-card-subtle p-3 text-sm"
+              >
+                {evoFeedback.text}
+              </p>
+            )}
+            {evoQR && <EvolutionPairingQR code={evoQR} />}
           </section>
 
           {/* 3. WORKSPACE & LOGO STORAGE */}

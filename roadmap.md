@@ -18,3 +18,12 @@
 - [x] Ações Evolution 2.x implementadas e testadas com respostas simuladas conforme documentação, sem envios.
 - [ ] Proprietário: informar URL/instância/credenciais reais na tela Evolution e verificar seu servidor; publicar antes de configurar recepção de webhooks.
 - [x] Verificações pontuais: 20 testes relacionados, navegador com administrador e conta comum, gravação temporária/limites/auditoria e revisão de segurança. Registros temporários removidos.
+
+## Etapa 1 — Evolution e apresentação pública
+- [x] Corrigir divergências entre ambiente global e empresa, confirmar gravação e recuperação com retorno visível.
+- [x] Unificar validação/credenciais, verificar estado/QR e erros sem segredos, preservar isolamento.
+- [x] Modernizar apresentação Connect Finance com demonstração das telas reais e acesso/cadastro existentes.
+- [x] Executar verificações pontuais e documentar causa, serviços corrigidos e pendências, sem publicar.
+
+- [ ] Proprietário: configurar a empresa correta com credenciais reais e confirmar conexão/QR no servidor Evolution; nenhum envio real executado.
+- [ ] Proprietário: informar nomes, preços e condições dos planos comerciais (pergunta enviada; página não inventa valores).
