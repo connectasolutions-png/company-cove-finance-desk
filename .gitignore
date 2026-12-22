@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Private local credentials (the generated .env has public Cloud configuration only)
+.env.*
+!.env.example

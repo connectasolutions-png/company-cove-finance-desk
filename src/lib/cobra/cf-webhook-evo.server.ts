@@ -1,0 +1,399 @@
+import { handleCorsPreflight, jsonResponse } from "./cors.server";
+import { decryptSecret } from "./crypto.server";
+import { dispatchEvolutionMessage } from "./evolution.server";
+import { createAdminClient, requireAuthContext, ResponseError } from "./supabase.server";
+import { formatCurrencyBRL, formatDateBR, sanitizePhoneNumber } from "./validators.server";
+
+interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+function buildDynamicBillingPrompt(params: {
+  workspace: Record<string, unknown>;
+  agent: Record<string, unknown>;
+  pendingCharges: Array<Record<string, unknown>>;
+  knowledge: Array<{ title: string; category: string; content: string }>;
+}): string {
+  const chargesLines = params.pendingCharges.slice(0, 10).map((c) => {
+    const client = (c.cf_clients ?? {}) as Record<string, unknown>;
+    return `- Cobrança #${c.charge_code} | Cliente: ${client.name ?? "N/A"} | ${c.title} | Valor: ${formatCurrencyBRL(Number(c.amount_cents ?? 0))} | Vencimento: ${formatDateBR(String(c.due_date ?? ""))} | Status: ${c.status}${c.pix_qr_code ? ` | PIX Copia e Cola: ${c.pix_qr_code}` : ""}`;
+  });
+
+  const kbLines = params.knowledge.map(
+    (k) => `[${k.category.toUpperCase()}] ${k.title}: ${k.content}`,
+  );
+
+  return [
+    `Você é ${params.agent.agent_name || "Clara · Assistente Financeira"} da empresa "${params.workspace.name}".`,
+    `Tom de voz: ${params.agent.tone || "Cordial, clara e resolutiva"}.`,
+    String(params.agent.system_prompt || ""),
+    "",
+    "=== COBRANÇAS E PIX EM ABERTO (DADOS REAIS DO PAINEL) ===",
+    chargesLines.length > 0 ? chargesLines.join("\n") : "Nenhuma cobrança em aberto encontrada para este contato.",
+    "",
+    kbLines.length > 0 ? "=== BASE DE CONHECIMENTO ===\n" + kbLines.join("\n") : "",
+    "",
+    "=== INSTRUÇÕES DE ATENDIMENTO E AÇÃO ESTRUTURADA ===",
+    "Responda em português do Brasil de forma natural e objetiva para WhatsApp.",
+    "Se o cliente pedir 2ª via PIX de uma cobrança listada acima, envie o valor, vencimento e o código PIX Copia e Cola exato.",
+    "Se o contato demonstrar interesse comercial em contratar serviços ou agendar um retorno/reunião, colete nome e interesse e anexe ao final da sua resposta EXATAMENTE um bloco JSON delimitado por <LEAD_JSON> e </LEAD_JSON>:",
+    '<LEAD_JSON>{"name":"Nome","company":"Empresa","estimated_value_cents":150000,"notes":"Resumo do interesse","schedule_iso":""}</LEAD_JSON>',
+    "NUNCA invente valores ou chaves PIX que não estejam listados acima.",
+  ].join("\n");
+}
+
+async function runOpenAiTurn(params: {
+  apiKey: string;
+  model: string;
+  temperature: number;
+  systemPrompt: string;
+  history: ChatTurn[];
+}): Promise<{ reply: string; extractedLead: Record<string, unknown> | null }> {
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${params.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: params.model || "gpt-4o-mini",
+      temperature: Number.isFinite(params.temperature) ? params.temperature : 0.35,
+      messages: [
+        { role: "system", content: params.systemPrompt },
+        ...params.history.slice(-12),
+      ],
+    }),
+    signal: AbortSignal.timeout(25_000),
+  });
+
+  if (!resp.ok) {
+    const errTxt = await resp.text().catch(() => "");
+    throw new Error(`OpenAI HTTP ${resp.status}: ${errTxt.slice(0, 120)}`);
+  }
+
+  const data = await resp.json();
+  const rawReply = String(data?.choices?.[0]?.message?.content ?? "").trim();
+
+  let extractedLead: Record<string, unknown> | null = null;
+  let cleanReply = rawReply;
+  const match = rawReply.match(/<LEAD_JSON>([\s\S]*?)<\/LEAD_JSON>/);
+  if (match && match[1]) {
+    try {
+      extractedLead = JSON.parse(match[1].trim());
+    } catch {
+      extractedLead = null;
+    }
+    cleanReply = rawReply.replace(/<LEAD_JSON>[\s\S]*?<\/LEAD_JSON>/, "").trim();
+  }
+
+  return {
+    reply: cleanReply || "Olá! Como posso ajudar com sua cobrança ou atendimento?",
+    extractedLead,
+  };
+}
+
+export async function handleRequest(req: Request): Promise<Response> {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
+  if (req.method !== "POST") {
+    return jsonResponse(req, { data: null, error: "Método não suportado." }, 405);
+  }
+
+  try {
+    const url = new URL(req.url);
+    const action = url.searchParams.get("action") ?? "";
+
+    // =========================================================================
+    // POST ?action=simulate — Simulador ao Vivo no Painel (autenticado via JWT)
+    // =========================================================================
+    if (action === "simulate") {
+      const { auth, admin } = await requireAuthContext(req);
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const message = String(body.message ?? "").trim();
+      if (!message) {
+        return jsonResponse(req, { data: null, error: "Digite uma mensagem para testar o agente." }, 400);
+      }
+
+      const [wsRes, agentRes, chargesRes, kbRes] = await Promise.all([
+        admin.from("cf_workspaces").select("*").eq("id", auth.workspaceId).single(),
+        admin.from("cf_ai_agent_config").select("*").eq("workspace_id", auth.workspaceId).maybeSingle(),
+        admin
+          .from("cf_charges")
+          .select("*, cf_clients(name, phone_sanitized)")
+          .eq("workspace_id", auth.workspaceId)
+          .in("status", ["pending", "overdue"])
+          .limit(10),
+        admin
+          .from("cf_knowledge_base")
+          .select("title, category, content")
+          .eq("workspace_id", auth.workspaceId)
+          .eq("is_active", true),
+      ]);
+
+      const agent = agentRes.data;
+      if (!agent?.openai_key_ciphertext) {
+        return jsonResponse(
+          req,
+          { data: null, error: "Configure sua OpenAI API Key na aba Agente IA antes de simular." },
+          400,
+        );
+      }
+
+      const apiKey = await decryptSecret(String(agent.openai_key_ciphertext), "openai");
+      const history: ChatTurn[] = Array.isArray(body.history)
+        ? (body.history as ChatTurn[]).slice(-10)
+        : [];
+      history.push({ role: "user", content: message });
+
+      const systemPrompt = buildDynamicBillingPrompt({
+        workspace: (wsRes.data ?? {}) as Record<string, unknown>,
+        agent: agent as Record<string, unknown>,
+        pendingCharges: (chargesRes.data ?? []) as Array<Record<string, unknown>>,
+        knowledge: (kbRes.data ?? []) as Array<{ title: string; category: string; content: string }>,
+      });
+
+      const aiResult = await runOpenAiTurn({
+        apiKey,
+        model: String(agent.model || "gpt-4o-mini"),
+        temperature: Number(agent.temperature ?? 0.35),
+        systemPrompt,
+        history,
+      });
+
+      return jsonResponse(req, {
+        data: {
+          reply: aiResult.reply,
+          extracted_lead: aiResult.extractedLead,
+          charges_loaded: (chargesRes.data ?? []).length,
+          knowledge_items_loaded: (kbRes.data ?? []).length,
+        },
+        error: null,
+      });
+    }
+
+    // =========================================================================
+    // WEBHOOK EVOLUTION API — Pipeline 5 Nós (TRIGGER → CONTEXT → AI → ACTION → REPLY)
+    // =========================================================================
+    const tenantSlug = url.searchParams.get("tenant") ?? "";
+    const secret = url.searchParams.get("secret") ?? req.headers.get("x-webhook-secret") ?? "";
+    if (!tenantSlug || !secret) {
+      return jsonResponse(req, { data: null, error: "Credenciais do webhook ausentes." }, 401);
+    }
+
+    const admin = await createAdminClient();
+    const { data: workspace } = await admin
+      .from("cf_workspaces")
+      .select("*")
+      .eq("slug", tenantSlug)
+      .eq("webhook_secret", secret)
+      .maybeSingle();
+
+    if (!workspace) {
+      return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
+    }
+
+    const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const rawEvent = String(payload.event ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (rawEvent && rawEvent !== "messagesupsert") {
+      return jsonResponse(req, { data: { ignored: rawEvent }, error: null }, 200);
+    }
+
+    const msgData = (payload.data ?? {}) as Record<string, unknown>;
+    const key = (msgData.key ?? {}) as Record<string, unknown>;
+    if (key.fromMe === true) {
+      return jsonResponse(req, { data: { ignored: "fromMe" }, error: null }, 200);
+    }
+
+    const remoteJid = String(key.remoteJid ?? "");
+    if (!remoteJid || remoteJid.endsWith("@g.us") || remoteJid === "status@broadcast") {
+      return jsonResponse(req, { data: { ignored: "group_or_status" }, error: null }, 200);
+    }
+
+    const effectiveJid = remoteJid.endsWith("@lid") && key.remoteJidAlt
+      ? String(key.remoteJidAlt)
+      : remoteJid;
+    const rawPhone = effectiveJid.replace(/@s\.whatsapp\.net$/i, "").replace(/@c\.us$/i, "");
+    const phoneCheck = sanitizePhoneNumber(rawPhone);
+    if (!phoneCheck.valid || !phoneCheck.sanitized) {
+      return jsonResponse(req, { data: { ignored: "invalid_phone" }, error: null }, 200);
+    }
+
+    const msgObj = (msgData.message ?? {}) as Record<string, unknown>;
+    const incomingText = String(
+      msgObj.conversation ??
+        (msgObj.extendedTextMessage as Record<string, unknown> | undefined)?.text ??
+        (msgObj.buttonsResponseMessage as Record<string, unknown> | undefined)?.selectedDisplayText ??
+        (msgObj.listResponseMessage as Record<string, unknown> | undefined)?.title ??
+        (msgObj.templateButtonReplyMessage as Record<string, unknown> | undefined)?.selectedDisplayText ??
+        (msgObj.imageMessage as Record<string, unknown> | undefined)?.caption ??
+        "",
+    ).trim();
+
+    if (!incomingText) {
+      return jsonResponse(req, { data: { ignored: "empty_text" }, error: null }, 200);
+    }
+
+    const phoneSanitized = phoneCheck.sanitized;
+    const pushName = String(msgData.pushName ?? "Contato WhatsApp").slice(0, 80);
+
+    // 01. TRIGGER — Grava log de entrada
+    await admin.from("cf_messages").insert({
+      workspace_id: workspace.id,
+      direction: "inbound",
+      event_type: "inbound_webhook",
+      message: incomingText,
+      phone_sanitized: phoneSanitized,
+      instance_name: String(payload.instance ?? ""),
+      status: "received",
+    });
+
+    // 02. CONTEXT — Carrega workflow, agente, cliente/cobranças, base e sessão em paralelo
+    const [wfRes, agentRes, clientRes, kbRes, sessionRes] = await Promise.all([
+      admin.from("cf_workflows").select("*").eq("workspace_id", workspace.id).maybeSingle(),
+      admin.from("cf_ai_agent_config").select("*").eq("workspace_id", workspace.id).maybeSingle(),
+      admin
+        .from("cf_clients")
+        .select("id, name")
+        .eq("workspace_id", workspace.id)
+        .eq("phone_sanitized", phoneSanitized)
+        .maybeSingle(),
+      admin
+        .from("cf_knowledge_base")
+        .select("title, category, content")
+        .eq("workspace_id", workspace.id)
+        .eq("is_active", true),
+      admin
+        .from("cf_conversation_sessions")
+        .select("*")
+        .eq("workspace_id", workspace.id)
+        .eq("phone_sanitized", phoneSanitized)
+        .maybeSingle(),
+    ]);
+
+    const wfNodes = Array.isArray(wfRes.data?.nodes)
+      ? (wfRes.data.nodes as Array<{ id?: string; enabled?: boolean }>)
+      : [];
+    const isNodeEnabled = (nodeId: string) => {
+      const n = wfNodes.find((x) => x.id === nodeId);
+      return n ? n.enabled !== false : true;
+    };
+
+    const agent = agentRes.data;
+    if (
+      wfRes.data?.is_active === false ||
+      !isNodeEnabled("trigger-webhook") ||
+      !isNodeEnabled("ai-agent") ||
+      !agent?.enabled ||
+      !agent?.openai_key_ciphertext ||
+      sessionRes.data?.handoff_to_human === true
+    ) {
+      return jsonResponse(req, { data: { logged: true, ai_skipped: true }, error: null }, 200);
+    }
+
+    let pendingCharges: Array<Record<string, unknown>> = [];
+    if (isNodeEnabled("catalog-sync") && agent.auto_sync_context !== false && clientRes.data?.id) {
+      const { data: ch } = await admin
+        .from("cf_charges")
+        .select("*, cf_clients(name, phone_sanitized)")
+        .eq("workspace_id", workspace.id)
+        .eq("client_id", clientRes.data.id)
+        .in("status", ["pending", "overdue"])
+        .limit(5);
+      pendingCharges = (ch ?? []) as Array<Record<string, unknown>>;
+    }
+
+    // 03. AI — Executa turno OpenAI
+    const apiKey = await decryptSecret(String(agent.openai_key_ciphertext), "openai");
+    const prevHistory: ChatTurn[] = Array.isArray(sessionRes.data?.messages)
+      ? (sessionRes.data.messages as ChatTurn[])
+      : [];
+    const nextHistory: ChatTurn[] = [...prevHistory.slice(-11), { role: "user", content: incomingText }];
+
+    const systemPrompt = buildDynamicBillingPrompt({
+      workspace: workspace as Record<string, unknown>,
+      agent: agent as Record<string, unknown>,
+      pendingCharges,
+      knowledge: isNodeEnabled("catalog-sync")
+        ? ((kbRes.data ?? []) as Array<{ title: string; category: string; content: string }>)
+        : [],
+    });
+
+    const aiResult = await runOpenAiTurn({
+      apiKey,
+      model: String(agent.model || "gpt-4o-mini"),
+      temperature: Number(agent.temperature ?? 0.35),
+      systemPrompt,
+      history: nextHistory,
+    });
+
+    // Salva memória da conversa
+    await admin.from("cf_conversation_sessions").upsert(
+      {
+        workspace_id: workspace.id,
+        phone_sanitized: phoneSanitized,
+        messages: [...nextHistory, { role: "assistant", content: aiResult.reply }].slice(-14),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "workspace_id,phone_sanitized" },
+    );
+
+    // 04. ACTION — Registra Lead / Retorno no CRM se detectado
+    if (aiResult.extractedLead && agent.auto_create_leads !== false && isNodeEnabled("order-create")) {
+      const lead = aiResult.extractedLead;
+      const { data: createdLead } = await admin
+        .from("cf_leads")
+        .insert({
+          workspace_id: workspace.id,
+          name: String(lead.name || pushName).slice(0, 100),
+          company: String(lead.company || "").slice(0, 100),
+          phone_raw: phoneSanitized,
+          phone_sanitized: phoneSanitized,
+          stage: "novo",
+          estimated_value_cents: Math.max(0, Math.round(Number(lead.estimated_value_cents ?? 0))),
+          source: "whatsapp_ia",
+          temperature: "quente",
+          notes: String(lead.notes || "Capturado automaticamente pelo WhatsApp IA").slice(0, 500),
+        })
+        .select("id")
+        .single();
+
+      if (createdLead && typeof lead.schedule_iso === "string" && lead.schedule_iso.trim()) {
+        await admin.from("cf_appointments").insert({
+          workspace_id: workspace.id,
+          lead_id: createdLead.id,
+          title: `Retorno WhatsApp IA · ${String(lead.name || pushName)}`,
+          description: String(lead.notes || ""),
+          scheduled_at: lead.schedule_iso,
+          type: "retorno",
+          status: "agendado",
+        });
+      }
+    }
+
+    // 05. REPLY — Disparo Evolution API
+    if (isNodeEnabled("evolution-reply")) {
+      await dispatchEvolutionMessage({
+        admin,
+        workspaceId: workspace.id,
+        phoneRaw: phoneSanitized,
+        message: aiResult.reply,
+        eventType: "ai_reply",
+        clientId: clientRes.data?.id ?? null,
+        maxRetries: 2,
+      });
+    }
+
+    return jsonResponse(req, { data: { processed: true }, error: null }, 200);
+  } catch (err) {
+    if (err instanceof ResponseError) {
+      return jsonResponse(req, { data: null, error: err.message }, err.status);
+    }
+    return jsonResponse(
+      req,
+      { data: null, error: err instanceof Error ? err.message : "Erro no webhook Evolution." },
+      500,
+    );
+  }
+}

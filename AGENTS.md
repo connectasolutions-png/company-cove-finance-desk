@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## CobraFlow import architecture
+- Keep TanStack Start and the template-pinned TanStack package versions; the owner authorized adaptation of the Vite source.
+- Original screens are file routes, with the shared authenticated shell in __root; retain the source's UI and modules.
+- Retain the existing raw JSON REST protocol under /api/cf-* for custom HTTP status/headers; external callbacks live under /api/public and verify their callers. Server-only code lives in src/lib/cobra/*.server.ts.
+- Preserve strictNullChecks while allowing the source's indexed records and optional object shapes to avoid unnecessary rewrites during import.

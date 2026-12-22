@@ -1,0 +1,80 @@
+import { handleCorsPreflight, jsonResponse } from "./cors.server";
+import { verifyMercadoPagoSignature } from "./crypto.server";
+import {
+  loadMercadoPagoCredentials,
+  sendPaymentConfirmedWhatsAppOnce,
+  verifyAndSyncChargePayment,
+} from "./mercadopago.server";
+import { createAdminClient } from "./supabase.server";
+
+export async function handleRequest(req: Request): Promise<Response> {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
+  if (req.method !== "POST") {
+    return jsonResponse(req, { data: null, error: "Método não permitido." }, 405);
+  }
+
+  try {
+    const url = new URL(req.url);
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const dataObj = (body.data ?? {}) as Record<string, unknown>;
+    const dataId = String(dataObj.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "").trim();
+
+    if (!dataId) {
+      return jsonResponse(req, { data: { ignored: true, reason: "no_data_id" }, error: null }, 200);
+    }
+
+    const admin = await createAdminClient();
+    const { data: charge } = await admin
+      .from("cf_charges")
+      .select("*, cf_clients(id, name, phone_sanitized)")
+      .eq("mp_payment_id", dataId)
+      .maybeSingle();
+
+    if (!charge) {
+      return jsonResponse(req, { data: { ignored: true, reason: "charge_not_found" }, error: null }, 200);
+    }
+
+    const creds = await loadMercadoPagoCredentials(admin, String(charge.workspace_id));
+    if (!creds) {
+      return jsonResponse(req, { data: null, error: "Credenciais Mercado Pago ausentes." }, 400);
+    }
+
+    // Se Webhook Secret estiver configurado no Painel Admin, valida assinatura HMAC-SHA256
+    if (!creds.webhookSecret) return jsonResponse(req,{data:null,error:"Webhook não autorizado."},401);
+    {
+      const validSig = await verifyMercadoPagoSignature({
+        xSignature: req.headers.get("x-signature"),
+        xRequestId: req.headers.get("x-request-id"),
+        dataId,
+        webhookSecret: creds.webhookSecret,
+      });
+      if (!validSig) {
+        return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
+      }
+    }
+
+    // Reconsulta oficial GET /v1/payments/{id} + validação financeira + RPC FOR UPDATE
+    const synced = await verifyAndSyncChargePayment({
+      admin,
+      workspaceId: String(charge.workspace_id),
+      charge,
+      accessToken: creds.accessToken,
+      source: "webhook",
+    });
+
+    // Dispara comprovante automático no WhatsApp de forma atômica (no máximo 1 vez por cobrança)
+    if (synced.transitionedToPaid) {
+      await sendPaymentConfirmedWhatsAppOnce(admin, String(charge.workspace_id), charge);
+    }
+
+    return jsonResponse(req,{data:{processed:true},error:null});
+  } catch (err) {
+    return jsonResponse(
+      req,
+      { data: null, error: err instanceof Error ? err.message : "Erro ao processar webhook." },
+      500,
+    );
+  }
+}

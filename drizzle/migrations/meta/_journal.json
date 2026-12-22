@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797929125215,
+      "tag": "0000_cobraflow_initial_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797929198149,
+      "tag": "0001_cobraflow_client_cpf",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797929258077,
+      "tag": "0002_cobraflow_template_newlines",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797929281169,
+      "tag": "0003_cobraflow_payment_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797929295065,
+      "tag": "0004_connect_finance_global_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797929369168,
+      "tag": "0005_connect_finance_private_media",
+      "breakpoints": true
+    }
+  ]
+}

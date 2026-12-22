@@ -10,33 +10,232 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as AutomacaoRouteImport } from './routes/automacao'
+import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as CobrancasRouteImport } from './routes/cobrancas'
+import { Route as CrmRouteImport } from './routes/crm'
+import { Route as FinanceiroRouteImport } from './routes/financeiro'
+import { Route as IntegracoesRouteImport } from './routes/integracoes'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ApiCfApiRouteImport } from './routes/api.cf-api'
+import { Route as ApiCfAuthRouteImport } from './routes/api.cf-auth'
+import { Route as ApiCfEvolutionRouteImport } from './routes/api.cf-evolution'
+import { Route as ApiCfPixRouteImport } from './routes/api.cf-pix'
+import { Route as ApiCfUploadRouteImport } from './routes/api.cf-upload'
+import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
+import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgendaRoute = AgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutomacaoRoute = AutomacaoRouteImport.update({
+  id: '/automacao',
+  path: '/automacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientesRoute = ClientesRouteImport.update({
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CobrancasRoute = CobrancasRouteImport.update({
+  id: '/cobrancas',
+  path: '/cobrancas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CrmRoute = CrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinanceiroRoute = FinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntegracoesRoute = IntegracoesRouteImport.update({
+  id: '/integracoes',
+  path: '/integracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfApiRoute = ApiCfApiRouteImport.update({
+  id: '/api/cf-api',
+  path: '/api/cf-api',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfAuthRoute = ApiCfAuthRouteImport.update({
+  id: '/api/cf-auth',
+  path: '/api/cf-auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfEvolutionRoute = ApiCfEvolutionRouteImport.update({
+  id: '/api/cf-evolution',
+  path: '/api/cf-evolution',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfPixRoute = ApiCfPixRouteImport.update({
+  id: '/api/cf-pix',
+  path: '/api/cf-pix',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfUploadRoute = ApiCfUploadRouteImport.update({
+  id: '/api/cf-upload',
+  path: '/api/cf-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
+  id: '/api/public/cf-webhook-evo',
+  path: '/api/public/cf-webhook-evo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCfWebhookMpRoute = ApiPublicCfWebhookMpRouteImport.update({
+  id: '/api/public/cf-webhook-mp',
+  path: '/api/public/cf-webhook-mp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agenda': typeof AgendaRoute
+  '/automacao': typeof AutomacaoRoute
+  '/clientes': typeof ClientesRoute
+  '/cobrancas': typeof CobrancasRoute
+  '/crm': typeof CrmRoute
+  '/financeiro': typeof FinanceiroRoute
+  '/integracoes': typeof IntegracoesRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/api/cf-api': typeof ApiCfApiRoute
+  '/api/cf-auth': typeof ApiCfAuthRoute
+  '/api/cf-evolution': typeof ApiCfEvolutionRoute
+  '/api/cf-pix': typeof ApiCfPixRoute
+  '/api/cf-upload': typeof ApiCfUploadRoute
+  '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
+  '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agenda': typeof AgendaRoute
+  '/automacao': typeof AutomacaoRoute
+  '/clientes': typeof ClientesRoute
+  '/cobrancas': typeof CobrancasRoute
+  '/crm': typeof CrmRoute
+  '/financeiro': typeof FinanceiroRoute
+  '/integracoes': typeof IntegracoesRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/api/cf-api': typeof ApiCfApiRoute
+  '/api/cf-auth': typeof ApiCfAuthRoute
+  '/api/cf-evolution': typeof ApiCfEvolutionRoute
+  '/api/cf-pix': typeof ApiCfPixRoute
+  '/api/cf-upload': typeof ApiCfUploadRoute
+  '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
+  '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agenda': typeof AgendaRoute
+  '/automacao': typeof AutomacaoRoute
+  '/clientes': typeof ClientesRoute
+  '/cobrancas': typeof CobrancasRoute
+  '/crm': typeof CrmRoute
+  '/financeiro': typeof FinanceiroRoute
+  '/integracoes': typeof IntegracoesRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/api/cf-api': typeof ApiCfApiRoute
+  '/api/cf-auth': typeof ApiCfAuthRoute
+  '/api/cf-evolution': typeof ApiCfEvolutionRoute
+  '/api/cf-pix': typeof ApiCfPixRoute
+  '/api/cf-upload': typeof ApiCfUploadRoute
+  '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
+  '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/agenda'
+    | '/automacao'
+    | '/clientes'
+    | '/cobrancas'
+    | '/crm'
+    | '/financeiro'
+    | '/integracoes'
+    | '/reset-password'
+    | '/api/cf-api'
+    | '/api/cf-auth'
+    | '/api/cf-evolution'
+    | '/api/cf-pix'
+    | '/api/cf-upload'
+    | '/api/public/cf-webhook-evo'
+    | '/api/public/cf-webhook-mp'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/agenda'
+    | '/automacao'
+    | '/clientes'
+    | '/cobrancas'
+    | '/crm'
+    | '/financeiro'
+    | '/integracoes'
+    | '/reset-password'
+    | '/api/cf-api'
+    | '/api/cf-auth'
+    | '/api/cf-evolution'
+    | '/api/cf-pix'
+    | '/api/cf-upload'
+    | '/api/public/cf-webhook-evo'
+    | '/api/public/cf-webhook-mp'
+  id:
+    | '__root__'
+    | '/'
+    | '/agenda'
+    | '/automacao'
+    | '/clientes'
+    | '/cobrancas'
+    | '/crm'
+    | '/financeiro'
+    | '/integracoes'
+    | '/reset-password'
+    | '/api/cf-api'
+    | '/api/cf-auth'
+    | '/api/cf-evolution'
+    | '/api/cf-pix'
+    | '/api/cf-upload'
+    | '/api/public/cf-webhook-evo'
+    | '/api/public/cf-webhook-mp'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgendaRoute: typeof AgendaRoute
+  AutomacaoRoute: typeof AutomacaoRoute
+  ClientesRoute: typeof ClientesRoute
+  CobrancasRoute: typeof CobrancasRoute
+  CrmRoute: typeof CrmRoute
+  FinanceiroRoute: typeof FinanceiroRoute
+  IntegracoesRoute: typeof IntegracoesRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiCfApiRoute: typeof ApiCfApiRoute
+  ApiCfAuthRoute: typeof ApiCfAuthRoute
+  ApiCfEvolutionRoute: typeof ApiCfEvolutionRoute
+  ApiCfPixRoute: typeof ApiCfPixRoute
+  ApiCfUploadRoute: typeof ApiCfUploadRoute
+  ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
+  ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +247,131 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agenda': {
+      id: '/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automacao': {
+      id: '/automacao'
+      path: '/automacao'
+      fullPath: '/automacao'
+      preLoaderRoute: typeof AutomacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clientes': {
+      id: '/clientes'
+      path: '/clientes'
+      fullPath: '/clientes'
+      preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cobrancas': {
+      id: '/cobrancas'
+      path: '/cobrancas'
+      fullPath: '/cobrancas'
+      preLoaderRoute: typeof CobrancasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/crm': {
+      id: '/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof CrmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financeiro': {
+      id: '/financeiro'
+      path: '/financeiro'
+      fullPath: '/financeiro'
+      preLoaderRoute: typeof FinanceiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/integracoes': {
+      id: '/integracoes'
+      path: '/integracoes'
+      fullPath: '/integracoes'
+      preLoaderRoute: typeof IntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-api': {
+      id: '/api/cf-api'
+      path: '/api/cf-api'
+      fullPath: '/api/cf-api'
+      preLoaderRoute: typeof ApiCfApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-auth': {
+      id: '/api/cf-auth'
+      path: '/api/cf-auth'
+      fullPath: '/api/cf-auth'
+      preLoaderRoute: typeof ApiCfAuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-evolution': {
+      id: '/api/cf-evolution'
+      path: '/api/cf-evolution'
+      fullPath: '/api/cf-evolution'
+      preLoaderRoute: typeof ApiCfEvolutionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-pix': {
+      id: '/api/cf-pix'
+      path: '/api/cf-pix'
+      fullPath: '/api/cf-pix'
+      preLoaderRoute: typeof ApiCfPixRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-upload': {
+      id: '/api/cf-upload'
+      path: '/api/cf-upload'
+      fullPath: '/api/cf-upload'
+      preLoaderRoute: typeof ApiCfUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cf-webhook-evo': {
+      id: '/api/public/cf-webhook-evo'
+      path: '/api/public/cf-webhook-evo'
+      fullPath: '/api/public/cf-webhook-evo'
+      preLoaderRoute: typeof ApiPublicCfWebhookEvoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cf-webhook-mp': {
+      id: '/api/public/cf-webhook-mp'
+      path: '/api/public/cf-webhook-mp'
+      fullPath: '/api/public/cf-webhook-mp'
+      preLoaderRoute: typeof ApiPublicCfWebhookMpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgendaRoute: AgendaRoute,
+  AutomacaoRoute: AutomacaoRoute,
+  ClientesRoute: ClientesRoute,
+  CobrancasRoute: CobrancasRoute,
+  CrmRoute: CrmRoute,
+  FinanceiroRoute: FinanceiroRoute,
+  IntegracoesRoute: IntegracoesRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  ApiCfApiRoute: ApiCfApiRoute,
+  ApiCfAuthRoute: ApiCfAuthRoute,
+  ApiCfEvolutionRoute: ApiCfEvolutionRoute,
+  ApiCfPixRoute: ApiCfPixRoute,
+  ApiCfUploadRoute: ApiCfUploadRoute,
+  ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
+  ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

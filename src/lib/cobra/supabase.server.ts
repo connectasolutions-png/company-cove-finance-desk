@@ -1,0 +1,139 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+export interface AuthContext {
+  userId: string;
+  email: string;
+  workspaceId: string;
+  role: "owner" | "admin" | "operator";
+  displayName: string;
+}
+
+export function getSupabaseUrl(): string {
+  const url = process.env["SUPABASE_URL"] ?? "";
+  if (!url) throw new Error("Missing SUPABASE_URL");
+  return url.replace(/\/+$/, "");
+}
+
+export async function createAdminClient(): Promise<SupabaseClient> {
+ const {supabaseAdmin} = await import("@/integrations/supabase/client.server");
+ return supabaseAdmin as SupabaseClient;
+}
+export function createUserClient(req: Request): SupabaseClient {
+ return createClient(getSupabaseUrl(),process.env["SUPABASE_PUBLISHABLE_KEY"]!, { global: {headers: {Authorization:req.headers.get("authorization") ?? ""}}, auth:{persistSession:false,autoRefreshToken:false} });
+}
+
+export async function requireAuthenticatedUser(req: Request): Promise<{
+  userId: string;
+  email: string;
+  admin: SupabaseClient;
+}> {
+  const authHeader = req.headers.get("authorization") ?? "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!token) {
+    throw new ResponseError("Sessão não informada. Faça login para continuar.", 401);
+  }
+  const admin = await createAdminClient();
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data?.user || !data.user.email_confirmed_at) {
+    throw new ResponseError("Sessão expirada ou inválida. Entre novamente.", 401);
+  }
+  return {
+    userId: data.user.id,
+    email: data.user.email ?? "",
+    admin,
+  };
+}
+
+export async function requireAuthContext(req: Request): Promise<{
+  auth: AuthContext;
+  admin: SupabaseClient;
+}> {
+  const { userId, email, admin } = await requireAuthenticatedUser(req);
+
+  const { data: membership, error } = await admin
+    .from("cf_workspace_members")
+    .select("workspace_id, role, display_name")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !membership) {
+    throw new ResponseError("Workspace não encontrado para esta conta.", 403);
+  }
+
+  return {
+    admin,
+    auth: {
+      userId,
+      email,
+      workspaceId: membership.workspace_id,
+      role: membership.role as "owner" | "admin" | "operator",
+      displayName: membership.display_name || email.split("@")[0] || "Usuário",
+    },
+  };
+}
+
+export function assertAdminRole(auth: AuthContext): void {
+  if (auth.role !== "owner" && auth.role !== "admin") {
+    throw new ResponseError("Apenas administradores do workspace podem executar esta ação.", 403);
+  }
+}
+
+export class ResponseError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const DEFAULT_WORKFLOW_NODES = [
+  {
+    id: "trigger-webhook",
+    type: "trigger",
+    title: "Webhook Evolution API",
+    subtitle: "Recebe mensagens no evento messages.upsert e sanitiza telefone BR (+55)",
+    enabled: true,
+    config: { event: "messages.upsert", ignoreGroups: true },
+  },
+  {
+    id: "catalog-sync",
+    type: "context",
+    title: "Contexto Cobranças, Serviços & Base",
+    subtitle: "Carrega em tempo real cobranças pendentes, PIX ativos e FAQ do workspace",
+    enabled: true,
+    config: { includePendingCharges: true, includeKnowledgeBase: true, includeAgenda: true },
+  },
+  {
+    id: "ai-agent",
+    type: "ai",
+    title: "Agente IA OpenAI",
+    subtitle: "Envia 2ª via PIX, responde dúvidas financeiras e qualifica novos leads",
+    enabled: true,
+    config: { sendPixCopyOnRequest: true, qualifyLeads: true },
+  },
+  {
+    id: "order-create",
+    type: "action",
+    title: "Registrar Lead / Retorno no CRM",
+    subtitle: "Salva novos leads qualificados no funil comercial e cria lembretes na Agenda",
+    enabled: true,
+    config: { initialStage: "novo", source: "whatsapp_ia" },
+  },
+  {
+    id: "evolution-reply",
+    type: "reply",
+    title: "Disparo Evolution API",
+    subtitle: "Envia resposta e chave PIX no WhatsApp gravando log completo em cf_messages",
+    enabled: true,
+    config: { sanitizePhone: true, retryOnFail: true },
+  },
+];
+
+export const DEFAULT_WORKFLOW_EDGES = [
+  { from: "trigger-webhook", to: "catalog-sync" },
+  { from: "catalog-sync", to: "ai-agent" },
+  { from: "ai-agent", to: "order-create" },
+  { from: "order-create", to: "evolution-reply" },
+];

@@ -1,0 +1,104 @@
+{
+  "source": "CobraFlow.zip",
+  "application_name": "Connect Finance 2.0",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "CobraFlow.zip",
+      "outcome": "migrate",
+      "status": "blocked",
+      "next_action": "Aguardar autorização para adaptar Vite/HashRouter ao TanStack Start disponível neste projeto."
+    },
+    {
+      "capability": "schema",
+      "source": "quatro migrações SQL Supabase",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Preservar os 15 nomes de tabelas e aplicar por mecanismo suportado após importar."
+    },
+    {
+      "capability": "records",
+      "source": "nenhuma exportação encontrada",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Confirmar se existem registros anteriores a importar."
+    },
+    {
+      "capability": "auth identities",
+      "source": "Supabase Auth; sem exportação de usuários",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Confirmar necessidade de perfis; configurar confirmação e recuperação."
+    },
+    {
+      "capability": "authorization",
+      "source": "RLS e validação getUser nas funções cf-*",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Verificar isolamento, relações entre empresas e privilégios globais."
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "public/assets vazio; bucket cf-media previsto",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Não tornar arquivos privados públicos sem autorização; verificar uso do bucket."
+    },
+    {
+      "capability": "external providers",
+      "source": "Mercado Pago, Evolution API e agente IA",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Preservar integrações e verificar requisitos seguros, sem cobranças ou envios reais."
+    },
+    {
+      "capability": "public endpoints",
+      "source": "cf-webhook-mp, cf-webhook-evo",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Verificar autenticação de chamadas externas antes de disponibilizar."
+    },
+    {
+      "capability": "callbacks",
+      "source": "Auth detectSessionInUrl false; HashRouter",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Preparar callback e página pública de redefinição."
+    },
+    {
+      "capability": "webhooks",
+      "source": "duas funções existentes",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Verificar assinaturas e destinos externos."
+    },
+    {
+      "capability": "schedules",
+      "source": "automações presentes no código",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Inventariar acionamento e não executar mensagens reais."
+    },
+    {
+      "capability": "secrets",
+      "source": "arquivo .env excluído da inspeção",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Solicitar apenas credenciais necessárias via mecanismo seguro."
+    },
+    {
+      "capability": "cutover",
+      "source": "sem publicação",
+      "outcome": "pending",
+      "status": "blocked",
+      "next_action": "Aguardar decisão sobre compatibilidade e confirmar destinos após validação."
+    },
+    {
+      "capability": "verification",
+      "source": "testes node:test existentes; scripts lint e build; sem script test",
+      "outcome": "verify",
+      "status": "pending",
+      "next_action": "Executar testes e verificações após importação autorizada."
+    }
+  ]
+}

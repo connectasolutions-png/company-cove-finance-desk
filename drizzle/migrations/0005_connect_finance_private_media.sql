@@ -1,0 +1,1 @@
+CREATE POLICY cf_media_member_select ON storage.objects FOR SELECT TO authenticated USING (bucket_id='cf-media' AND (storage.foldername(name))[1] IN (SELECT public.cf_user_workspace_ids()::text));

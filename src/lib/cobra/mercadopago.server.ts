@@ -1,0 +1,231 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { decryptSecret } from "./crypto.server";
+import { dispatchEvolutionMessage, loadEvolutionCredentials } from "./evolution.server";
+import { formatCurrencyBRL, renderTemplate } from "./validators.server";
+
+export interface MercadoPagoCredentials {
+  publicKey: string;
+  accessToken: string;
+  webhookSecret: string;
+  environment: "sandbox" | "production";
+  pixEnabled: boolean;
+}
+
+export async function loadMercadoPagoCredentials(
+  admin: SupabaseClient,
+  workspaceId: string,
+): Promise<MercadoPagoCredentials | null> {
+  const { data } = await admin
+    .from("cf_mp_credentials")
+    .select("*")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+
+  if (!data || !data.access_token_ciphertext) return null;
+  const accessToken = await decryptSecret(String(data.access_token_ciphertext), "mercadopago");
+  if (!accessToken) return null;
+
+  const webhookSecret = data.webhook_secret_ciphertext
+    ? await decryptSecret(String(data.webhook_secret_ciphertext), "mercadopago")
+    : "";
+
+  return {
+    publicKey: String(data.public_key ?? ""),
+    accessToken,
+    webhookSecret,
+    environment: data.environment === "production" ? "production" : "sandbox",
+    pixEnabled: data.pix_enabled !== false,
+  };
+}
+
+export function extractMercadoPagoError(mpData: Record<string, unknown>): string {
+  const cause = Array.isArray(mpData?.cause) ? (mpData.cause[0] as Record<string, unknown>) : null;
+  const raw = String(cause?.description ?? mpData?.message ?? mpData?.error ?? "").trim();
+
+  if (/payer.*collector|same user/i.test(raw)) {
+    return "O e-mail do pagador não pode ser o mesmo da conta Mercado Pago recebedora.";
+  }
+  if (/invalid.*token|unauthorized/i.test(raw)) {
+    return "Access Token do Mercado Pago inválido ou expirado. Verifique em Integrações.";
+  }
+  if (/key enabled|qr|pix/i.test(raw)) {
+    return "Verifique se a conta Mercado Pago possui uma chave PIX cadastrada e ativa.";
+  }
+  if (/identification|cpf|document/i.test(raw)) {
+    return "CPF do pagador recusado pelo Mercado Pago. Confira os dados do cliente.";
+  }
+  return raw || "Não foi possível processar a cobrança PIX no Mercado Pago.";
+}
+
+export function mapMercadoPagoStatusToChargeStatus(
+  mpStatus: string,
+  dueDateIso?: string | null,
+): "pending" | "paid" | "overdue" | "cancelled" | "refunded" {
+  const s = (mpStatus ?? "").toLowerCase();
+  if (s === "approved") return "paid";
+  if (s === "refunded" || s === "charged_back") return "refunded";
+  if (s === "cancelled" || s === "rejected") return "cancelled";
+
+  if (dueDateIso) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (dueDateIso.slice(0, 10) < today) return "overdue";
+  }
+  return "pending";
+}
+
+export async function verifyAndSyncChargePayment(params: {
+  admin: SupabaseClient;
+  workspaceId: string;
+  charge: Record<string, unknown>;
+  accessToken: string;
+  source: string;
+}): Promise<{
+  updatedCharge: Record<string, unknown>;
+  mpStatus: string;
+  mpStatusDetail: string;
+  transitionedToPaid: boolean;
+}> {
+  const mpPaymentId = String(params.charge.mp_payment_id ?? "").trim();
+  if (!mpPaymentId) {
+    throw new Error("Esta cobrança ainda não possui um pagamento PIX vinculado no Mercado Pago.");
+  }
+
+  const resp = await fetch(
+    `https://api.mercadopago.com/v1/payments/${encodeURIComponent(mpPaymentId)}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(12_000),
+    },
+  );
+
+  const mpData = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!resp.ok) {
+    throw new Error(extractMercadoPagoError(mpData));
+  }
+
+  // Integridade financeira estrita
+  const paymentMethod = String(mpData.payment_method_id ?? "");
+  const externalRef = String(mpData.external_reference ?? "");
+  const expectedRef = String(params.charge.mp_external_reference ?? "");
+  const mpAmountCents = Math.round(Number(mpData.transaction_amount ?? 0) * 100);
+  const expectedAmountCents = Number(params.charge.amount_cents ?? 0);
+
+  if (paymentMethod !== "pix") {
+    throw new Error("Método de pagamento retornado pelo Mercado Pago não corresponde a PIX.");
+  }
+  if (expectedRef && externalRef && externalRef !== expectedRef) {
+    throw new Error("Referência externa divergente na confirmação do pagamento.");
+  }
+  if (mpAmountCents !== expectedAmountCents) {
+    throw new Error("Valor confirmado no Mercado Pago diverge do valor registrado na cobrança.");
+  }
+
+  const mpStatus = String(mpData.status ?? "pending");
+  const mpStatusDetail = String(mpData.status_detail ?? "");
+  const nextStatus = mapMercadoPagoStatusToChargeStatus(
+    mpStatus,
+    params.charge.due_date ? String(params.charge.due_date) : null,
+  );
+  const prevStatus = String(params.charge.status ?? "pending");
+
+  const { data: updated, error } = await params.admin.rpc("cf_apply_mp_payment_status", {
+    p_charge_id: params.charge.id,
+    p_next_status: nextStatus,
+    p_mp_status: mpStatus,
+    p_mp_status_detail: mpStatusDetail || null,
+    p_mp_payment_id: mpPaymentId,
+    p_amount_cents: mpAmountCents,
+    p_source: params.source,
+  });
+
+  if (error || !updated) {
+    throw new Error("Erro ao sincronizar status do pagamento no banco de dados.");
+  }
+
+  return {
+    updatedCharge: updated as Record<string, unknown>,
+    mpStatus,
+    mpStatusDetail,
+    transitionedToPaid: prevStatus !== "paid" && nextStatus === "paid",
+  };
+}
+
+/**
+ * Envia confirmação de pagamento PIX no WhatsApp no máximo UMA vez por cobrança,
+ * usando claim atômico no PostgreSQL (cf_claim_payment_confirmed_whatsapp) para
+ * impedir duplicidade entre webhook do Mercado Pago e polling/verificação manual.
+ */
+export async function sendPaymentConfirmedWhatsAppOnce(
+  admin: SupabaseClient,
+  workspaceId: string,
+  charge: Record<string, unknown>,
+): Promise<boolean> {
+  const chargeId = String(charge.id ?? "").trim();
+  if (!chargeId) return false;
+
+  const evoCreds = await loadEvolutionCredentials(admin, workspaceId);
+  if (!evoCreds || evoCreds.rawRow?.auto_on_payment_confirmed === false) return false;
+
+  const client = (charge.cf_clients ?? {}) as Record<string, unknown>;
+  const phone = String(client.phone_sanitized ?? "");
+  if (!phone) return false;
+
+  // Claim atômico via RPC no banco (apenas 1 requisição concorrente recebe true)
+  const { data: claimed, error: claimErr } = await admin.rpc("cf_claim_payment_confirmed_whatsapp", {
+    p_charge_id: chargeId,
+  });
+
+  let usedRpcClaim = false;
+  if (!claimErr) {
+    usedRpcClaim = true;
+    if (claimed !== true) return false;
+  } else {
+    // Fallback caso a migration ainda não tenha sido aplicada: verifica cf_messages
+    const { count } = await admin
+      .from("cf_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("charge_id", chargeId)
+      .eq("event_type", "payment_confirmed")
+      .eq("status", "sent");
+    if ((count ?? 0) > 0) return false;
+  }
+
+  const { data: ws } = await admin.from("cf_workspaces").select("name").eq("id", workspaceId).maybeSingle();
+  const tpl = String(
+    evoCreds.rawRow?.tpl_payment_confirmed ??
+      "Obrigado, {{nome}}! Confirmamos o recebimento do seu PIX de {{valor}} referente à cobrança #{{codigo}} em {{empresa}}.",
+  );
+
+  const msg = renderTemplate(tpl, {
+    nome: String(client.name ?? "Cliente"),
+    codigo: String(charge.charge_code ?? ""),
+    valor: formatCurrencyBRL(Number(charge.amount_cents ?? 0)),
+    empresa: String(ws?.name ?? "Nossa empresa"),
+  });
+
+  const dispatch = await dispatchEvolutionMessage({
+    admin,
+    workspaceId,
+    phoneRaw: phone,
+    message: msg,
+    eventType: "payment_confirmed",
+    clientId: String(charge.client_id ?? ""),
+    chargeId,
+    maxRetries: 2,
+  });
+
+  // Se o envio falhou, libera o claim para permitir retentativa
+  if (!dispatch.ok && usedRpcClaim) {
+    await admin
+      .from("cf_charges")
+      .update({ payment_confirmed_whatsapp_sent_at: null })
+      .eq("id", chargeId);
+  }
+
+  return dispatch.ok;
+}

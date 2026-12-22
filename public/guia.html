@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guia de Uso — CobrarPix</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800&family=Urbanist:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <style>
+      :root {
+        --font: "Urbanist", system-ui, -apple-system, sans-serif;
+        --font-display: "Outfit", system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+        --bg: #ebebe8;
+        --card: #ffffff;
+        --card-2: #f5f5f2;
+        --noir: #171716;
+        --noir-ink: #f4f4f0;
+        --ink: #161615;
+        --ink-2: #3c3c39;
+        --ink-3: #6c6c66;
+        --accent: #ee5230;
+        --accent-soft: rgba(238, 82, 48, 0.12);
+        --good: #1f8a5b;
+        --good-soft: rgba(31, 138, 91, 0.12);
+        --line: rgba(22, 22, 21, 0.1);
+        --shadow: 0 6px 20px rgba(15, 18, 22, 0.05);
+        --scrollbar-track: #e6e6e2;
+        --scrollbar-thumb: #c2c2ba;
+      }
+
+      [data-theme="dark"] {
+        --bg: #111213;
+        --card: #1b1c1e;
+        --card-2: #222427;
+        --noir: #0d0e10;
+        --noir-ink: #f2f3f5;
+        --ink: #f2f3f5;
+        --ink-2: #b9bcc2;
+        --ink-3: #8a8e96;
+        --accent: #f0552f;
+        --accent-soft: rgba(240, 85, 47, 0.16);
+        --good: #3cc68a;
+        --good-soft: rgba(60, 198, 138, 0.16);
+        --line: rgba(255, 255, 255, 0.09);
+        --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        --scrollbar-track: #151618;
+        --scrollbar-thumb: #35383e;
+      }
+
+      * {
+        box-sizing: border-box;
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font);
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+
+      h1, h2, h3 {
+        font-family: var(--font-display);
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+
+      code, .mono {
+        font-family: var(--font-mono);
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--card);
+        border-bottom: 1px solid var(--line);
+        padding: 14px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--ink);
+      }
+
+      .brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 14px;
+        display: grid;
+        place-items: center;
+      }
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--card-2);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.18s ease, border-color 0.18s ease;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+
+      .shell {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 28px 20px 64px;
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+
+      .toc {
+        position: sticky;
+        top: 84px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: var(--shadow);
+      }
+
+      .toc-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--ink-3);
+        margin-bottom: 10px;
+      }
+
+      .toc a {
+        display: block;
+        padding: 8px 10px;
+        border-radius: 9px;
+        text-decoration: none;
+        color: var(--ink-2);
+        font-size: 13px;
+        font-weight: 600;
+        transition: background 0.16s ease, color 0.16s ease;
+      }
+
+      .toc a:hover,
+      .toc a.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .content {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+
+      .hero {
+        background: var(--noir);
+        color: var(--noir-ink);
+        border-radius: 20px;
+        padding: 32px;
+        box-shadow: var(--shadow);
+      }
+
+      .hero-eyebrow {
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        margin-bottom: 8px;
+      }
+
+      .hero h1 {
+        font-size: clamp(26px, 4vw, 38px);
+        line-height: 1.15;
+      }
+
+      .hero p {
+        margin: 12px 0 0;
+        color: rgba(244, 244, 240, 0.78);
+        max-width: 680px;
+        font-size: 15px;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: var(--shadow);
+      }
+
+      .card-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--accent);
+        margin-bottom: 4px;
+      }
+
+      .card h2 {
+        font-size: 21px;
+        margin-bottom: 10px;
+      }
+
+      .card p {
+        margin: 0 0 12px;
+        color: var(--ink-2);
+        font-size: 14px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .step {
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+      }
+
+      .step-num {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--accent);
+      }
+
+      .step h3 {
+        font-size: 15px;
+        margin: 4px 0 6px;
+      }
+
+      .step p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ink-3);
+      }
+
+      .pipeline {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .node {
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+      }
+
+      .node strong {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 13px;
+        margin: 4px 0;
+      }
+
+      .node span {
+        font-size: 12px;
+        color: var(--ink-3);
+        display: block;
+      }
+
+      .tip {
+        background: var(--good-soft);
+        color: var(--good);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-top: 12px;
+      }
+
+      ul.clean-list {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        color: var(--ink-2);
+        font-size: 14px;
+      }
+
+      ul.clean-list li {
+        margin-bottom: 6px;
+      }
+
+      @media (max-width: 960px) {
+        .shell {
+          grid-template-columns: 1fr;
+          padding-top: 18px;
+        }
+        .toc {
+          position: static;
+          display: flex;
+          overflow-x: auto;
+          gap: 6px;
+          padding: 10px;
+        }
+        .toc-title {
+          display: none;
+        }
+        .toc a {
+          white-space: nowrap;
+        }
+        .pipeline {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+        .hero, .card {
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark">CF</span>
+        <div>
+          <strong style="font-family: var(--font-display); font-size: 16px; display: block; line-height: 1.1;">CobrarPix</strong>
+          <span style="font-size: 11px; color: var(--ink-3);">Guia Completo de Uso</span>
+        </div>
+      </a>
+      <div class="top-actions">
+        <button id="themeBtn" type="button" class="btn">Alternar Tema</button>
+        <a class="btn btn-primary" href="/">Voltar ao Sistema</a>
+      </div>
+    </header>
+
+    <main class="shell">
+      <aside class="toc" aria-label="Navegação do guia">
+        <div class="toc-title">Módulos</div>
+        <a href="#primeiros-passos" class="active">1. Primeiros Passos</a>
+        <a href="#integracoes">2. Conexões Reais</a>
+        <a href="#cobrancas-pix">3. Cobranças & PIX</a>
+        <a href="#clientes-financeiro">4. Clientes & Financeiro</a>
+        <a href="#crm-agenda">5. CRM & Agenda</a>
+        <a href="#automacao-ia">6. WhatsApp IA & Anti-Ban</a>
+        <a href="#seguranca">7. Segurança & Boas Práticas</a>
+      </aside>
+
+      <div class="content">
+        <section class="hero" data-reveal>
+          <div class="hero-eyebrow">Manual Operacional CobrarPix</div>
+          <h1>Configure, cobre via PIX e automatize seu WhatsApp em minutos.</h1>
+          <p>
+            Este guia acompanha 100% dos recursos implementados no CobrarPix: geração de PIX oficial no Mercado Pago,
+            disparo automático do QR Code e chave Copia e Cola pela Evolution API, proteção Anti-Ban, agente OpenAI
+            em 5 nós, financeiro completo, CRM Kanban e agenda integrada.
+          </p>
+        </section>
+
+        <section id="primeiros-passos" class="card" data-reveal>
+          <div class="card-kicker">Seção 01</div>
+          <h2>Primeiros Passos & Navegação</h2>
+          <p>
+            Você pode começar criando uma conta real para sua empresa ou clicando em
+            <strong>Explorar Demonstração Interativa</strong> na tela de login para testar o fluxo completo com dados de exemplo.
+          </p>
+          <div class="grid-2">
+            <div class="step">
+              <div class="step-num">ATALHO DE PRODUTIVIDADE</div>
+              <h3>Menu Lateral Expansível</h3>
+              <p>No desktop, pressione a tecla <code class="mono">[</code> ou clique no botão do topo da barra lateral para recolher ou expandir o menu sem perder espaço de trabalho.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">MOBILE-FIRST</div>
+              <h3>Navegação no Celular</h3>
+              <p>Em telas menores que 768px, a barra inferior dá acesso rápido a Início, Cobranças, Caixa, CRM e ao menu "Mais" com Agenda, WhatsApp IA e Integrações.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="integracoes" class="card" data-reveal>
+          <div class="card-kicker">Seção 02</div>
+          <h2>Conectando Mercado Pago, Evolution API e OpenAI</h2>
+          <p>
+            Todas as chaves são inseridas com segurança dentro do painel e armazenadas criptografadas (AES-256-GCM) no servidor.
+          </p>
+          <div class="grid-2">
+            <div class="step">
+              <div class="step-num">PASSO 01 · MERCADO PAGO</div>
+              <h3>PIX Oficial + Webhook</h3>
+              <p>Em <strong>Integrações</strong>, informe sua Public Key, Access Token (produção ou sandbox) e clique em <strong>Testar Conexão</strong>. Copie a URL do Webhook e cole no painel do Mercado Pago para baixa automática.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">PASSO 02 · EVOLUTION API</div>
+              <h3>Instância em Modo Leitura</h3>
+              <p>Informe a URL HTTPS do seu servidor Evolution (v1 ou v2) e a Global API Key. Clique em <strong>Listar Instâncias</strong> e selecione sua instância conectada — o CobrarPix nunca cria nem apaga instâncias remotas.</p>
+            </div>
+          </div>
+          <div class="tip">
+            Dica: após salvar seu logotipo em Integrações → Empresa, o arquivo é enviado automaticamente para o Storage seguro (bucket cf-media).
+          </div>
+        </section>
+
+        <section id="cobrancas-pix" class="card" data-reveal>
+          <div class="card-kicker">Seção 03</div>
+          <h2>Cobranças & Envio Automático de PIX no WhatsApp</h2>
+          <p>
+            No módulo <strong>Cobranças & PIX</strong> você cria cobranças avulsas ou parceladas (até 24x) e emite o PIX oficial com 1 clique.
+          </p>
+          <ul class="clean-list">
+            <li><strong>Geração validada:</strong> o modal exige Nome + Sobrenome, CPF válido (dígito verificador) e e-mail do pagador, garantindo aceitação imediata no Mercado Pago.</li>
+            <li><strong>QR Code + Copia e Cola:</strong> exibe a imagem oficial do QR Code (com geração local EMV como fallback), botão de cópia rápida, contagem regressiva e verificação automática a cada 5 segundos.</li>
+            <li><strong>Disparo WhatsApp:</strong> envia a imagem do QR Code PIX seguida da chave Copia e Cola formatada direto no WhatsApp do cliente.</li>
+            <li><strong>Baixa automática:</strong> assim que o cliente paga, o Webhook atualiza a cobrança para <em>Pago</em>, lança a entrada no Financeiro e dispara o recibo no WhatsApp.</li>
+          </ul>
+        </section>
+
+        <section id="clientes-financeiro" class="card" data-reveal>
+          <div class="card-kicker">Seção 04</div>
+          <h2>Gestão de Clientes & Financeiro (Entradas e Saídas)</h2>
+          <div class="grid-2">
+            <div class="step">
+              <div class="step-num">CLIENTES</div>
+              <h3>Base Higienizada (+55 BR)</h3>
+              <p>Cadastre clientes com validação de CPF e higienização automática de DDD brasileiro. Anexe contratos ou comprovantes direto no cadastro.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">FINANCEIRO</div>
+              <h3>Fluxo de Caixa & Exportação CSV</h3>
+              <p>Acompanhe entradas confirmadas, despesas por categoria, saldo líquido, DRE simplificado e exporte planilhas CSV com um clique.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="crm-agenda" class="card" data-reveal>
+          <div class="card-kicker">Seção 05</div>
+          <h2>CRM Kanban & Agenda Conectada</h2>
+          <p>
+            Gerencie oportunidades em 6 etapas (<strong>Novo</strong>, <strong>Em Contato</strong>, <strong>Proposta</strong>, <strong>Negociação</strong>, <strong>Ganho</strong> e <strong>Perdido</strong>).
+          </p>
+          <ul class="clean-list">
+            <li><strong>Conversão instantânea:</strong> clique em <em>Converter</em> no card do lead para criar automaticamente o cadastro em Clientes e marcar o negócio como ganho.</li>
+            <li><strong>Retorno agendado:</strong> clique no ícone de calendário no lead para abrir a <strong>Agenda</strong> já vinculada ao contato e enviar lembrete via WhatsApp.</li>
+          </ul>
+        </section>
+
+        <section id="automacao-ia" class="card" data-reveal>
+          <div class="card-kicker">Seção 06</div>
+          <h2>Automação WhatsApp, Anti-Ban (7 Camadas) & Fluxo IA (5 Nós)</h2>
+          <p>
+            Na aba <strong>WhatsApp & IA</strong> você controla disparos individuais, campanhas cadenciadas em massa com validação prévia de telefones e o agente OpenAI.
+          </p>
+          <div class="pipeline">
+            <div class="node">
+              <div class="step-num">NÓ 01</div>
+              <strong>Webhook Entrada</strong>
+              <span>Recebe messages.upsert da Evolution API.</span>
+            </div>
+            <div class="node">
+              <div class="step-num">NÓ 02</div>
+              <strong>Contexto Real</strong>
+              <span>Carrega cobranças abertas e Base de Conhecimento.</span>
+            </div>
+            <div class="node">
+              <div class="step-num">NÓ 03</div>
+              <strong>Agente OpenAI</strong>
+              <span>Gera resposta natural com 2ª via PIX ou qualificação.</span>
+            </div>
+            <div class="node">
+              <div class="step-num">NÓ 04</div>
+              <strong>Captura CRM</strong>
+              <span>Identifica interesse comercial e cria lead no funil.</span>
+            </div>
+            <div class="node">
+              <div class="step-num">NÓ 05</div>
+              <strong>Resposta WhatsApp</strong>
+              <span>Envia resposta cadenciada respeitando o Anti-Ban.</span>
+            </div>
+          </div>
+          <div class="tip">
+            Use o <strong>Simulador ao Vivo</strong> dentro de WhatsApp & IA → Fluxo IA (5 Nós) para testar respostas antes de ativar o webhook em produção.
+          </div>
+        </section>
+
+        <section id="seguranca" class="card" data-reveal>
+          <div class="card-kicker">Seção 07</div>
+          <h2>Segurança & Isolamento Multi-Tenant</h2>
+          <ul class="clean-list">
+            <li><strong>Zero segredos no navegador:</strong> tokens do Mercado Pago, Evolution API e OpenAI nunca retornam em texto puro para o frontend.</li>
+            <li><strong>RLS estrito:</strong> cada empresa enxerga exclusivamente os dados do seu próprio workspace no PostgreSQL.</li>
+            <li><strong>Proteção SSRF e HMAC:</strong> URLs da Evolution API passam por validação de segurança e webhooks do Mercado Pago suportam assinatura criptográfica.</li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var saved = localStorage.getItem("cf_theme");
+        if (saved === "dark") root.setAttribute("data-theme", "dark");
+
+        var btn = document.getElementById("themeBtn");
+        if (btn) {
+          btn.addEventListener("click", function () {
+            var dark = root.getAttribute("data-theme") === "dark";
+            if (dark) {
+              root.removeAttribute("data-theme");
+              localStorage.setItem("cf_theme", "light");
+            } else {
+              root.setAttribute("data-theme", "dark");
+              localStorage.setItem("cf_theme", "dark");
+            }
+          });
+        }
+
+        // Scroll spy para o sumário
+        var links = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
+        var sections = links
+          .map(function (a) {
+            return document.querySelector(a.getAttribute("href"));
+          })
+          .filter(Boolean);
+
+        window.addEventListener(
+          "scroll",
+          function () {
+            var y = window.scrollY + 140;
+            var current = sections[0];
+            sections.forEach(function (sec) {
+              if (sec.offsetTop <= y) current = sec;
+            });
+            links.forEach(function (a) {
+              a.classList.toggle("active", current && a.getAttribute("href") === "#" + current.id);
+            });
+          },
+          { passive: true }
+        );
+
+        // GSAP entrance com fallback seguro
+        window.addEventListener("load", function () {
+          if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            window.gsap.from("[data-reveal]", {
+              opacity: 0,
+              y: 16,
+              duration: 0.45,
+              stagger: 0.06,
+              ease: "power3.out",
+              clearProps: "transform,opacity",
+            });
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -156,3 +156,594 @@
     color: var(--color-foreground);
   }
 }
+
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   CobrarPix — Editorial GSAP Design System (acervomarketingdigital/gsap DNA)
+   Warm Stone & Roasted Coral · Specular Hairlines · Tinted KPI Tiles · Noir Hero
+   ============================================================================ */
+:root {
+  --font: "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Outfit", var(--font);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 11-Step Editorial Type Scale */
+  --fs-2xs: 0.6875rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.78125rem;
+  --fs-md: 0.84375rem;
+  --fs-base: 0.875rem;
+  --fs-lg: 0.9375rem;
+  --fs-xl: 1.0625rem;
+  --fs-2xl: 1.25rem;
+  --fs-3xl: 1.375rem;
+  --fs-4xl: 1.625rem;
+  --fs-display: 2.125rem;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+
+  /* Surfaces (Warm Stone & Technical Paper) */
+  --bg: #ebebe8;
+  --bg-2: #e2e2de;
+  --card: #ffffff;
+  --card-2: #f5f5f2;
+  --card-3: #ecece7;
+  --panel: #ffffff;
+  --well: rgba(22, 22, 21, 0.055);
+  --noir: #171716;
+  --noir-2: #222220;
+  --noir-ink: #f4f4f0;
+  --noir-line: rgba(255, 255, 255, 0.09);
+
+  /* Tinted Pastel KPI Surfaces (Light Mode) */
+  --tile-1: #f5e3df;
+  --tile-2: #dfece3;
+  --tile-3: #f6ebd4;
+  --tile-4: #e5e2f5;
+  --tile-pill: rgba(255, 255, 255, 0.72);
+
+  /* 4-Step Ink Hierarchy */
+  --ink: #161615;
+  --ink-2: #3c3c39;
+  --ink-3: #6c6c66;
+  --ink-4: #989890;
+
+  /* Brand & Tactical Accents */
+  --accent: #ee5230;
+  --accent-2: #d84322;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(238, 82, 48, 0.12);
+  --lime: #d9ef62;
+  --lime-ink: #15190c;
+  --mint: #cce5e2;
+  --mint-ink: #173a36;
+
+  /* Semantic Status */
+  --good: #1f8a5b;
+  --good-soft: rgba(31, 138, 91, 0.12);
+  --warn: #c87619;
+  --warn-soft: rgba(200, 118, 25, 0.13);
+  --bad: #cf3730;
+  --bad-soft: rgba(207, 55, 48, 0.12);
+  --info: #2c6bed;
+  --info-soft: rgba(44, 107, 237, 0.12);
+
+  /* Hairlines, Specular Rim & Multi-Layer Shadows */
+  --line: rgba(22, 22, 21, 0.08);
+  --line-2: rgba(22, 22, 21, 0.15);
+  --top-light: rgba(255, 255, 255, 0.72);
+  --shadow-sm: 0 1px 2px rgba(15, 18, 22, 0.05), 0 6px 18px rgba(15, 18, 22, 0.05);
+  --shadow-md: 0 12px 32px rgba(15, 18, 22, 0.10), 0 2px 6px rgba(15, 18, 22, 0.05);
+  --shadow-lg: 0 24px 60px rgba(10, 12, 16, 0.22), 0 4px 14px rgba(10, 12, 16, 0.12);
+
+  --scrollbar-track: #e6e6e2;
+  --scrollbar-thumb: #c2c2ba;
+  --scrollbar-thumb-hover: #ee5230;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark,
+[data-theme="dark"] {
+  --bg: #111213;
+  --bg-2: #0b0c0d;
+  --card: #1b1c1e;
+  --card-2: #222427;
+  --card-3: #292b2f;
+  --panel: #222427;
+  --well: rgba(255, 255, 255, 0.055);
+  --noir: #0d0e10;
+  --noir-2: #15171a;
+  --noir-ink: #f2f3f5;
+  --noir-line: rgba(255, 255, 255, 0.08);
+
+  /* Deep Muted Jewel KPI Surfaces (Dark Mode) */
+  --tile-1: #2b1e21;
+  --tile-2: #1b2821;
+  --tile-3: #2a2417;
+  --tile-4: #221e2d;
+  --tile-pill: rgba(0, 0, 0, 0.32);
+
+  --ink: #f2f3f5;
+  --ink-2: #b9bcc2;
+  --ink-3: #8a8e96;
+  --ink-4: #565a62;
+
+  --accent: #f0552f;
+  --accent-2: #ff6e4a;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(240, 85, 47, 0.16);
+  --lime: #d9ef62;
+  --lime-ink: #15190c;
+
+  --good: #3cc68a;
+  --good-soft: rgba(60, 198, 138, 0.16);
+  --warn: #f2a93b;
+  --warn-soft: rgba(242, 169, 59, 0.16);
+  --bad: #f05545;
+  --bad-soft: rgba(240, 85, 69, 0.16);
+  --info: #5b8def;
+  --info-soft: rgba(91, 141, 239, 0.16);
+
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.15);
+  --top-light: rgba(255, 255, 255, 0.06);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 22px rgba(0, 0, 0, 0.26);
+  --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.44), 0 3px 10px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.62), 0 6px 18px rgba(0, 0, 0, 0.40);
+
+  --scrollbar-track: #151618;
+  --scrollbar-thumb: #35383e;
+  --scrollbar-thumb-hover: #f0552f;
+}
+
+/* Global base typography & tabular numeric discipline */
+html,
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial Eyebrow Label */
+.cf-eyebrow {
+  font-size: var(--fs-2xs);
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+/* Zero-layout-shift tabular counter grid (1/1 ghost + live) */
+.cf-count {
+  display: inline-grid;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-count>* {
+  grid-area: 1 / 1;
+}
+
+.cf-count__size {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Global standardized theme scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--scrollbar-track);
+  transition: background-color 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Editorial Paper Card — Specular Top Rim + Inset Hairline (Zero harsh border) */
+.cf-card {
+  background-color: var(--card);
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  transition: box-shadow 0.22s var(--ease-editorial), transform 0.22s var(--ease-editorial);
+}
+
+.cf-card-interactive:hover {
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line-2),
+    var(--shadow-md);
+}
+
+/* Protagonist Noir Hero Card (.card--noir) */
+.cf-card-noir {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(238, 82, 48, 0.22) 0%, rgba(238, 82, 48, 0) 56%),
+    radial-gradient(90% 80% at 0% 100%, rgba(217, 239, 98, 0.08) 0%, rgba(217, 239, 98, 0) 55%),
+    var(--noir);
+  color: var(--noir-ink);
+  border-radius: var(--r-xl);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px var(--noir-line),
+    var(--shadow-md);
+}
+
+/* Tinted Pastel / Jewel KPI Tiles */
+.cf-kpi-tile {
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  transition: transform 0.24s var(--ease-editorial), box-shadow 0.24s var(--ease-editorial);
+}
+
+.cf-kpi-tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line-2),
+    var(--shadow-md);
+}
+
+.cf-kpi-tile--1 {
+  background-color: var(--tile-1);
+}
+
+.cf-kpi-tile--2 {
+  background-color: var(--tile-2);
+}
+
+.cf-kpi-tile--3 {
+  background-color: var(--tile-3);
+}
+
+.cf-kpi-tile--4 {
+  background-color: var(--tile-4);
+}
+
+.cf-card-subtle {
+  background-color: var(--card-2);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Editorial Status Pill */
+.cf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cf-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  background-color: var(--card-3);
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+/* Inputs */
+.cf-input {
+  background-color: var(--card-2);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  border-radius: var(--r-sm);
+  transition: border-color 0.18s var(--ease-editorial), background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cf-input::placeholder {
+  color: var(--ink-3);
+}
+
+.cf-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background-color: var(--card);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Editorial Pill Buttons */
+.cf-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 12px rgba(238, 82, 48, 0.24);
+  transition:
+    background-color 0.18s ease,
+    transform 0.18s var(--ease-editorial),
+    box-shadow 0.18s var(--ease-editorial),
+    opacity 0.18s ease;
+}
+
+.cf-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 18px rgba(238, 82, 48, 0.32);
+}
+
+.cf-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.cf-btn-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.cf-btn-secondary {
+  background-color: var(--card-2);
+  color: var(--ink);
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s var(--ease-editorial);
+}
+
+.cf-btn-secondary:hover:not(:disabled) {
+  background-color: var(--card-3);
+}
+
+.cf-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Focus visibility for WCAG AA */
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* View Transition theme reveal support */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* ============================================================================
+   CobrarPix — Editorial GSAP Visual Layer (acervomarketingdigital/gsap DNA)
+   ============================================================================ */
+:root {
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+
+  --panel: #ffffff;
+  --tile-1: #f5e3df;
+  --tile-2: #dfece3;
+  --tile-3: #f6ebd4;
+  --tile-4: #e5e2f5;
+  --tile-pill: rgba(255, 255, 255, 0.76);
+
+  --lime: #d9ef62;
+  --lime-ink: #15190c;
+  --mint: #cce5e2;
+  --mint-ink: #173a36;
+
+  --top-light: rgba(255, 255, 255, 0.72);
+  --shadow-lg: 0 24px 60px rgba(10, 12, 16, 0.22), 0 4px 14px rgba(10, 12, 16, 0.12);
+}
+
+.dark,
+[data-theme="dark"] {
+  --panel: #222427;
+  --tile-1: #2b1e21;
+  --tile-2: #1b2821;
+  --tile-3: #2a2417;
+  --tile-4: #221e2d;
+  --tile-pill: rgba(0, 0, 0, 0.34);
+
+  --lime: #d9ef62;
+  --lime-ink: #15190c;
+
+  --top-light: rgba(255, 255, 255, 0.06);
+  --shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.62), 0 6px 18px rgba(0, 0, 0, 0.40);
+}
+
+html,
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.cf-count {
+  display: inline-grid;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-count>* {
+  grid-area: 1 / 1;
+}
+
+.cf-count__size {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cf-card {
+  background-color: var(--card);
+  border: none;
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  transition: box-shadow 0.22s var(--ease-editorial), transform 0.22s var(--ease-editorial);
+}
+
+.cf-card-noir {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(238, 82, 48, 0.22) 0%, rgba(238, 82, 48, 0) 56%),
+    radial-gradient(90% 80% at 0% 100%, rgba(217, 239, 98, 0.08) 0%, rgba(217, 239, 98, 0) 55%),
+    var(--noir);
+  color: var(--noir-ink);
+  border-radius: var(--r-xl);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px var(--noir-line),
+    var(--shadow-md);
+}
+
+.cf-kpi-tile {
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  transition: transform 0.24s var(--ease-editorial), box-shadow 0.24s var(--ease-editorial);
+}
+
+.cf-kpi-tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 1px var(--line-2),
+    var(--shadow-md);
+}
+
+.cf-kpi-tile--1 {
+  background-color: var(--tile-1);
+}
+
+.cf-kpi-tile--2 {
+  background-color: var(--tile-2);
+}
+
+.cf-kpi-tile--3 {
+  background-color: var(--tile-3);
+}
+
+.cf-kpi-tile--4 {
+  background-color: var(--tile-4);
+}
+
+.cf-card-subtle {
+  background-color: var(--card-2);
+  border: none;
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.cf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cf-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  background-color: var(--card-3);
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.cf-btn-primary {
+  border-radius: var(--r-pill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 12px rgba(238, 82, 48, 0.24);
+}
+
+.cf-btn-secondary {
+  border: none;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}

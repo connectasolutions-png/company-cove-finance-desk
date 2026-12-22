@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  ClientOnly,
+  useLocation,
   Link,
   createRootRouteWithContext,
   useRouter,
@@ -10,6 +12,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { AppProvider, useApp } from "@/context/AppContext";
+import { Layout } from "@/components/Layout";
+import { LoginPage } from "@/components/LoginPage";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -81,11 +86,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Connect Finance 2.0" },
+      { name: "description", content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Connect Finance 2.0" },
+      { property: "og:description", content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -95,7 +100,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      {rel:"stylesheet",href:"https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Urbanist:wght@400;500;600;700&display=swap"},
     ],
   }),
   shellComponent: RootShell,
@@ -106,7 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -124,7 +130,16 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <ClientOnly fallback={<div className="min-h-screen flex items-center justify-center">Carregando Connect Finance 2.0...</div>}><AppProvider><AccessGate /></AppProvider></ClientOnly>
     </QueryClientProvider>
   );
+}
+
+function AccessGate(){
+ const {loadingAuth,authenticated}=useApp();
+ const {pathname}=useLocation();
+ if(pathname==="/reset-password") return <Outlet/>;
+ if(loadingAuth)return <div className="min-h-screen flex items-center justify-center">Carregando seu ambiente...</div>;
+ if(!authenticated)return <LoginPage/>;
+ return <Layout><Outlet/></Layout>;
 }
