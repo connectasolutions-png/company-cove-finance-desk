@@ -26,4 +26,4 @@
 - [x] Executar verificações pontuais e documentar causa, serviços corrigidos e pendências, sem publicar.
 
 - [ ] Proprietário: configurar a empresa correta com credenciais reais e confirmar conexão/QR no servidor Evolution; nenhum envio real executado.
-- [ ] Proprietário: informar nomes, preços e condições dos planos comerciais (pergunta enviada; página não inventa valores).
+- [x] Proprietário informou os cinco planos, preços e condições; apresentação pública atualizada sem ativar contratação ou pagamentos.

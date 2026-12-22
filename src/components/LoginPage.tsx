@@ -519,19 +519,33 @@ export const LoginPage: React.FC = () => {
         </div>
       </section>
       <section id="planos" className="cf-public-section max-w-6xl mx-auto">
-        <div className="cf-public-plan grid md:grid-cols-2 gap-8 items-center p-7 sm:p-12">
+        <div className="cf-public-plan p-7 sm:p-12">
           <div>
             <p className="cf-public-kicker">PLANOS E CONDIÇÕES</p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold mb-5">
               Uma solução para a sua operação.
             </h2>
             <p style={{ color: "var(--ink-2)" }}>
-              Conheça as funcionalidades na demonstração. Os planos e condições comerciais serão
-              apresentados aqui quando estiverem definidos.
+              Conheça os planos e escolha a condição que combina com a sua operação.
             </p>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 my-8">
+            {[
+              { name: "Gratuito", price: "R$ 0,00", period: "7 dias" },
+              { name: "Básico", price: "R$ 29,90", period: "Mensal" },
+              { name: "Pro", price: "R$ 39,90", period: "Mensal" },
+              { name: "Business", price: "R$ 69,90", period: "Mensal" },
+              { name: "Vitalício", price: "R$ 99,90", period: "Pagamento único" },
+            ].map((plan) => (
+              <article key={plan.name} aria-label={`Plano ${plan.name}`} className="cf-card p-5 min-w-0">
+                <h3 className="font-display text-lg font-semibold mb-5">{plan.name}</h3>
+                <p className="text-2xl font-bold whitespace-nowrap">{plan.price}</p>
+                <p className="text-sm mt-2" style={{ color: "var(--ink-2)" }}>{plan.period}</p>
+              </article>
+            ))}
+          </div>
           <div className="space-y-5">
-            <ul className="space-y-3">
+            <ul className="grid gap-3 md:grid-cols-3">
               {[
                 "Gestão de clientes e cobranças",
                 "Financeiro, CRM e agenda",
@@ -578,7 +592,7 @@ export const LoginPage: React.FC = () => {
           ],
           [
             "Onde encontro os preços?",
-            "As condições comerciais ainda precisam ser definidas para esta apresentação. Não há contratação ou pagamento automático nesta página.",
+            "Na seção Planos: Gratuito por 7 dias a R$ 0,00; Básico a R$ 29,90 mensais; Pro a R$ 39,90 mensais; Business a R$ 69,90 mensais; e Vitalício a R$ 99,90 em pagamento único. Não há contratação ou pagamento automático nesta página.",
           ],
         ].map(([title, text]) => (
           <details key={title} className="cf-public-faq">
