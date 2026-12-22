@@ -40,13 +40,31 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", id: "dashboard", label: "Visão Geral", shortLabel: "Início", icon: LayoutDashboard },
-  { to: "/cobrancas", id: "cobrancas", label: "Cobranças & PIX", shortLabel: "Cobranças", icon: CreditCard },
+  {
+    to: "/cobrancas",
+    id: "cobrancas",
+    label: "Cobranças & PIX",
+    shortLabel: "Cobranças",
+    icon: CreditCard,
+  },
   { to: "/clientes", id: "clientes", label: "Clientes", shortLabel: "Clientes", icon: Users },
-  { to: "/financeiro", id: "financeiro", label: "Financeiro", shortLabel: "Caixa", icon: ArrowLeftRight },
+  {
+    to: "/financeiro",
+    id: "financeiro",
+    label: "Financeiro",
+    shortLabel: "Caixa",
+    icon: ArrowLeftRight,
+  },
   { to: "/crm", id: "crm", label: "CRM & Leads", shortLabel: "CRM", icon: Kanban },
   { to: "/agenda", id: "agenda", label: "Agenda", shortLabel: "Agenda", icon: CalendarDays },
   { to: "/automacao", id: "automacao", label: "WhatsApp & IA", shortLabel: "IA", icon: Bot },
-  { to: "/integracoes", id: "integracoes", label: "Integrações", shortLabel: "Config.", icon: Settings },
+  {
+    to: "/integracoes",
+    id: "integracoes",
+    label: "Integrações",
+    shortLabel: "Config.",
+    icon: Settings,
+  },
 ];
 
 const MOBILE_PRIMARY_IDS = ["dashboard", "cobrancas", "financeiro", "crm"];
@@ -202,15 +220,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const mobilePrimaryItems = NAV_ITEMS.filter((i) => MOBILE_PRIMARY_IDS.includes(i.id));
 
   return (
-    <div className="min-h-screen flex w-full" style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}>
+    <div
+      className="min-h-screen flex w-full"
+      style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}
+    >
       {/* =====================================================================
           DESKTOP SIDEBAR — Estados Expandido (248px) e Colapsado (72px)
          ===================================================================== */}
       <aside
         aria-label="Navegação principal"
         data-collapsed={sidebarCollapsed ? "true" : "false"}
-        className={`hidden md:flex flex-col fixed inset-y-0 left-0 z-30 border-r transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none select-none ${sidebarCollapsed ? "w-[72px]" : "w-[248px]"
-          }`}
+        className={`hidden md:flex flex-col fixed inset-y-0 left-0 z-30 border-r transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none select-none ${
+          sidebarCollapsed ? "w-[72px]" : "w-[248px]"
+        }`}
         style={{
           backgroundColor: "var(--noir)",
           borderColor: "var(--noir-line)",
@@ -231,8 +253,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           }}
         >
           <ChevronLeft
-            className={`w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${sidebarCollapsed ? "rotate-180" : "rotate-0"
-              }`}
+            className={`w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              sidebarCollapsed ? "rotate-180" : "rotate-0"
+            }`}
           />
         </button>
 
@@ -255,8 +278,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </span>
             <span
               aria-hidden={sidebarCollapsed}
-              className={`font-display font-bold text-base tracking-tight whitespace-nowrap transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${sidebarCollapsed ? "opacity-0 -translate-x-1.5 pointer-events-none" : "opacity-100 translate-x-0"
-                }`}
+              className={`font-display font-bold text-base tracking-tight whitespace-nowrap transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                sidebarCollapsed
+                  ? "opacity-0 -translate-x-1.5 pointer-events-none"
+                  : "opacity-100 translate-x-0"
+              }`}
             >
               Connect Finance 2.0
             </span>
@@ -282,8 +308,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   data-nav-id={item.id}
                   title={sidebarCollapsed ? item.label : undefined}
                   aria-label={item.label}
-                  className={`relative z-10 flex items-center gap-3 pl-[15px] pr-3 rounded-[11px] h-10 overflow-hidden transition-colors duration-200 ${isActive ? "" : "hover:bg-white/[0.07] hover:text-white"
-                    }`}
+                  className={`relative z-10 flex items-center gap-3 pl-[15px] pr-3 rounded-[11px] h-10 overflow-hidden transition-colors duration-200 ${
+                    isActive ? "" : "hover:bg-white/[0.07] hover:text-white"
+                  }`}
                   style={{
                     color: isActive ? "#ffffff" : "rgba(244,244,240,0.74)",
                   }}
@@ -291,8 +318,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   <Icon className="w-[18px] h-[18px] shrink-0" />
                   <span
                     aria-hidden={sidebarCollapsed}
-                    className={`text-[13.5px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${sidebarCollapsed ? "opacity-0 -translate-x-1.5 pointer-events-none" : "opacity-100 translate-x-0"
-                      }`}
+                    className={`text-[13.5px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      sidebarCollapsed
+                        ? "opacity-0 -translate-x-1.5 pointer-events-none"
+                        : "opacity-100 translate-x-0"
+                    }`}
                   >
                     {item.label}
                   </span>
@@ -303,7 +333,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </nav>
 
         {/* Guia de Uso + Rodapé do Usuário */}
-        <div className="px-3 py-2.5 border-t space-y-1.5 shrink-0" style={{ borderColor: "var(--noir-line)" }}>
+        <div
+          className="px-3 py-2.5 border-t space-y-1.5 shrink-0"
+          style={{ borderColor: "var(--noir-line)" }}
+        >
           <a
             href="/guia.html"
             target="_blank"
@@ -316,8 +349,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <BookOpen className="w-[18px] h-[18px] shrink-0" />
             <span
               aria-hidden={sidebarCollapsed}
-              className={`text-[13px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${sidebarCollapsed ? "opacity-0 -translate-x-1.5 pointer-events-none" : "opacity-100 translate-x-0"
-                }`}
+              className={`text-[13px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                sidebarCollapsed
+                  ? "opacity-0 -translate-x-1.5 pointer-events-none"
+                  : "opacity-100 translate-x-0"
+              }`}
             >
               Guia de Uso
             </span>
@@ -335,8 +371,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </span>
             <div
               aria-hidden={sidebarCollapsed}
-              className={`min-w-0 flex-1 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${sidebarCollapsed ? "opacity-0 -translate-x-1.5 pointer-events-none" : "opacity-100 translate-x-0"
-                }`}
+              className={`min-w-0 flex-1 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                sidebarCollapsed
+                  ? "opacity-0 -translate-x-1.5 pointer-events-none"
+                  : "opacity-100 translate-x-0"
+              }`}
             >
               <p className="text-xs font-semibold truncate text-white">
                 {workspace?.name || "Meu Workspace"}
@@ -353,8 +392,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           CONTEÚDO PRINCIPAL — Ajuste automático à largura da Sidebar
          ===================================================================== */}
       <div
-        className={`flex-1 min-w-0 flex flex-col transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${sidebarCollapsed ? "md:pl-[72px]" : "md:pl-[248px]"
-          }`}
+        className={`flex-1 min-w-0 flex flex-col transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          sidebarCollapsed ? "md:pl-[72px]" : "md:pl-[248px]"
+        }`}
       >
         {/* Top Header Bar (Editorial 3 zonas + Command Palette ⌘K) */}
         <header
@@ -373,7 +413,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </span>
             <div className="min-w-0">
               <p className="cf-eyebrow truncate hidden sm:block">
-                {workspace?.name || "Connect Finance 2.0"} {isDemo ? "· Demonstração" : "· Operação"}
+                {workspace?.name || "Connect Finance 2.0"}{" "}
+                {isDemo ? "· Demonstração" : "· Operação"}
               </p>
               <h1
                 className="font-display text-base md:text-[19px] font-bold tracking-tight truncate leading-tight"
@@ -442,7 +483,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </header>
 
         {/* Área Principal com padding seguro para mobile navbar */}
-        <main ref={mainRef} className="flex-1 w-full max-w-[1520px] mx-auto px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-10">
+        <main
+          ref={mainRef}
+          className="flex-1 w-full max-w-[1520px] mx-auto px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-10"
+        >
           {children}
         </main>
       </div>
@@ -567,7 +611,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: "var(--line)" }}>
+            <div
+              className="flex items-center justify-between gap-2 pt-2 border-t"
+              style={{ borderColor: "var(--line)" }}
+            >
               <a
                 href="/guia.html"
                 target="_blank"

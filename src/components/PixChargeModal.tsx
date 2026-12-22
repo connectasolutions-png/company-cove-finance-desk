@@ -67,7 +67,7 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
     setForceRegenerate(false);
     setErrorMsg(null);
     setShowQr(true);
-  }, [charge?.id, open]);
+  }, [charge, open]);
 
   // Fallback determinístico via lib `qrcode` a partir do EMV oficial do Mercado Pago
   useEffect(() => {
@@ -98,7 +98,12 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
 
   // Polling automático a cada 5s enquanto PIX está pendente e válido
   useEffect(() => {
-    if (!open || !charge?.mp_payment_id || charge.status === "paid" || charge.status === "cancelled") {
+    if (
+      !open ||
+      !charge?.mp_payment_id ||
+      charge.status === "paid" ||
+      charge.status === "cancelled"
+    ) {
       return;
     }
     const cd = formatCountdown(charge.pix_expires_at, Date.now());
@@ -118,7 +123,15 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
       }
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [open, charge?.id, charge?.mp_payment_id, charge?.status, charge?.pix_expires_at, onUpdated, notify]);
+  }, [
+    open,
+    charge?.id,
+    charge?.mp_payment_id,
+    charge?.status,
+    charge?.pix_expires_at,
+    onUpdated,
+    notify,
+  ]);
 
   if (!charge) return null;
 
@@ -140,7 +153,9 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
     e.preventDefault();
     if (!charge) return;
     if (!payerValidation.valid) {
-      setErrorMsg(payerValidation.error || "Confira os dados obrigatórios do pagador (incluindo CPF).");
+      setErrorMsg(
+        payerValidation.error || "Confira os dados obrigatórios do pagador (incluindo CPF).",
+      );
       return;
     }
     setGenerating(true);
@@ -156,11 +171,22 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
       setForceRegenerate(false);
       onUpdated(res.charge);
       if (sendWhatsappOnCreate) {
-        const wpp = res.whatsapp as { ok?: boolean; mediaSent?: boolean; mediaError?: string; error?: string } | null;
+        const wpp = res.whatsapp as {
+          ok?: boolean;
+          mediaSent?: boolean;
+          mediaError?: string;
+          error?: string;
+        } | null;
         if (wpp && wpp.ok === false) {
-          notify(`PIX gerado no Mercado Pago, mas o WhatsApp falhou: ${wpp.error || "verifique a Evolution API."}`, "warn");
+          notify(
+            `PIX gerado no Mercado Pago, mas o WhatsApp falhou: ${wpp.error || "verifique a Evolution API."}`,
+            "warn",
+          );
         } else if (wpp && wpp.mediaSent === false && wpp.mediaError) {
-          notify(`PIX gerado e texto enviado, mas a imagem do QR Code falhou: ${wpp.mediaError}`, "warn");
+          notify(
+            `PIX gerado e texto enviado, mas a imagem do QR Code falhou: ${wpp.mediaError}`,
+            "warn",
+          );
         } else {
           notify("PIX gerado no Mercado Pago e enviado no WhatsApp com QR Code!", "good");
         }
@@ -187,7 +213,9 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
         notify(translateMpStatusDetail(res.mp_status_detail), "info");
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Não foi possível consultar o Mercado Pago.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Não foi possível consultar o Mercado Pago.",
+      );
     } finally {
       setVerifying(false);
     }
@@ -296,12 +324,16 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
           /* Formulário de emissão PIX com validação estrita (Nome+Sobrenome, CPF obrigatório mod11, Email) */
           <form onSubmit={handleGeneratePix} className="space-y-4">
             <p className="text-sm" style={{ color: "var(--ink-2)" }}>
-              O Mercado Pago exige <strong>nome completo, CPF válido e e-mail do pagador</strong> para emitir o QR Code PIX oficial.
+              O Mercado Pago exige <strong>nome completo, CPF válido e e-mail do pagador</strong>{" "}
+              para emitir o QR Code PIX oficial.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                <label
+                  className="block text-xs font-medium mb-1.5"
+                  style={{ color: "var(--ink-2)" }}
+                >
                   Nome e sobrenome do pagador *
                 </label>
                 <input
@@ -320,7 +352,10 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                <label
+                  className="block text-xs font-medium mb-1.5"
+                  style={{ color: "var(--ink-2)" }}
+                >
                   CPF do pagador * (obrigatório Mercado Pago)
                 </label>
                 {hasSavedClientCpf && !overrideSavedCpf ? (
@@ -329,7 +364,10 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                     style={{ backgroundColor: "var(--good-soft)", borderColor: "var(--good)" }}
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold font-mono-num" style={{ color: "var(--good)" }}>
+                      <p
+                        className="text-xs font-semibold font-mono-num"
+                        style={{ color: "var(--good)" }}
+                      >
                         {savedCpfMasked || "CPF cadastrado"}
                       </p>
                       <p className="text-[11px]" style={{ color: "var(--ink-2)" }}>
@@ -366,7 +404,8 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                       </p>
                     ) : (
                       <p className="text-[11px] mt-1" style={{ color: "var(--ink-3)" }}>
-                        Obrigatório para emissão PIX. Também será salvo criptografado no cadastro do cliente.
+                        Obrigatório para emissão PIX. Também será salvo criptografado no cadastro do
+                        cliente.
                       </p>
                     )}
                     {hasSavedClientCpf && (
@@ -414,12 +453,17 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                 className="w-4 h-4 rounded accent-[var(--accent)]"
               />
               <span className="text-sm" style={{ color: "var(--ink-2)" }}>
-                Enviar cobrança automaticamente no WhatsApp (imagem do QR Code + chave PIX Copia e Cola)
+                Enviar cobrança automaticamente no WhatsApp (imagem do QR Code + chave PIX Copia e
+                Cola)
               </span>
             </label>
 
             <div className="flex items-center justify-end gap-3 pt-2">
-              <button type="button" onClick={onClose} className="cf-btn-secondary px-4 py-2.5 text-sm">
+              <button
+                type="button"
+                onClick={onClose}
+                className="cf-btn-secondary px-4 py-2.5 text-sm"
+              >
                 Cancelar
               </button>
               <button
@@ -435,9 +479,15 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
         ) : (
           /* Exibição do QR Code PIX oficial + Copia e Cola + Disparo WhatsApp + Verificação */
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: "var(--ink-3)" }}>
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+              style={{ color: "var(--ink-3)" }}
+            >
               <span>{translateMpStatusDetail(charge.mp_status_detail)}</span>
-              <span className="inline-flex items-center gap-1.5 font-mono-num font-medium" style={{ color: countdown.expired ? "var(--bad)" : "var(--warn)" }}>
+              <span
+                className="inline-flex items-center gap-1.5 font-mono-num font-medium"
+                style={{ color: countdown.expired ? "var(--bad)" : "var(--warn)" }}
+              >
                 <Clock className="w-3.5 h-3.5" />
                 {countdown.expired ? "QR Code expirado" : `Expira em ${countdown.label}`}
               </span>
@@ -480,7 +530,10 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
               {/* PIX Copia e Cola + Ações */}
               <div className="md:col-span-7 space-y-3.5">
                 <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     PIX Copia e Cola
                   </label>
                   <textarea
@@ -495,7 +548,11 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                       onClick={handleCopyPix}
                       className="cf-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
                       {copied ? "Chave copiada" : "Copiar chave PIX"}
                     </button>
                     {isSafeHttpsUrl(charge.pix_ticket_url) && (
@@ -526,7 +583,8 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                     </span>
                   </div>
                   <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-                    Envia a imagem do QR Code PIX e a mensagem com a chave Copia e Cola direto para o WhatsApp do cliente.
+                    Envia a imagem do QR Code PIX e a mensagem com a chave Copia e Cola direto para
+                    o WhatsApp do cliente.
                   </p>
                   <button
                     type="button"
@@ -535,7 +593,9 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                     className="cf-btn-primary w-full px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2"
                   >
                     <Send className="w-4 h-4" />
-                    {sendingWpp ? "Enviando no WhatsApp..." : "Enviar QR Code + Chave PIX no WhatsApp"}
+                    {sendingWpp
+                      ? "Enviando no WhatsApp..."
+                      : "Enviar QR Code + Chave PIX no WhatsApp"}
                   </button>
                 </div>
 
@@ -548,7 +608,9 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                       className="cf-btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${verifying ? "animate-spin" : ""}`} />
-                      {verifying ? "Consultando Mercado Pago..." : "Já fiz o PIX — Confirmar pagamento"}
+                      {verifying
+                        ? "Consultando Mercado Pago..."
+                        : "Já fiz o PIX — Confirmar pagamento"}
                     </button>
                     {countdown.expired && (
                       <button
@@ -561,7 +623,12 @@ export const PixChargeModal: React.FC<PixChargeModalProps> = ({
                       </button>
                     )}
                   </div>
-                  <button type="button" onClick={onClose} className="text-xs font-medium px-2 py-1" style={{ color: "var(--ink-3)" }}>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="text-xs font-medium px-2 py-1"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Fechar
                   </button>
                 </div>

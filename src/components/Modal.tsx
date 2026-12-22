@@ -63,8 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (!open) return null;
 
-  const widthClass =
-    size === "xl" ? "max-w-3xl" : size === "lg" ? "max-w-2xl" : "max-w-lg";
+  const widthClass = size === "xl" ? "max-w-3xl" : size === "lg" ? "max-w-2xl" : "max-w-lg";
 
   return (
     <div
@@ -91,7 +90,10 @@ export const Modal: React.FC<ModalProps> = ({
           style={{ borderColor: "var(--line)" }}
         >
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold tracking-tight" style={{ color: "var(--ink)" }}>
+            <h2
+              className="font-display text-lg font-bold tracking-tight"
+              style={{ color: "var(--ink)" }}
+            >
               {title}
             </h2>
             {subtitle && (

@@ -6,99 +6,99 @@
       "capability": "code",
       "source": "CobraFlow.zip",
       "outcome": "migrate",
-      "status": "blocked",
-      "next_action": "Aguardar autorização para adaptar Vite/HashRouter ao TanStack Start disponível neste projeto."
+      "status": "verified",
+      "next_action": "Oito áreas originais adaptadas; navegação e visual conferidos no navegador."
     },
     {
       "capability": "schema",
       "source": "quatro migrações SQL Supabase",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "Preservar os 15 nomes de tabelas e aplicar por mecanismo suportado após importar."
+      "status": "verified",
+      "next_action": "Quatro migrações de origem analisadas e aplicadas em ordem; duas adicionais para segurança e Storage. 18 tabelas públicas com RLS verificadas."
     },
     {
       "capability": "records",
       "source": "nenhuma exportação encontrada",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "Confirmar se existem registros anteriores a importar."
+      "status": "verified",
+      "next_action": "Proprietário confirmou que não há dados anteriores; iniciar sem dados ilustrativos persistidos."
     },
     {
       "capability": "auth identities",
       "source": "Supabase Auth; sem exportação de usuários",
       "outcome": "migrate",
       "status": "pending",
-      "next_action": "Confirmar necessidade de perfis; configurar confirmação e recuperação."
+      "next_action": "Não há usuários anteriores a importar. Cadastro e recuperação implementados, e-mail habilitado com confirmação obrigatória. Login por sessão temporária e logout verificados; entrega de e-mail e confirmação do proprietário aguardam cadastro normal."
     },
     {
       "capability": "authorization",
       "source": "RLS e validação getUser nas funções cf-*",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "Verificar isolamento, relações entre empresas e privilégios globais."
+      "status": "verified",
+      "next_action": "Duas empresas de teste isoladas: leitura e edição cruzadas bloqueadas, RLS verificada e autopromoção administrativa rejeitada. Papel principal aguarda cadastro confirmado."
     },
     {
       "capability": "uploaded file bytes",
       "source": "public/assets vazio; bucket cf-media previsto",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Não tornar arquivos privados públicos sem autorização; verificar uso do bucket."
+      "next_action": "Bucket privado criado e política verificada; links privados renovados ao reabrir registros. Teste de upload real não executado."
     },
     {
       "capability": "external providers",
       "source": "Mercado Pago, Evolution API e agente IA",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Preservar integrações e verificar requisitos seguros, sem cobranças ou envios reais."
+      "next_action": "Código Mercado Pago, Evolution API e OpenAI preservado. Credenciais por empresa e verificações externas pendentes; não houve pagamentos ou mensagens reais."
     },
     {
       "capability": "public endpoints",
       "source": "cf-webhook-mp, cf-webhook-evo",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "Verificar autenticação de chamadas externas antes de disponibilizar."
+      "status": "verified",
+      "next_action": "Callbacks migrados para /api/public/cf-webhook-*. Evolution exige segredo; Mercado Pago exige assinatura configurada. Rejeição de chamadas sem credenciais coberta por testes; callbacks reais não exercitados."
     },
     {
       "capability": "callbacks",
       "source": "Auth detectSessionInUrl false; HashRouter",
       "outcome": "migrate",
       "status": "pending",
-      "next_action": "Preparar callback e página pública de redefinição."
+      "next_action": "Página pública /reset-password criada e bloqueio sem link conferido. Link real de recuperação/confirmacão depende de e-mail do usuário."
     },
     {
       "capability": "webhooks",
       "source": "duas funções existentes",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Verificar assinaturas e destinos externos."
+      "next_action": "Código e validações preservados; novos endereços deverão ser configurados nos provedores após publicação."
     },
     {
       "capability": "schedules",
       "source": "automações presentes no código",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Inventariar acionamento e não executar mensagens reais."
+      "next_action": "Automações existentes preservadas; nenhum agendamento externo configurado ou execução real disparada. Confirmar eventual acionamento anterior antes de cutover."
     },
     {
       "capability": "secrets",
       "source": "arquivo .env excluído da inspeção",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "Solicitar apenas credenciais necessárias via mecanismo seguro."
+      "status": "verified",
+      "next_action": "Arquivo .env do ZIP não importado. .env gerado pelo Cloud contém apenas configuração pública e permanece versionado por requisito da plataforma; ambientes privados ignorados, com exemplo sem valores."
     },
     {
       "capability": "cutover",
       "source": "sem publicação",
       "outcome": "pending",
-      "status": "blocked",
-      "next_action": "Aguardar decisão sobre compatibilidade e confirmar destinos após validação."
+      "status": "pending",
+      "next_action": "Não publicado. Aguardar cadastro/confirmacão do administrador, configuração externa e validação final; não iniciar Fase 0."
     },
     {
       "capability": "verification",
       "source": "testes node:test existentes; scripts lint e build; sem script test",
       "outcome": "verify",
-      "status": "pending",
-      "next_action": "Executar testes e verificações após importação autorizada."
+      "status": "verified",
+      "next_action": "27 testes passaram; lint sem erros com 11 avisos; bun run build final passou. Oito áreas abertas, gravação e isolamento entre contas, logout e bloqueio sem sessão verificados. Registros de teste removidos."
     }
   ]
 }

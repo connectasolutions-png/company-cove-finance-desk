@@ -72,7 +72,10 @@ export async function getEvolutionQuotaUsage(
   };
 }
 
-export async function listEvolutionInstances(baseUrl: string, apiKey: string): Promise<
+export async function listEvolutionInstances(
+  baseUrl: string,
+  apiKey: string,
+): Promise<
   Array<{
     instanceName: string;
     status: string;
@@ -306,7 +309,10 @@ export async function dispatchEvolutionMessage(params: {
         mediaError = `sendMedia HTTP ${mediaResp.status}: ${errTxt.slice(0, 140)}`;
       }
     } catch (err) {
-      mediaError = err instanceof Error ? `sendMedia: ${err.message.slice(0, 140)}` : "Falha de rede no sendMedia";
+      mediaError =
+        err instanceof Error
+          ? `sendMedia: ${err.message.slice(0, 140)}`
+          : "Falha de rede no sendMedia";
     }
   }
 
@@ -357,7 +363,8 @@ export async function dispatchEvolutionMessage(params: {
         lastError = `HTTP ${resp.status}: ${errTxt.slice(0, 140)}`;
       }
     } catch (err) {
-      lastError = err instanceof Error ? err.message.slice(0, 140) : "Falha de rede na Evolution API";
+      lastError =
+        err instanceof Error ? err.message.slice(0, 140) : "Falha de rede na Evolution API";
     }
 
     if (!sentOk && attempts < maxRetries) {
@@ -371,7 +378,7 @@ export async function dispatchEvolutionMessage(params: {
   if (sentOk && followUp) {
     await new Promise((r) => setTimeout(r, 350));
     try {
-      let followResp = await fetch(textEndpoint, {
+      const followResp = await fetch(textEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: creds.apiKey },
         body: JSON.stringify({

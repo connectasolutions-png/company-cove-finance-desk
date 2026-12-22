@@ -24,9 +24,19 @@ export function clampAntiBanSettings(raw: Partial<AntiBanSettings>): AntiBanSett
   };
 
   const delayMin = clamp(raw.delay_min_sec, 2, 60, DEFAULT_ANTIBAN_SETTINGS.delay_min_sec);
-  const delayMax = clamp(raw.delay_max_sec, delayMin, 120, Math.max(delayMin, DEFAULT_ANTIBAN_SETTINGS.delay_max_sec));
+  const delayMax = clamp(
+    raw.delay_max_sec,
+    delayMin,
+    120,
+    Math.max(delayMin, DEFAULT_ANTIBAN_SETTINGS.delay_max_sec),
+  );
   const hourly = clamp(raw.hourly_limit, 5, 200, DEFAULT_ANTIBAN_SETTINGS.hourly_limit);
-  const daily = clamp(raw.daily_limit, hourly, 1000, Math.max(hourly, DEFAULT_ANTIBAN_SETTINGS.daily_limit));
+  const daily = clamp(
+    raw.daily_limit,
+    hourly,
+    1000,
+    Math.max(hourly, DEFAULT_ANTIBAN_SETTINGS.daily_limit),
+  );
 
   return {
     antiban_enabled: raw.antiban_enabled !== false,
@@ -41,7 +51,12 @@ export function clampAntiBanSettings(raw: Partial<AntiBanSettings>): AntiBanSett
     quiet_end_hour: clamp(raw.quiet_end_hour, 0, 23, DEFAULT_ANTIBAN_SETTINGS.quiet_end_hour),
     simulate_typing: raw.simulate_typing !== false,
     spintax_enabled: raw.spintax_enabled !== false,
-    dedup_window_hours: clamp(raw.dedup_window_hours, 0, 168, DEFAULT_ANTIBAN_SETTINGS.dedup_window_hours),
+    dedup_window_hours: clamp(
+      raw.dedup_window_hours,
+      0,
+      168,
+      DEFAULT_ANTIBAN_SETTINGS.dedup_window_hours,
+    ),
   };
 }
 
@@ -67,7 +82,10 @@ export function resolveSpintax(template: string, rng: () => number = Math.random
     guard += 1;
     result = result.replace(rx, (full, inner: string) => {
       if (!inner.includes("|")) return full;
-      const options = inner.split("|").map((s) => s.trim()).filter(Boolean);
+      const options = inner
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (!options.length) return "";
       return options[Math.min(options.length - 1, Math.floor(rng() * options.length))];
     });
@@ -75,7 +93,11 @@ export function resolveSpintax(template: string, rng: () => number = Math.random
   return result;
 }
 
-export function isWithinQuietHours(currentHour: number, startHour: number, endHour: number): boolean {
+export function isWithinQuietHours(
+  currentHour: number,
+  startHour: number,
+  endHour: number,
+): boolean {
   if (startHour === endHour) return false;
   return startHour > endHour
     ? currentHour >= startHour || currentHour < endHour
@@ -106,7 +128,9 @@ export function evaluateAntiBanGuard(params: {
     };
   }
   if (params.isBulk && settings.quiet_hours_enabled) {
-    if (isWithinQuietHours(params.currentHourBrt, settings.quiet_start_hour, settings.quiet_end_hour)) {
+    if (
+      isWithinQuietHours(params.currentHourBrt, settings.quiet_start_hour, settings.quiet_end_hour)
+    ) {
       return {
         allowed: false,
         reason: `Horário de descanso ativo (${settings.quiet_start_hour}h às ${settings.quiet_end_hour}h BRT).`,

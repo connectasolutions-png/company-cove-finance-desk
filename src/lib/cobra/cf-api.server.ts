@@ -10,7 +10,14 @@ import {
 import { isValidCpf, maskCpfDisplay, sanitizePhoneNumber } from "./validators.server";
 
 const ALLOWED_OPENAI_MODELS = new Set(["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"]);
-const ALLOWED_LEAD_STAGES = new Set(["novo", "contato", "proposta", "negociacao", "ganho", "perdido"]);
+const ALLOWED_LEAD_STAGES = new Set([
+  "novo",
+  "contato",
+  "proposta",
+  "negociacao",
+  "ganho",
+  "perdido",
+]);
 const ALLOWED_CHARGE_STATUS = new Set(["pending", "paid", "overdue", "cancelled", "refunded"]);
 
 function generateChargeCode(): string {
@@ -38,7 +45,10 @@ function parsePagination(url: URL): {
 }
 
 function sanitizeSearchFilter(raw: string): string {
-  return raw.trim().replace(/[,%()]/g, " ").slice(0, 80);
+  return raw
+    .trim()
+    .replace(/[,%()]/g, " ")
+    .slice(0, 80);
 }
 
 function buildPaginatedPayload<T>(items: T[], total: number, page: number, limit: number) {
@@ -51,7 +61,9 @@ function buildPaginatedPayload<T>(items: T[], total: number, page: number, limit
   };
 }
 
-function sanitizeClientOut(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+function sanitizeClientOut(
+  row: Record<string, unknown> | null | undefined,
+): Record<string, unknown> | null {
   if (!row || typeof row !== "object") return null;
   const { cpf_ciphertext, cpf_digits_hash, ...rest } = row;
   void cpf_digits_hash;
@@ -88,7 +100,9 @@ export async function handleRequest(req: Request): Promise<Response> {
         admin.from("cf_clients").select("id, status").eq("workspace_id", auth.workspaceId),
         admin
           .from("cf_charges")
-          .select("*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)")
+          .select(
+            "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
+          )
           .eq("workspace_id", auth.workspaceId)
           .order("due_date", { ascending: false })
           .limit(200),
@@ -98,7 +112,10 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .order("occurred_at", { ascending: false })
           .limit(300),
-        admin.from("cf_leads").select("id, stage, estimated_value_cents").eq("workspace_id", auth.workspaceId),
+        admin
+          .from("cf_leads")
+          .select("id, stage, estimated_value_cents")
+          .eq("workspace_id", auth.workspaceId),
         admin
           .from("cf_appointments")
           .select("*, cf_leads(name), cf_clients(name)")
@@ -117,7 +134,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, {
         data: {
           clients: clientsRes.data ?? [],
-          charges: (chargesRes.data ?? []).map((ch) => sanitizeChargeOut(ch as Record<string, unknown>)),
+          charges: (chargesRes.data ?? []).map((ch) =>
+            sanitizeChargeOut(ch as Record<string, unknown>),
+          ),
           transactions: txRes.data ?? [],
           leads: leadsRes.data ?? [],
           appointments: apptsRes.data ?? [],
@@ -142,7 +161,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .order("created_at", { ascending: false });
 
-        if (statusParam && statusParam !== "all" && ["active", "inactive", "delinquent"].includes(statusParam)) {
+        if (
+          statusParam &&
+          statusParam !== "all" &&
+          ["active", "inactive", "delinquent"].includes(statusParam)
+        ) {
           query = query.eq("status", statusParam);
         }
         if (searchParam) {
@@ -158,20 +181,32 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (error) return jsonResponse(req, { data: null, error: "Erro ao listar clientes." }, 500);
         const items = (data ?? []).map((row) => sanitizeClientOut(row as Record<string, unknown>));
         return jsonResponse(req, {
-          data: pag.enabled ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit) : items,
+          data: pag.enabled
+            ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit)
+            : items,
           error: null,
         });
       }
 
       if (req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-        const name = String(body.name ?? "").trim().slice(0, 120);
+        const name = String(body.name ?? "")
+          .trim()
+          .slice(0, 120);
         if (name.length < 2) {
-          return jsonResponse(req, { data: null, error: "Informe o nome completo do cliente." }, 400);
+          return jsonResponse(
+            req,
+            { data: null, error: "Informe o nome completo do cliente." },
+            400,
+          );
         }
         const phoneCheck = sanitizePhoneNumber(String(body.phone_raw ?? body.phone ?? ""));
         if (!phoneCheck.valid || !phoneCheck.sanitized) {
-          return jsonResponse(req, { data: null, error: phoneCheck.error || "WhatsApp inválido." }, 400);
+          return jsonResponse(
+            req,
+            { data: null, error: phoneCheck.error || "WhatsApp inválido." },
+            400,
+          );
         }
 
         const rawCpf = String(body.cpf ?? "").replace(/\D/g, "");
@@ -188,22 +223,41 @@ export async function handleRequest(req: Request): Promise<Response> {
         }
 
         const tags = Array.isArray(body.tags)
-          ? body.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 8)
+          ? body.tags
+              .map((t) => String(t).trim().slice(0, 32))
+              .filter(Boolean)
+              .slice(0, 8)
           : [];
 
         const upsertPayload: Record<string, unknown> = {
           workspace_id: auth.workspaceId,
           name,
-          email: String(body.email ?? "").trim().slice(0, 140),
-          phone_raw: String(body.phone_raw ?? body.phone ?? "").trim().slice(0, 32),
+          email: String(body.email ?? "")
+            .trim()
+            .slice(0, 140),
+          phone_raw: String(body.phone_raw ?? body.phone ?? "")
+            .trim()
+            .slice(0, 32),
           phone_sanitized: phoneCheck.sanitized,
-          company_name: String(body.company_name ?? "").trim().slice(0, 120),
-          address: String(body.address ?? "").trim().slice(0, 200),
-          city: String(body.city ?? "").trim().slice(0, 80),
-          notes: String(body.notes ?? "").trim().slice(0, 600),
+          company_name: String(body.company_name ?? "")
+            .trim()
+            .slice(0, 120),
+          address: String(body.address ?? "")
+            .trim()
+            .slice(0, 200),
+          city: String(body.city ?? "")
+            .trim()
+            .slice(0, 80),
+          notes: String(body.notes ?? "")
+            .trim()
+            .slice(0, 600),
           tags,
-          avatar_url: String(body.avatar_url ?? "").trim().slice(0, 500),
-          document_url: String(body.document_url ?? "").trim().slice(0, 500),
+          avatar_url: String(body.avatar_url ?? "")
+            .trim()
+            .slice(0, 500),
+          document_url: String(body.document_url ?? "")
+            .trim()
+            .slice(0, 500),
           status: ["active", "inactive", "delinquent"].includes(String(body.status))
             ? String(body.status)
             : "active",
@@ -222,24 +276,39 @@ export async function handleRequest(req: Request): Promise<Response> {
           .single();
 
         if (error || !data) {
-          return jsonResponse(req, { data: null, error: "Não foi possível salvar o cliente." }, 500);
+          return jsonResponse(
+            req,
+            { data: null, error: "Não foi possível salvar o cliente." },
+            500,
+          );
         }
-        return jsonResponse(req, { data: sanitizeClientOut(data as Record<string, unknown>), error: null }, 201);
+        return jsonResponse(
+          req,
+          { data: sanitizeClientOut(data as Record<string, unknown>), error: null },
+          201,
+        );
       }
 
       if (req.method === "PATCH" && id) {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-        if (typeof body.name === "string" && body.name.trim().length >= 2) patch.name = body.name.trim().slice(0, 120);
+        if (typeof body.name === "string" && body.name.trim().length >= 2)
+          patch.name = body.name.trim().slice(0, 120);
         if (typeof body.email === "string") patch.email = body.email.trim().slice(0, 140);
-        if (typeof body.company_name === "string") patch.company_name = body.company_name.trim().slice(0, 120);
+        if (typeof body.company_name === "string")
+          patch.company_name = body.company_name.trim().slice(0, 120);
         if (typeof body.address === "string") patch.address = body.address.trim().slice(0, 200);
         if (typeof body.city === "string") patch.city = body.city.trim().slice(0, 80);
         if (typeof body.notes === "string") patch.notes = body.notes.trim().slice(0, 600);
-        if (typeof body.avatar_url === "string") patch.avatar_url = body.avatar_url.trim().slice(0, 500);
-        if (typeof body.document_url === "string") patch.document_url = body.document_url.trim().slice(0, 500);
+        if (typeof body.avatar_url === "string")
+          patch.avatar_url = body.avatar_url.trim().slice(0, 500);
+        if (typeof body.document_url === "string")
+          patch.document_url = body.document_url.trim().slice(0, 500);
         if (Array.isArray(body.tags)) {
-          patch.tags = body.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 8);
+          patch.tags = body.tags
+            .map((t) => String(t).trim().slice(0, 32))
+            .filter(Boolean)
+            .slice(0, 8);
         }
         if (["active", "inactive", "delinquent"].includes(String(body.status))) {
           patch.status = String(body.status);
@@ -247,9 +316,15 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (body.phone_raw || body.phone) {
           const check = sanitizePhoneNumber(String(body.phone_raw ?? body.phone));
           if (!check.valid || !check.sanitized) {
-            return jsonResponse(req, { data: null, error: check.error || "WhatsApp inválido." }, 400);
+            return jsonResponse(
+              req,
+              { data: null, error: check.error || "WhatsApp inválido." },
+              400,
+            );
           }
-          patch.phone_raw = String(body.phone_raw ?? body.phone).trim().slice(0, 32);
+          patch.phone_raw = String(body.phone_raw ?? body.phone)
+            .trim()
+            .slice(0, 32);
           patch.phone_sanitized = check.sanitized;
         }
         if (typeof body.cpf === "string" && body.cpf.replace(/\D/g, "").length > 0) {
@@ -270,8 +345,12 @@ export async function handleRequest(req: Request): Promise<Response> {
           .select("*")
           .single();
 
-        if (error || !data) return jsonResponse(req, { data: null, error: "Cliente não encontrado." }, 404);
-        return jsonResponse(req, { data: sanitizeClientOut(data as Record<string, unknown>), error: null });
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Cliente não encontrado." }, 404);
+        return jsonResponse(req, {
+          data: sanitizeClientOut(data as Record<string, unknown>),
+          error: null,
+        });
       }
 
       if (req.method === "DELETE" && id) {
@@ -322,10 +401,13 @@ export async function handleRequest(req: Request): Promise<Response> {
         }
 
         const { data, count, error } = await query;
-        if (error) return jsonResponse(req, { data: null, error: "Erro ao listar cobranças." }, 500);
+        if (error)
+          return jsonResponse(req, { data: null, error: "Erro ao listar cobranças." }, 500);
         const items = (data ?? []).map((ch) => sanitizeChargeOut(ch as Record<string, unknown>));
         return jsonResponse(req, {
-          data: pag.enabled ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit) : items,
+          data: pag.enabled
+            ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit)
+            : items,
           error: null,
         });
       }
@@ -333,15 +415,30 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const clientId = String(body.client_id ?? "").trim();
-        const title = String(body.title ?? "").trim().slice(0, 140);
+        const title = String(body.title ?? "")
+          .trim()
+          .slice(0, 140);
         const amountCents = Math.round(Number(body.amount_cents ?? 0));
         const dueDate = String(body.due_date ?? "").slice(0, 10);
-        const installments = Math.min(24, Math.max(1, Math.round(Number(body.installment_total ?? 1))));
+        const installments = Math.min(
+          24,
+          Math.max(1, Math.round(Number(body.installment_total ?? 1))),
+        );
 
-        if (!clientId || title.length < 2 || !Number.isFinite(amountCents) || amountCents < 100 || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+        if (
+          !clientId ||
+          title.length < 2 ||
+          !Number.isFinite(amountCents) ||
+          amountCents < 100 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+        ) {
           return jsonResponse(
             req,
-            { data: null, error: "Informe cliente, descrição, valor mínimo de R$ 1,00 e data de vencimento válida." },
+            {
+              data: null,
+              error:
+                "Informe cliente, descrição, valor mínimo de R$ 1,00 e data de vencimento válida.",
+            },
             400,
           );
         }
@@ -354,7 +451,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           .maybeSingle();
 
         if (!client) {
-          return jsonResponse(req, { data: null, error: "Cliente não pertence a este workspace." }, 404);
+          return jsonResponse(
+            req,
+            { data: null, error: "Cliente não pertence a este workspace." },
+            404,
+          );
         }
 
         const createdCharges: Record<string, unknown>[] = [];
@@ -373,20 +474,30 @@ export async function handleRequest(req: Request): Promise<Response> {
               client_id: clientId,
               charge_code: code,
               title: installments > 1 ? `${title} (${idx + 1}/${installments})` : title,
-              description: String(body.description ?? "").trim().slice(0, 400),
+              description: String(body.description ?? "")
+                .trim()
+                .slice(0, 400),
               amount_cents: amountCents,
               due_date: isoDue,
               status: "pending",
-              payment_method: ["pix", "boleto", "cartao", "dinheiro"].includes(String(body.payment_method))
+              payment_method: ["pix", "boleto", "cartao", "dinheiro"].includes(
+                String(body.payment_method),
+              )
                 ? String(body.payment_method)
                 : "pix",
               installment_number: idx + 1,
               installment_total: installments,
               auto_send_whatsapp: body.auto_send_whatsapp !== false,
-              attachment_url: String(body.attachment_url ?? "").trim().slice(0, 500),
-              notes: String(body.notes ?? "").trim().slice(0, 400),
+              attachment_url: String(body.attachment_url ?? "")
+                .trim()
+                .slice(0, 500),
+              notes: String(body.notes ?? "")
+                .trim()
+                .slice(0, 400),
             })
-            .select("*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)")
+            .select(
+              "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
+            )
             .single();
 
           if (!error && charge) {
@@ -397,7 +508,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         await admin
           .from("cf_clients")
           .update({
-            total_billed_cents: Number(client.total_billed_cents ?? 0) + amountCents * createdCharges.length,
+            total_billed_cents:
+              Number(client.total_billed_cents ?? 0) + amountCents * createdCharges.length,
             updated_at: new Date().toISOString(),
           })
           .eq("id", clientId)
@@ -420,7 +532,8 @@ export async function handleRequest(req: Request): Promise<Response> {
             .eq("id", id)
             .eq("workspace_id", auth.workspaceId)
             .maybeSingle();
-          if (!existing) return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+          if (!existing)
+            return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
 
           const { data: synced, error } = await admin.rpc("cf_apply_mp_payment_status", {
             p_charge_id: id,
@@ -439,8 +552,10 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (ALLOWED_CHARGE_STATUS.has(nextStatus)) patch.status = nextStatus;
-        if (typeof body.title === "string" && body.title.trim().length >= 2) patch.title = body.title.trim().slice(0, 140);
-        if (typeof body.due_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date)) patch.due_date = body.due_date;
+        if (typeof body.title === "string" && body.title.trim().length >= 2)
+          patch.title = body.title.trim().slice(0, 140);
+        if (typeof body.due_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date))
+          patch.due_date = body.due_date;
         if (typeof body.notes === "string") patch.notes = body.notes.trim().slice(0, 400);
 
         const { data, error } = await admin
@@ -448,10 +563,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           .update(patch)
           .eq("id", id)
           .eq("workspace_id", auth.workspaceId)
-          .select("*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)")
+          .select(
+            "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
+          )
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
-        return jsonResponse(req, { data: sanitizeChargeOut(data as Record<string, unknown>), error: null });
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+        return jsonResponse(req, {
+          data: sanitizeChargeOut(data as Record<string, unknown>),
+          error: null,
+        });
       }
 
       if (req.method === "DELETE" && id) {
@@ -460,7 +581,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           .delete()
           .eq("id", id)
           .eq("workspace_id", auth.workspaceId);
-        if (error) return jsonResponse(req, { data: null, error: "Erro ao remover cobrança." }, 500);
+        if (error)
+          return jsonResponse(req, { data: null, error: "Erro ao remover cobrança." }, 500);
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }
@@ -492,10 +614,13 @@ export async function handleRequest(req: Request): Promise<Response> {
         }
 
         const { data, count, error } = await query;
-        if (error) return jsonResponse(req, { data: null, error: "Erro ao listar lançamentos." }, 500);
+        if (error)
+          return jsonResponse(req, { data: null, error: "Erro ao listar lançamentos." }, 500);
         const items = data ?? [];
         return jsonResponse(req, {
-          data: pag.enabled ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit) : items,
+          data: pag.enabled
+            ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit)
+            : items,
           error: null,
         });
       }
@@ -503,12 +628,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const type = body.type === "expense" ? "expense" : "income";
-        const description = String(body.description ?? "").trim().slice(0, 180);
+        const description = String(body.description ?? "")
+          .trim()
+          .slice(0, 180);
         const amountCents = Math.round(Number(body.amount_cents ?? 0));
-        const occurredAt = String(body.occurred_at ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
+        const occurredAt = String(body.occurred_at ?? new Date().toISOString().slice(0, 10)).slice(
+          0,
+          10,
+        );
 
         if (description.length < 2 || !Number.isFinite(amountCents) || amountCents <= 0) {
-          return jsonResponse(req, { data: null, error: "Informe descrição e valor positivo válido." }, 400);
+          return jsonResponse(
+            req,
+            { data: null, error: "Informe descrição e valor positivo válido." },
+            400,
+          );
         }
 
         const { data, error } = await admin
@@ -517,30 +651,43 @@ export async function handleRequest(req: Request): Promise<Response> {
             workspace_id: auth.workspaceId,
             client_id: body.client_id ? String(body.client_id) : null,
             type,
-            category: String(body.category ?? (type === "income" ? "Serviços" : "Operacional")).trim().slice(0, 60),
+            category: String(body.category ?? (type === "income" ? "Serviços" : "Operacional"))
+              .trim()
+              .slice(0, 60),
             description,
             amount_cents: amountCents,
             status: ["confirmed", "pending", "cancelled"].includes(String(body.status))
               ? String(body.status)
               : "confirmed",
-            occurred_at: /^\d{4}-\d{2}-\d{2}$/.test(occurredAt) ? occurredAt : new Date().toISOString().slice(0, 10),
-            payment_method: String(body.payment_method ?? "pix").trim().slice(0, 40),
-            attachment_url: String(body.attachment_url ?? "").trim().slice(0, 500),
-            notes: String(body.notes ?? "").trim().slice(0, 400),
+            occurred_at: /^\d{4}-\d{2}-\d{2}$/.test(occurredAt)
+              ? occurredAt
+              : new Date().toISOString().slice(0, 10),
+            payment_method: String(body.payment_method ?? "pix")
+              .trim()
+              .slice(0, 40),
+            attachment_url: String(body.attachment_url ?? "")
+              .trim()
+              .slice(0, 500),
+            notes: String(body.notes ?? "")
+              .trim()
+              .slice(0, 400),
           })
           .select("*, cf_clients(name)")
           .single();
 
-        if (error || !data) return jsonResponse(req, { data: null, error: "Erro ao salvar lançamento." }, 500);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Erro ao salvar lançamento." }, 500);
         return jsonResponse(req, { data, error: null }, 201);
       }
 
       if (req.method === "PATCH" && id) {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-        if (["confirmed", "pending", "cancelled"].includes(String(body.status))) patch.status = String(body.status);
+        if (["confirmed", "pending", "cancelled"].includes(String(body.status)))
+          patch.status = String(body.status);
         if (typeof body.category === "string") patch.category = body.category.trim().slice(0, 60);
-        if (typeof body.description === "string") patch.description = body.description.trim().slice(0, 180);
+        if (typeof body.description === "string")
+          patch.description = body.description.trim().slice(0, 180);
 
         const { data, error } = await admin
           .from("cf_transactions")
@@ -549,7 +696,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .select("*")
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Lançamento não encontrado." }, 404);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Lançamento não encontrado." }, 404);
         return jsonResponse(req, { data, error: null });
       }
 
@@ -559,7 +707,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           .delete()
           .eq("id", id)
           .eq("workspace_id", auth.workspaceId);
-        if (error) return jsonResponse(req, { data: null, error: "Erro ao excluir lançamento." }, 500);
+        if (error)
+          return jsonResponse(req, { data: null, error: "Erro ao excluir lançamento." }, 500);
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }
@@ -591,7 +740,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (!phoneCheck.valid || !phoneCheck.sanitized) {
           return jsonResponse(
             req,
-            { data: null, error: "Informe um número de WhatsApp brasileiro válido no lead antes de converter." },
+            {
+              data: null,
+              error: "Informe um número de WhatsApp brasileiro válido no lead antes de converter.",
+            },
             400,
           );
         }
@@ -616,7 +768,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           .single();
 
         if (clientErr || !client) {
-          return jsonResponse(req, { data: null, error: "Erro ao converter lead em cliente." }, 500);
+          return jsonResponse(
+            req,
+            { data: null, error: "Erro ao converter lead em cliente." },
+            500,
+          );
         }
 
         await admin
@@ -630,15 +786,22 @@ export async function handleRequest(req: Request): Promise<Response> {
 
       if (req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-        const name = String(body.name ?? "").trim().slice(0, 120);
-        if (name.length < 2) return jsonResponse(req, { data: null, error: "Informe o nome do lead." }, 400);
+        const name = String(body.name ?? "")
+          .trim()
+          .slice(0, 120);
+        if (name.length < 2)
+          return jsonResponse(req, { data: null, error: "Informe o nome do lead." }, 400);
 
         let phoneSanitized = "";
         const rawPhone = String(body.phone_raw ?? body.phone ?? "").trim();
         if (rawPhone) {
           const check = sanitizePhoneNumber(rawPhone);
           if (!check.valid || !check.sanitized) {
-            return jsonResponse(req, { data: null, error: check.error || "WhatsApp inválido." }, 400);
+            return jsonResponse(
+              req,
+              { data: null, error: check.error || "WhatsApp inválido." },
+              400,
+            );
           }
           phoneSanitized = check.sanitized;
         }
@@ -648,25 +811,34 @@ export async function handleRequest(req: Request): Promise<Response> {
           .insert({
             workspace_id: auth.workspaceId,
             name,
-            company: String(body.company ?? "").trim().slice(0, 120),
-            email: String(body.email ?? "").trim().slice(0, 140),
+            company: String(body.company ?? "")
+              .trim()
+              .slice(0, 120),
+            email: String(body.email ?? "")
+              .trim()
+              .slice(0, 140),
             phone_raw: rawPhone.slice(0, 32),
             phone_sanitized: phoneSanitized,
             stage: ALLOWED_LEAD_STAGES.has(String(body.stage)) ? String(body.stage) : "novo",
             estimated_value_cents: Math.max(0, Math.round(Number(body.estimated_value_cents ?? 0))),
-            source: ["whatsapp_ia", "site", "indicacao", "campanha", "manual"].includes(String(body.source))
+            source: ["whatsapp_ia", "site", "indicacao", "campanha", "manual"].includes(
+              String(body.source),
+            )
               ? String(body.source)
               : "manual",
             temperature: ["frio", "morno", "quente"].includes(String(body.temperature))
               ? String(body.temperature)
               : "morno",
             next_follow_up: body.next_follow_up ? String(body.next_follow_up) : null,
-            notes: String(body.notes ?? "").trim().slice(0, 600),
+            notes: String(body.notes ?? "")
+              .trim()
+              .slice(0, 600),
           })
           .select("*")
           .single();
 
-        if (error || !data) return jsonResponse(req, { data: null, error: "Erro ao cadastrar lead." }, 500);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Erro ao cadastrar lead." }, 500);
         return jsonResponse(req, { data, error: null }, 201);
       }
 
@@ -674,13 +846,18 @@ export async function handleRequest(req: Request): Promise<Response> {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (ALLOWED_LEAD_STAGES.has(String(body.stage))) patch.stage = String(body.stage);
-        if (typeof body.name === "string" && body.name.trim().length >= 2) patch.name = body.name.trim().slice(0, 120);
+        if (typeof body.name === "string" && body.name.trim().length >= 2)
+          patch.name = body.name.trim().slice(0, 120);
         if (typeof body.company === "string") patch.company = body.company.trim().slice(0, 120);
         if (typeof body.email === "string") patch.email = body.email.trim().slice(0, 140);
         if (body.estimated_value_cents !== undefined) {
-          patch.estimated_value_cents = Math.max(0, Math.round(Number(body.estimated_value_cents) || 0));
+          patch.estimated_value_cents = Math.max(
+            0,
+            Math.round(Number(body.estimated_value_cents) || 0),
+          );
         }
-        if (["frio", "morno", "quente"].includes(String(body.temperature))) patch.temperature = String(body.temperature);
+        if (["frio", "morno", "quente"].includes(String(body.temperature)))
+          patch.temperature = String(body.temperature);
         if (typeof body.notes === "string") patch.notes = body.notes.trim().slice(0, 600);
         if (body.next_follow_up !== undefined) patch.next_follow_up = body.next_follow_up || null;
 
@@ -691,7 +868,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .select("*")
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Lead não encontrado." }, 404);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Lead não encontrado." }, 404);
         return jsonResponse(req, { data, error: null });
       }
 
@@ -723,7 +901,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .order("scheduled_at", { ascending: true });
 
-        if (statusParam && statusParam !== "all" && ["agendado", "concluido", "cancelado", "remarcado"].includes(statusParam)) {
+        if (
+          statusParam &&
+          statusParam !== "all" &&
+          ["agendado", "concluido", "cancelado", "remarcado"].includes(statusParam)
+        ) {
           query = query.eq("status", statusParam);
         }
         if (pag.enabled) {
@@ -734,17 +916,25 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (error) return jsonResponse(req, { data: null, error: "Erro ao carregar agenda." }, 500);
         const items = data ?? [];
         return jsonResponse(req, {
-          data: pag.enabled ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit) : items,
+          data: pag.enabled
+            ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit)
+            : items,
           error: null,
         });
       }
 
       if (req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-        const title = String(body.title ?? "").trim().slice(0, 140);
+        const title = String(body.title ?? "")
+          .trim()
+          .slice(0, 140);
         const scheduledAt = String(body.scheduled_at ?? "").trim();
         if (title.length < 2 || !scheduledAt) {
-          return jsonResponse(req, { data: null, error: "Informe o título e a data/hora do agendamento." }, 400);
+          return jsonResponse(
+            req,
+            { data: null, error: "Informe o título e a data/hora do agendamento." },
+            400,
+          );
         }
 
         const { data, error } = await admin
@@ -754,20 +944,28 @@ export async function handleRequest(req: Request): Promise<Response> {
             lead_id: body.lead_id ? String(body.lead_id) : null,
             client_id: body.client_id ? String(body.client_id) : null,
             title,
-            description: String(body.description ?? "").trim().slice(0, 500),
+            description: String(body.description ?? "")
+              .trim()
+              .slice(0, 500),
             scheduled_at: scheduledAt,
-            duration_minutes: Math.min(480, Math.max(5, Math.round(Number(body.duration_minutes ?? 30)))),
+            duration_minutes: Math.min(
+              480,
+              Math.max(5, Math.round(Number(body.duration_minutes ?? 30))),
+            ),
             type: ["reuniao", "retorno", "cobranca", "demonstracao"].includes(String(body.type))
               ? String(body.type)
               : "retorno",
             status: "agendado",
             reminder_whatsapp: body.reminder_whatsapp !== false,
-            location: String(body.location ?? "").trim().slice(0, 140),
+            location: String(body.location ?? "")
+              .trim()
+              .slice(0, 140),
           })
           .select("*, cf_leads(id, name, phone_sanitized), cf_clients(id, name, phone_sanitized)")
           .single();
 
-        if (error || !data) return jsonResponse(req, { data: null, error: "Erro ao criar agendamento." }, 500);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Erro ao criar agendamento." }, 500);
 
         if (body.lead_id) {
           await admin
@@ -787,7 +985,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         }
         if (typeof body.title === "string") patch.title = body.title.trim().slice(0, 140);
         if (typeof body.scheduled_at === "string") patch.scheduled_at = body.scheduled_at;
-        if (typeof body.description === "string") patch.description = body.description.trim().slice(0, 500);
+        if (typeof body.description === "string")
+          patch.description = body.description.trim().slice(0, 500);
 
         const { data, error } = await admin
           .from("cf_appointments")
@@ -796,7 +995,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .select("*, cf_leads(id, name, phone_sanitized), cf_clients(id, name, phone_sanitized)")
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Compromisso não encontrado." }, 404);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Compromisso não encontrado." }, 404);
         return jsonResponse(req, { data, error: null });
       }
 
@@ -806,7 +1006,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           .delete()
           .eq("id", id)
           .eq("workspace_id", auth.workspaceId);
-        if (error) return jsonResponse(req, { data: null, error: "Erro ao excluir compromisso." }, 500);
+        if (error)
+          return jsonResponse(req, { data: null, error: "Erro ao excluir compromisso." }, 500);
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }
@@ -859,7 +1060,9 @@ export async function handleRequest(req: Request): Promise<Response> {
           keyLast4 = rawKey.slice(-4);
         }
 
-        const model = ALLOWED_OPENAI_MODELS.has(String(body.model)) ? String(body.model) : "gpt-4o-mini";
+        const model = ALLOWED_OPENAI_MODELS.has(String(body.model))
+          ? String(body.model)
+          : "gpt-4o-mini";
         const temp = Math.min(1, Math.max(0, Number(body.temperature ?? 0.35)));
 
         const { error } = await admin.from("cf_ai_agent_config").upsert(
@@ -869,21 +1072,32 @@ export async function handleRequest(req: Request): Promise<Response> {
             openai_key_ciphertext: keyCipher,
             openai_key_last4: keyLast4,
             model,
-            agent_name: String(body.agent_name ?? "Clara · Assistente Financeira").trim().slice(0, 80),
-            tone: String(body.tone ?? "Cordial, clara e resolutiva").trim().slice(0, 120),
+            agent_name: String(body.agent_name ?? "Clara · Assistente Financeira")
+              .trim()
+              .slice(0, 80),
+            tone: String(body.tone ?? "Cordial, clara e resolutiva")
+              .trim()
+              .slice(0, 120),
             temperature: Number.isFinite(temp) ? temp : 0.35,
-            greeting_message: String(body.greeting_message ?? "").trim().slice(0, 400),
-            system_prompt: String(body.system_prompt ?? "").trim().slice(0, 2500),
+            greeting_message: String(body.greeting_message ?? "")
+              .trim()
+              .slice(0, 400),
+            system_prompt: String(body.system_prompt ?? "")
+              .trim()
+              .slice(0, 2500),
             auto_sync_context: body.auto_sync_context !== false,
             auto_create_leads: body.auto_create_leads !== false,
             auto_send_pix_copy: body.auto_send_pix_copy !== false,
-            fallback_human_message: String(body.fallback_human_message ?? "").trim().slice(0, 400),
+            fallback_human_message: String(body.fallback_human_message ?? "")
+              .trim()
+              .slice(0, 400),
             updated_at: new Date().toISOString(),
           },
           { onConflict: "workspace_id" },
         );
 
-        if (error) return jsonResponse(req, { data: null, error: "Erro ao salvar agente IA." }, 500);
+        if (error)
+          return jsonResponse(req, { data: null, error: "Erro ao salvar agente IA." }, 500);
         return jsonResponse(req, {
           data: {
             saved: true,
@@ -910,17 +1124,27 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
       if (req.method === "POST") {
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-        const title = String(body.title ?? "").trim().slice(0, 120);
-        const content = String(body.content ?? "").trim().slice(0, 2000);
+        const title = String(body.title ?? "")
+          .trim()
+          .slice(0, 120);
+        const content = String(body.content ?? "")
+          .trim()
+          .slice(0, 2000);
         if (title.length < 2 || content.length < 4) {
-          return jsonResponse(req, { data: null, error: "Informe título e conteúdo do artigo." }, 400);
+          return jsonResponse(
+            req,
+            { data: null, error: "Informe título e conteúdo do artigo." },
+            400,
+          );
         }
         const { data, error } = await admin
           .from("cf_knowledge_base")
           .insert({
             workspace_id: auth.workspaceId,
             title,
-            category: ["cobranca", "pix", "servicos", "agenda", "faq"].includes(String(body.category))
+            category: ["cobranca", "pix", "servicos", "agenda", "faq"].includes(
+              String(body.category),
+            )
               ? String(body.category)
               : "faq",
             content,
@@ -928,7 +1152,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           })
           .select("*")
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Erro ao salvar artigo." }, 500);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Erro ao salvar artigo." }, 500);
         return jsonResponse(req, { data, error: null }, 201);
       }
       if (req.method === "PATCH" && id) {
@@ -944,11 +1169,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .select("*")
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Artigo não encontrado." }, 404);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Artigo não encontrado." }, 404);
         return jsonResponse(req, { data, error: null });
       }
       if (req.method === "DELETE" && id) {
-        await admin.from("cf_knowledge_base").delete().eq("id", id).eq("workspace_id", auth.workspaceId);
+        await admin
+          .from("cf_knowledge_base")
+          .delete()
+          .eq("id", id)
+          .eq("workspace_id", auth.workspaceId);
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }
@@ -982,7 +1212,10 @@ export async function handleRequest(req: Request): Promise<Response> {
           .upsert(
             {
               workspace_id: auth.workspaceId,
-              name: String(body.name ?? "Fluxo Principal · Cobranças & Leads WhatsApp IA").slice(0, 120),
+              name: String(body.name ?? "Fluxo Principal · Cobranças & Leads WhatsApp IA").slice(
+                0,
+                120,
+              ),
               is_active: body.is_active !== false,
               nodes: Array.isArray(body.nodes) ? body.nodes : DEFAULT_WORKFLOW_NODES,
               edges: Array.isArray(body.edges) ? body.edges : DEFAULT_WORKFLOW_EDGES,
@@ -992,7 +1225,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           )
           .select("*")
           .single();
-        if (error || !data) return jsonResponse(req, { data: null, error: "Erro ao salvar workflow." }, 500);
+        if (error || !data)
+          return jsonResponse(req, { data: null, error: "Erro ao salvar workflow." }, 500);
         return jsonResponse(req, { data, error: null });
       }
     }
@@ -1015,10 +1249,17 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       const { data, count, error } = await query;
-      if (error) return jsonResponse(req, { data: null, error: "Erro ao carregar histórico de mensagens." }, 500);
+      if (error)
+        return jsonResponse(
+          req,
+          { data: null, error: "Erro ao carregar histórico de mensagens." },
+          500,
+        );
       const items = data ?? [];
       return jsonResponse(req, {
-        data: pag.enabled ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit) : items,
+        data: pag.enabled
+          ? buildPaginatedPayload(items, count ?? items.length, pag.page, pag.limit)
+          : items,
         error: null,
       });
     }

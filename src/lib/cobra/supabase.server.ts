@@ -15,11 +15,14 @@ export function getSupabaseUrl(): string {
 }
 
 export async function createAdminClient(): Promise<SupabaseClient> {
- const {supabaseAdmin} = await import("@/integrations/supabase/client.server");
- return supabaseAdmin as SupabaseClient;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as SupabaseClient;
 }
 export function createUserClient(req: Request): SupabaseClient {
- return createClient(getSupabaseUrl(),process.env["SUPABASE_PUBLISHABLE_KEY"]!, { global: {headers: {Authorization:req.headers.get("authorization") ?? ""}}, auth:{persistSession:false,autoRefreshToken:false} });
+  return createClient(getSupabaseUrl(), process.env["SUPABASE_PUBLISHABLE_KEY"]!, {
+    global: { headers: { Authorization: req.headers.get("authorization") ?? "" } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export async function requireAuthenticatedUser(req: Request): Promise<{

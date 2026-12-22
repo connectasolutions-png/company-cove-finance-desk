@@ -61,8 +61,11 @@ export const Pagination: React.FC<PaginationProps> = ({
             "0 registros"
           ) : (
             <>
-              Mostrando <strong style={{ color: "var(--ink)" }}>{start}–{end}</strong> de{" "}
-              <strong style={{ color: "var(--ink)" }}>{total}</strong>
+              Mostrando{" "}
+              <strong style={{ color: "var(--ink)" }}>
+                {start}–{end}
+              </strong>{" "}
+              de <strong style={{ color: "var(--ink)" }}>{total}</strong>
             </>
           )}
         </span>

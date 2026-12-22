@@ -99,38 +99,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
-    const next: ThemeMode = theme === "light" ? "dark" : "light";
-    const doc = document as Document & {
-      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
-    };
+  const toggleTheme = useCallback(
+    (origin?: { x: number; y: number }) => {
+      const next: ThemeMode = theme === "light" ? "dark" : "light";
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+      };
 
-    if (origin && typeof doc.startViewTransition === "function") {
-      const vt = doc.startViewTransition(() => {
-        applyThemeDom(next);
+      if (origin && typeof doc.startViewTransition === "function") {
+        const vt = doc.startViewTransition(() => {
+          applyThemeDom(next);
+          setTheme(next);
+        });
+        vt.ready
+          .then(() => {
+            const maxR = Math.hypot(
+              Math.max(origin.x, window.innerWidth - origin.x),
+              Math.max(origin.y, window.innerHeight - origin.y),
+            );
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${origin.x}px ${origin.y}px)`,
+                  `circle(${maxR}px at ${origin.x}px ${origin.y}px)`,
+                ],
+              },
+              {
+                duration: 420,
+                easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+                pseudoElement: "::view-transition-new(root)",
+              },
+            );
+          })
+          .catch(() => {});
+      } else {
         setTheme(next);
-      });
-      vt.ready
-        .then(() => {
-          const maxR = Math.hypot(
-            Math.max(origin.x, window.innerWidth - origin.x),
-            Math.max(origin.y, window.innerHeight - origin.y),
-          );
-          document.documentElement.animate(
-            {
-              clipPath: [
-                `circle(0px at ${origin.x}px ${origin.y}px)`,
-                `circle(${maxR}px at ${origin.x}px ${origin.y}px)`,
-              ],
-            },
-            { duration: 420, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" },
-          );
-        })
-        .catch(() => {});
-    } else {
-      setTheme(next);
-    }
-  }, [theme]);
+      }
+    },
+    [theme],
+  );
 
   const isDemoRef = useRef(isDemo);
   isDemoRef.current = isDemo;
@@ -171,7 +178,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             throw err;
           }
           const meta = (sessionUser.user_metadata ?? {}) as Record<string, string>;
-          const wsName = meta.workspace_name || `Empresa de ${sessionUser.email?.split("@")[0] ?? "Gestor"}`;
+          const wsName =
+            meta.workspace_name || `Empresa de ${sessionUser.email?.split("@")[0] ?? "Gestor"}`;
           const dispName = meta.display_name || sessionUser.email?.split("@")[0] || "Administrador";
           await api.bootstrapWorkspace(wsName, dispName);
           const profile = await api.getSessionProfile();
@@ -225,7 +233,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (loadedUserIdRef.current === session.user.id) return;
         setApiDemoMode(false);
         setIsDemo(false);
-        window.setTimeout(() => { void loadRealProfile().catch(() => {}); }, 0);
+        window.setTimeout(() => {
+          void loadRealProfile().catch(() => {});
+        }, 0);
       }
     });
 
@@ -245,25 +255,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [notify]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    setApiDemoMode(false);
-    setIsDemo(false);
-    const { error } = await supabaseAuthClient.auth.signInWithPassword({ email, password });
-    if (error) {
-      throw new Error(
-        error.message.includes("Invalid login credentials")
-          ? "E-mail ou senha incorretos. Confira seus dados e tente novamente."
-          : error.message.includes("Email not confirmed")
-            ? "Confirme seu e-mail antes de acessar sua conta."
-            : "Não foi possível entrar agora. Tente novamente.",
-      );
-    }
-    await loadRealProfile();
-    notify("Bem-vindo de volta!", "good");
-  }, [loadRealProfile, notify]);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      setApiDemoMode(false);
+      setIsDemo(false);
+      const { error } = await supabaseAuthClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        throw new Error(
+          error.message.includes("Invalid login credentials")
+            ? "E-mail ou senha incorretos. Confira seus dados e tente novamente."
+            : error.message.includes("Email not confirmed")
+              ? "Confirme seu e-mail antes de acessar sua conta."
+              : "Não foi possível entrar agora. Tente novamente.",
+        );
+      }
+      await loadRealProfile();
+      notify("Bem-vindo de volta!", "good");
+    },
+    [loadRealProfile, notify],
+  );
 
   const signUpWorkspace = useCallback(
-    async (params: { workspaceName: string; displayName: string; email: string; password: string }) => {
+    async (params: {
+      workspaceName: string;
+      displayName: string;
+      email: string;
+      password: string;
+    }) => {
       setApiDemoMode(false);
       setIsDemo(false);
       bootstrappingRef.current = true;

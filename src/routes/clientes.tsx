@@ -22,7 +22,9 @@ const ClientsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "delinquent" | "inactive">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "delinquent" | "inactive">(
+    "all",
+  );
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [total, setTotal] = useState(0);
@@ -133,7 +135,10 @@ const ClientsPage: React.FC = () => {
       return;
     }
     if (cpfRequiredMissing || cpfError) {
-      notify("Informe um CPF válido (11 dígitos) — obrigatório para gerar cobranças PIX no Mercado Pago.", "warn");
+      notify(
+        "Informe um CPF válido (11 dígitos) — obrigatório para gerar cobranças PIX no Mercado Pago.",
+        "warn",
+      );
       return;
     }
 
@@ -199,7 +204,10 @@ const ClientsPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center p-1 rounded-xl" style={{ backgroundColor: "var(--card)" }}>
+          <div
+            className="flex items-center p-1 rounded-xl"
+            style={{ backgroundColor: "var(--card)" }}
+          >
             {(
               [
                 { id: "all", label: "Todos" },
@@ -271,13 +279,21 @@ const ClientsPage: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={7}
+                    className="py-12 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Carregando carteira de clientes...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={7}
+                    className="py-12 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Nenhum cliente encontrado.
                   </td>
                 </tr>
@@ -312,7 +328,10 @@ const ClientsPage: React.FC = () => {
                           )}
                         </p>
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-mono-num" style={{ color: "var(--ink-2)" }}>
+                      <td
+                        className="py-3.5 px-4 text-xs font-mono-num"
+                        style={{ color: "var(--ink-2)" }}
+                      >
                         {formatPhoneBR(c.phone_sanitized)}
                       </td>
                       <td className="py-3.5 px-4 text-xs" style={{ color: "var(--ink-3)" }}>
@@ -321,10 +340,16 @@ const ClientsPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-sm font-mono-num text-right">
                         {formatCurrencyBRL(c.total_billed_cents)}
                       </td>
-                      <td className="py-3.5 px-4 text-sm font-mono-num font-semibold text-right" style={{ color: "var(--good)" }}>
+                      <td
+                        className="py-3.5 px-4 text-sm font-mono-num font-semibold text-right"
+                        style={{ color: "var(--good)" }}
+                      >
                         {formatCurrencyBRL(c.total_paid_cents)}
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-semibold" style={{ color: statusColor }}>
+                      <td
+                        className="py-3.5 px-4 text-xs font-semibold"
+                        style={{ color: statusColor }}
+                      >
                         {statusLabel}
                       </td>
                       <td className="py-3.5 px-5 text-right">
@@ -452,14 +477,19 @@ const ClientsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
-                CPF {editingHasCpf ? `(salvo: ${editing?.cpf_masked})` : "* (obrigatório p/ PIX Mercado Pago)"}
+                CPF{" "}
+                {editingHasCpf
+                  ? `(salvo: ${editing?.cpf_masked})`
+                  : "* (obrigatório p/ PIX Mercado Pago)"}
               </label>
               <input
                 type="text"
                 inputMode="numeric"
                 value={cpf}
                 onChange={(e) => setCpf(formatCpfInput(e.target.value))}
-                placeholder={editingHasCpf ? "Deixe em branco para manter o CPF salvo" : "000.000.000-00"}
+                placeholder={
+                  editingHasCpf ? "Deixe em branco para manter o CPF salvo" : "000.000.000-00"
+                }
                 className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
                 required={!editingHasCpf}
               />
@@ -538,9 +568,13 @@ const ClientsPage: React.FC = () => {
             style={{ backgroundColor: "var(--card-2)", borderColor: "var(--line)" }}
           >
             <div className="min-w-0">
-              <p className="text-xs font-semibold">Contrato ou documento do cliente (Supabase Storage)</p>
+              <p className="text-xs font-semibold">
+                Contrato ou documento do cliente (Supabase Storage)
+              </p>
               <p className="text-[11px] truncate" style={{ color: "var(--ink-3)" }}>
-                {documentUrl ? "Arquivo anexado com sucesso" : "Envie PNG, JPG, WEBP ou PDF (até 5 MB)"}
+                {documentUrl
+                  ? "Arquivo anexado com sucesso"
+                  : "Envie PNG, JPG, WEBP ou PDF (até 5 MB)"}
               </p>
             </div>
             <label className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
@@ -568,7 +602,11 @@ const ClientsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="cf-btn-secondary px-4 py-2 text-sm">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="cf-btn-secondary px-4 py-2 text-sm"
+            >
               Cancelar
             </button>
             <button
@@ -585,4 +623,20 @@ const ClientsPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/clientes")({ ssr: false, head: () => ({ meta: [{title: "Clientes | Connect Finance 2.0"}, {name: "description", content: "Clientes e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Clientes | Connect Finance 2.0"}, {property: "og:description", content: "Clientes e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: ClientsPage });
+export const Route = createFileRoute("/clientes")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Clientes | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Clientes e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Clientes | Connect Finance 2.0" },
+      { property: "og:description", content: "Clientes e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: ClientsPage,
+});

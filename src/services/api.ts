@@ -1,8 +1,5 @@
-import {
-  supabaseAuthClient,
-  supabasePublishableKey,
-  supabaseUrl,
-} from "./supabaseClient";
+import { renewPrivateMedia } from "./privateMedia";
+import { supabaseAuthClient, supabasePublishableKey, supabaseUrl } from "./supabaseClient";
 import {
   DEMO_AI_CONFIG,
   DEMO_APPOINTMENTS,
@@ -132,7 +129,9 @@ async function invokeEdge<T>(
         : undefined,
   });
 
-  const payload = (await resp.json().catch(() => ({ data: null, error: "Resposta inválida do servidor." }))) as {
+  const payload = (await resp
+    .json()
+    .catch(() => ({ data: null, error: "Resposta inválida do servidor." }))) as {
     data: T;
     error: string | null;
   };
@@ -140,7 +139,7 @@ async function invokeEdge<T>(
   if (!resp.ok || payload.error) {
     throw new ApiError(payload.error || `Erro HTTP ${resp.status}`, resp.status);
   }
-  return payload.data;
+  return renewPrivateMedia(payload.data);
 }
 
 function slicePaginated<T>(all: T[], page: number, limit: number): PaginatedResult<T> {
@@ -177,7 +176,10 @@ function normalizePaginated<T>(
 
 export const api = {
   // ── Auth & Workspace ───────────────────────────────────────────────────────
-  async bootstrapWorkspace(workspaceName: string, displayName: string): Promise<{ workspace: Workspace }> {
+  async bootstrapWorkspace(
+    workspaceName: string,
+    displayName: string,
+  ): Promise<{ workspace: Workspace }> {
     if (demoModeActive) {
       demoStore.workspace.name = workspaceName;
       return { workspace: demoStore.workspace };
@@ -291,7 +293,8 @@ export const api = {
         workspace_id: demoStore.workspace.id,
         name: input.name.trim(),
         email: input.email?.trim() ?? "",
-        cpf_masked: cleanCpf.length === 11 ? `${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}` : "",
+        cpf_masked:
+          cleanCpf.length === 11 ? `${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}` : "",
         has_cpf: cleanCpf.length === 11,
         phone_raw: input.phone_raw,
         phone_sanitized: check.sanitized,
@@ -327,15 +330,19 @@ export const api = {
           ...rest,
           ...(cleanCpf.length === 11
             ? {
-              cpf_masked: `${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}`,
-              has_cpf: true,
-            }
+                cpf_masked: `${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}`,
+                has_cpf: true,
+              }
             : {}),
         };
       });
       return demoStore.clients.find((c) => c.id === id)!;
     }
-    return invokeEdge("cf-api", { method: "PATCH", query: { resource: "clients", id }, body: patch });
+    return invokeEdge("cf-api", {
+      method: "PATCH",
+      query: { resource: "clients", id },
+      body: patch,
+    });
   },
 
   async deleteClient(id: string): Promise<void> {
@@ -362,7 +369,9 @@ export const api = {
       const todayIso = new Date().toISOString().slice(0, 10);
       const q = (params.search ?? "").trim().toLowerCase();
       const filtered = demoStore.charges.filter((ch) => {
-        const overdue = ch.status === "overdue" || (ch.status === "pending" && ch.due_date.slice(0, 10) < todayIso);
+        const overdue =
+          ch.status === "overdue" ||
+          (ch.status === "pending" && ch.due_date.slice(0, 10) < todayIso);
         if (params.status === "pending" && (ch.status !== "pending" || overdue)) return false;
         if (params.status === "overdue" && !overdue) return false;
         if (params.status === "paid" && ch.status !== "paid") return false;
@@ -485,7 +494,11 @@ export const api = {
       }
       return { ...target };
     }
-    return invokeEdge("cf-api", { method: "PATCH", query: { resource: "charges", id }, body: { status } });
+    return invokeEdge("cf-api", {
+      method: "PATCH",
+      query: { resource: "charges", id },
+      body: { status },
+    });
   },
 
   async deleteCharge(id: string): Promise<void> {
@@ -509,7 +522,8 @@ export const api = {
       const client = demoStore.clients.find((c) => c.id === ch.client_id);
       const rawCpf = (input.payer_cpf ?? "").replace(/\D/g, "");
       if (rawCpf.length > 0) {
-        if (!isValidCpf(rawCpf)) throw new Error("CPF do pagador inválido. Informe 11 dígitos válidos.");
+        if (!isValidCpf(rawCpf))
+          throw new Error("CPF do pagador inválido. Informe 11 dígitos válidos.");
         const masked = `${rawCpf.slice(0, 3)}.***.***-${rawCpf.slice(9)}`;
         if (client) {
           client.cpf_masked = masked;
@@ -566,7 +580,10 @@ export const api = {
     });
   },
 
-  async sendChargePixWhatsApp(chargeId: string, customMessage?: string): Promise<Record<string, unknown>> {
+  async sendChargePixWhatsApp(
+    chargeId: string,
+    customMessage?: string,
+  ): Promise<Record<string, unknown>> {
     if (demoModeActive) {
       const ch = demoStore.charges.find((c) => c.id === chargeId);
       if (!ch) throw new Error("Cobrança não encontrada.");
@@ -627,15 +644,18 @@ export const api = {
       });
       return slicePaginated(filtered, params.page, params.limit);
     }
-    const raw = await invokeEdge<PaginatedResult<FinancialTransaction> | FinancialTransaction[]>("cf-api", {
-      query: {
-        resource: "transactions",
-        page: String(params.page),
-        limit: String(params.limit),
-        type: params.type && params.type !== "all" ? params.type : undefined,
-        search: params.search?.trim() || undefined,
+    const raw = await invokeEdge<PaginatedResult<FinancialTransaction> | FinancialTransaction[]>(
+      "cf-api",
+      {
+        query: {
+          resource: "transactions",
+          page: String(params.page),
+          limit: String(params.limit),
+          type: params.type && params.type !== "all" ? params.type : undefined,
+          search: params.search?.trim() || undefined,
+        },
       },
-    });
+    );
     return normalizePaginated(raw, params.page, params.limit);
   },
 
@@ -670,7 +690,11 @@ export const api = {
       demoStore.transactions = [tx, ...demoStore.transactions];
       return tx;
     }
-    return invokeEdge("cf-api", { method: "POST", query: { resource: "transactions" }, body: input });
+    return invokeEdge("cf-api", {
+      method: "POST",
+      query: { resource: "transactions" },
+      body: input,
+    });
   },
 
   async deleteTransaction(id: string): Promise<void> {
@@ -699,8 +723,11 @@ export const api = {
     notes?: string;
   }): Promise<Lead> {
     if (demoModeActive) {
-      const phoneCheck = input.phone_raw ? sanitizePhoneNumber(input.phone_raw) : { valid: true, sanitized: "" };
-      if (input.phone_raw && !phoneCheck.valid) throw new Error(phoneCheck.error || "WhatsApp inválido.");
+      const phoneCheck = input.phone_raw
+        ? sanitizePhoneNumber(input.phone_raw)
+        : { valid: true, sanitized: "" };
+      if (input.phone_raw && !phoneCheck.valid)
+        throw new Error(phoneCheck.error || "WhatsApp inválido.");
       const lead: Lead = {
         id: `ld-${Date.now()}`,
         workspace_id: demoStore.workspace.id,
@@ -748,7 +775,10 @@ export const api = {
       lead.client_id = client.id;
       return { client };
     }
-    return invokeEdge("cf-api", { method: "POST", query: { resource: "leads", id, action: "convert" } });
+    return invokeEdge("cf-api", {
+      method: "POST",
+      query: { resource: "leads", id, action: "convert" },
+    });
   },
 
   async deleteLead(id: string): Promise<void> {
@@ -800,7 +830,9 @@ export const api = {
   }): Promise<Appointment> {
     if (demoModeActive) {
       const lead = input.lead_id ? demoStore.leads.find((l) => l.id === input.lead_id) : null;
-      const client = input.client_id ? demoStore.clients.find((c) => c.id === input.client_id) : null;
+      const client = input.client_id
+        ? demoStore.clients.find((c) => c.id === input.client_id)
+        : null;
       const appt: Appointment = {
         id: `ap-${Date.now()}`,
         workspace_id: demoStore.workspace.id,
@@ -816,23 +848,37 @@ export const api = {
         reminder_sent_at: null,
         location: input.location ?? "",
         created_at: new Date().toISOString(),
-        cf_leads: lead ? { id: lead.id, name: lead.name, phone_sanitized: lead.phone_sanitized } : null,
-        cf_clients: client ? { id: client.id, name: client.name, phone_sanitized: client.phone_sanitized } : null,
+        cf_leads: lead
+          ? { id: lead.id, name: lead.name, phone_sanitized: lead.phone_sanitized }
+          : null,
+        cf_clients: client
+          ? { id: client.id, name: client.name, phone_sanitized: client.phone_sanitized }
+          : null,
       };
       demoStore.appointments = [appt, ...demoStore.appointments].sort((a, b) =>
         a.scheduled_at.localeCompare(b.scheduled_at),
       );
       return appt;
     }
-    return invokeEdge("cf-api", { method: "POST", query: { resource: "appointments" }, body: input });
+    return invokeEdge("cf-api", {
+      method: "POST",
+      query: { resource: "appointments" },
+      body: input,
+    });
   },
 
   async updateAppointment(id: string, patch: Partial<Appointment>): Promise<Appointment> {
     if (demoModeActive) {
-      demoStore.appointments = demoStore.appointments.map((a) => (a.id === id ? { ...a, ...patch } : a));
+      demoStore.appointments = demoStore.appointments.map((a) =>
+        a.id === id ? { ...a, ...patch } : a,
+      );
       return demoStore.appointments.find((a) => a.id === id)!;
     }
-    return invokeEdge("cf-api", { method: "PATCH", query: { resource: "appointments", id }, body: patch });
+    return invokeEdge("cf-api", {
+      method: "PATCH",
+      query: { resource: "appointments", id },
+      body: patch,
+    });
   },
 
   async deleteAppointment(id: string): Promise<void> {
@@ -863,11 +909,19 @@ export const api = {
         public_key: input.public_key,
         environment: input.environment,
         pix_enabled: input.pix_enabled,
-        ...(input.access_token ? { has_access_token: true, access_token_masked: `••••••••${input.access_token.slice(-4)}` } : {}),
+        ...(input.access_token
+          ? {
+              has_access_token: true,
+              access_token_masked: `••••••••${input.access_token.slice(-4)}`,
+            }
+          : {}),
         ...(input.clear_webhook_secret
           ? { has_webhook_secret: false, webhook_secret_masked: "" }
           : input.webhook_secret
-            ? { has_webhook_secret: true, webhook_secret_masked: `••••••••${input.webhook_secret.slice(-4)}` }
+            ? {
+                has_webhook_secret: true,
+                webhook_secret_masked: `••••••••${input.webhook_secret.slice(-4)}`,
+              }
             : {}),
         updated_at: new Date().toISOString(),
       };
@@ -903,14 +957,18 @@ export const api = {
     return invokeEdge("cf-evolution", { query: { action: "config" } });
   },
 
-  async saveEvolutionConfig(input: Partial<EvolutionConfig> & { api_key?: string }): Promise<Record<string, unknown>> {
+  async saveEvolutionConfig(
+    input: Partial<EvolutionConfig> & { api_key?: string },
+  ): Promise<Record<string, unknown>> {
     if (demoModeActive) {
       const clamped = clampAntiBanSettings(input);
       demoStore.evolution = {
         ...demoStore.evolution,
         ...input,
         ...clamped,
-        ...(input.api_key ? { has_api_key: true, api_key_masked: `••••••••${input.api_key.slice(-4)}` } : {}),
+        ...(input.api_key
+          ? { has_api_key: true, api_key_masked: `••••••••${input.api_key.slice(-4)}` }
+          : {}),
       };
       return { saved: true };
     }
@@ -920,8 +978,18 @@ export const api = {
   async listEvolutionInstances(baseUrl?: string, apiKey?: string): Promise<EvolutionInstance[]> {
     if (demoModeActive) {
       return [
-        { instanceName: "financeiro-principal", status: "open", ownerJid: "5511984227100@s.whatsapp.net", profileName: "Vértice Financeiro" },
-        { instanceName: "comercial-leads", status: "open", ownerJid: "5511984227101@s.whatsapp.net", profileName: "Vértice Comercial" },
+        {
+          instanceName: "financeiro-principal",
+          status: "open",
+          ownerJid: "5511984227100@s.whatsapp.net",
+          profileName: "Vértice Financeiro",
+        },
+        {
+          instanceName: "comercial-leads",
+          status: "open",
+          ownerJid: "5511984227101@s.whatsapp.net",
+          profileName: "Vértice Comercial",
+        },
       ];
     }
     const res = await invokeEdge<{ instances: EvolutionInstance[] }>("cf-evolution", {
@@ -972,7 +1040,9 @@ export const api = {
 
   async runAutoReminders(): Promise<{ processed: number; dispatched: number; skipped: number }> {
     if (demoModeActive) {
-      const due = demoStore.charges.filter((c) => c.status === "overdue" || c.status === "pending").slice(0, 2);
+      const due = demoStore.charges
+        .filter((c) => c.status === "overdue" || c.status === "pending")
+        .slice(0, 2);
       for (const ch of due) {
         await this.sendChargePixWhatsApp(ch.id);
       }
@@ -1009,13 +1079,18 @@ export const api = {
     return invokeEdge("cf-api", { query: { resource: "ai-config" } });
   },
 
-  async saveAiConfig(input: Partial<AiAgentConfig> & { openai_api_key?: string }): Promise<Record<string, unknown>> {
+  async saveAiConfig(
+    input: Partial<AiAgentConfig> & { openai_api_key?: string },
+  ): Promise<Record<string, unknown>> {
     if (demoModeActive) {
       demoStore.ai = {
         ...demoStore.ai,
         ...input,
         ...(input.openai_api_key
-          ? { has_openai_key: true, openai_key_masked: `sk-••••••••${input.openai_api_key.slice(-4)}` }
+          ? {
+              has_openai_key: true,
+              openai_key_masked: `sk-••••••••${input.openai_api_key.slice(-4)}`,
+            }
           : {}),
       };
       return { saved: true };
@@ -1050,10 +1125,16 @@ export const api = {
 
   async toggleKnowledge(id: string, isActive: boolean): Promise<KnowledgeArticle> {
     if (demoModeActive) {
-      demoStore.knowledge = demoStore.knowledge.map((k) => (k.id === id ? { ...k, is_active: isActive } : k));
+      demoStore.knowledge = demoStore.knowledge.map((k) =>
+        k.id === id ? { ...k, is_active: isActive } : k,
+      );
       return demoStore.knowledge.find((k) => k.id === id)!;
     }
-    return invokeEdge("cf-api", { method: "PATCH", query: { resource: "knowledge", id }, body: { is_active: isActive } });
+    return invokeEdge("cf-api", {
+      method: "PATCH",
+      query: { resource: "knowledge", id },
+      body: { is_active: isActive },
+    });
   },
 
   async deleteKnowledge(id: string): Promise<void> {
@@ -1088,15 +1169,28 @@ export const api = {
   }> {
     if (demoModeActive) {
       const lower = message.toLowerCase();
-      const openCharge = demoStore.charges.find((c) => c.status === "pending" || c.status === "overdue");
+      const openCharge = demoStore.charges.find(
+        (c) => c.status === "pending" || c.status === "overdue",
+      );
       let reply = `Olá! Sou ${demoStore.ai.agent_name}. Como posso ajudar com sua cobrança PIX ou agendamento hoje?`;
       let extractedLead: Record<string, unknown> | null = null;
 
-      if (lower.includes("pix") || lower.includes("boleto") || lower.includes("fatura") || lower.includes("2") || lower.includes("pagar")) {
+      if (
+        lower.includes("pix") ||
+        lower.includes("boleto") ||
+        lower.includes("fatura") ||
+        lower.includes("2") ||
+        lower.includes("pagar")
+      ) {
         reply = openCharge
           ? `Encontrei sua cobrança #${openCharge.charge_code} (${openCharge.title}) no valor de ${formatCurrencyBRL(openCharge.amount_cents)}. Aqui está o PIX Copia e Cola oficial:\n\n${openCharge.pix_qr_code || "Código PIX pronto para emissão."}\n\nAssim que pagar, a baixa é automática em até 30 segundos.`
           : "Não localizei cobranças pendentes neste momento. Posso ajudar com mais alguma dúvida?";
-      } else if (lower.includes("contratar") || lower.includes("agendar") || lower.includes("orçamento") || lower.includes("reuni")) {
+      } else if (
+        lower.includes("contratar") ||
+        lower.includes("agendar") ||
+        lower.includes("orçamento") ||
+        lower.includes("reuni")
+      ) {
         reply =
           "Excelente! Registrei seu interesse comercial em nosso CRM e nossa equipe vai confirmar o melhor horário na agenda. Qual dia da semana fica melhor para você?";
         extractedLead = {
@@ -1121,7 +1215,10 @@ export const api = {
   },
 
   // ── Media Upload (Supabase Storage Bucket cf-media) ────────────────────────
-  async uploadMedia(file: File, folder: "logos" | "clients" | "charges" | "receipts"): Promise<{
+  async uploadMedia(
+    file: File,
+    folder: "logos" | "clients" | "charges" | "receipts",
+  ): Promise<{
     path: string;
     public_url: string;
   }> {

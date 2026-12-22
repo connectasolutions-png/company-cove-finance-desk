@@ -20,7 +20,13 @@ import { PixChargeModal } from "../components/PixChargeModal";
 import { AnimatedCounter, EditorialAreaChart, Sparkline } from "../components/EditorialMotion";
 import type { Appointment, Charge, FinancialTransaction, Lead } from "../types";
 import { computeDashboardMetrics, computeMonthlyCashflow, isChargeOverdue } from "../utils/finance";
-import { isReducedMotion, MOTION_DURATION, MOTION_EASE, MOTION_STAGGER, q } from "../utils/motionConfig";
+import {
+  isReducedMotion,
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_STAGGER,
+  q,
+} from "../utils/motionConfig";
 import { formatCurrencyBRL, formatDateBR, formatDateTimeBR } from "../utils/validators";
 
 const DashboardPage: React.FC = () => {
@@ -89,12 +95,17 @@ const DashboardPage: React.FC = () => {
   const incomeSeries = cashflow.map((c) => c.incomeCents);
   const expenseSeries = cashflow.map((c) => c.expenseCents);
   const netSeries = cashflow.map((c) => Math.max(0, c.netCents));
-  const pendingSeries = cashflow.map((c, idx) => Math.max(0, Math.round(metrics.pendingCents * (0.65 + idx * 0.07))));
+  const pendingSeries = cashflow.map((c, idx) =>
+    Math.max(0, Math.round(metrics.pendingCents * (0.65 + idx * 0.07))),
+  );
 
   const statusMeta = (ch: Charge) => {
-    if (ch.status === "paid") return { label: "Pago", color: "var(--good)", bg: "var(--good-soft)" };
-    if (isChargeOverdue(ch)) return { label: "Vencido", color: "var(--bad)", bg: "var(--bad-soft)" };
-    if (ch.status === "cancelled") return { label: "Cancelado", color: "var(--ink-3)", bg: "var(--card-3)" };
+    if (ch.status === "paid")
+      return { label: "Pago", color: "var(--good)", bg: "var(--good-soft)" };
+    if (isChargeOverdue(ch))
+      return { label: "Vencido", color: "var(--bad)", bg: "var(--bad-soft)" };
+    if (ch.status === "cancelled")
+      return { label: "Cancelado", color: "var(--ink-3)", bg: "var(--card-3)" };
     return { label: "Pendente", color: "var(--warn)", bg: "var(--warn-soft)" };
   };
 
@@ -178,7 +189,10 @@ const DashboardPage: React.FC = () => {
 
         {/* 4 Tinted Pastel / Jewel KPI Tiles (2x2 Grid) */}
         <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <article data-kpi-card className="cf-kpi-tile cf-kpi-tile--2 p-5 flex flex-col justify-between gap-3">
+          <article
+            data-kpi-card
+            className="cf-kpi-tile cf-kpi-tile--2 p-5 flex flex-col justify-between gap-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="cf-eyebrow">Recebido em Cobranças</span>
               <span
@@ -197,14 +211,18 @@ const DashboardPage: React.FC = () => {
                   style={{ color: "var(--ink)" }}
                 />
                 <p className="text-[11.5px] mt-1" style={{ color: "var(--ink-2)" }}>
-                  Conversão de <strong className="font-mono-num">{metrics.pixConversionRate}%</strong>
+                  Conversão de{" "}
+                  <strong className="font-mono-num">{metrics.pixConversionRate}%</strong>
                 </p>
               </div>
               <Sparkline points={incomeSeries} color="var(--good)" />
             </div>
           </article>
 
-          <article data-kpi-card className="cf-kpi-tile cf-kpi-tile--4 p-5 flex flex-col justify-between gap-3">
+          <article
+            data-kpi-card
+            className="cf-kpi-tile cf-kpi-tile--4 p-5 flex flex-col justify-between gap-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="cf-eyebrow">A Receber · Em Aberto</span>
               <span
@@ -230,7 +248,10 @@ const DashboardPage: React.FC = () => {
             </div>
           </article>
 
-          <article data-kpi-card className="cf-kpi-tile cf-kpi-tile--1 p-5 flex flex-col justify-between gap-3">
+          <article
+            data-kpi-card
+            className="cf-kpi-tile cf-kpi-tile--1 p-5 flex flex-col justify-between gap-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="cf-eyebrow">Cobranças Vencidas</span>
               <span
@@ -256,7 +277,10 @@ const DashboardPage: React.FC = () => {
             </div>
           </article>
 
-          <article data-kpi-card className="cf-kpi-tile cf-kpi-tile--3 p-5 flex flex-col justify-between gap-3">
+          <article
+            data-kpi-card
+            className="cf-kpi-tile cf-kpi-tile--3 p-5 flex flex-col justify-between gap-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="cf-eyebrow">Pipeline CRM</span>
               <span
@@ -288,7 +312,10 @@ const DashboardPage: React.FC = () => {
           FLUXO DE CAIXA (SVG AREA CHART EDITORIAL) + PRÓXIMOS RETORNOS
          ===================================================================== */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div data-kpi-card className="lg:col-span-8 cf-card p-5 sm:p-6 flex flex-col justify-between">
+        <div
+          data-kpi-card
+          className="lg:col-span-8 cf-card p-5 sm:p-6 flex flex-col justify-between"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <p className="cf-eyebrow">Análise Financeira · 6 Meses</p>
@@ -298,11 +325,17 @@ const DashboardPage: React.FC = () => {
             </div>
             <div className="flex items-center gap-4 text-xs" style={{ color: "var(--ink-2)" }}>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: "var(--good)" }} />
+                <span
+                  className="w-2.5 h-2.5 rounded-full inline-block"
+                  style={{ backgroundColor: "var(--good)" }}
+                />
                 Entradas
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 inline-block border-t-2 border-dashed" style={{ borderColor: "var(--accent)" }} />
+                <span
+                  className="w-3 h-0.5 inline-block border-t-2 border-dashed"
+                  style={{ borderColor: "var(--accent)" }}
+                />
                 Saídas
               </span>
               <button
@@ -320,7 +353,10 @@ const DashboardPage: React.FC = () => {
         </div>
 
         {/* Próximos Retornos & Agenda */}
-        <div data-kpi-card className="lg:col-span-4 cf-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div
+          data-kpi-card
+          className="lg:col-span-4 cf-card p-5 sm:p-6 flex flex-col justify-between gap-4"
+        >
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="cf-eyebrow">Agenda Operacional</p>
@@ -343,20 +379,26 @@ const DashboardPage: React.FC = () => {
               </div>
             ) : (
               appointments.slice(0, 4).map((ap) => (
-                <div
-                  key={ap.id}
-                  className="cf-card-subtle p-3 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num" style={{ color: "var(--ink-3)" }}>
+                <div key={ap.id} className="cf-card-subtle p-3 transition-colors">
+                  <div
+                    className="flex items-center justify-between gap-2 text-[11px] font-mono-num"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     <span className="inline-flex items-center gap-1">
                       <CalendarDays className="w-3 h-3" />
                       {formatDateTimeBR(ap.scheduled_at)}
                     </span>
-                    <span className="capitalize px-2 py-0.5 rounded-full text-[10px] font-semibold" style={{ backgroundColor: "var(--card-3)", color: "var(--ink-2)" }}>
+                    <span
+                      className="capitalize px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                      style={{ backgroundColor: "var(--card-3)", color: "var(--ink-2)" }}
+                    >
                       {ap.type}
                     </span>
                   </div>
-                  <p className="text-sm font-semibold mt-1.5 truncate" style={{ color: "var(--ink)" }}>
+                  <p
+                    className="text-sm font-semibold mt-1.5 truncate"
+                    style={{ color: "var(--ink)" }}
+                  >
                     {ap.title}
                   </p>
                   <p className="text-xs mt-0.5 truncate" style={{ color: "var(--ink-3)" }}>
@@ -428,7 +470,11 @@ const DashboardPage: React.FC = () => {
             <tbody>
               {charges.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={6}
+                    className="py-10 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Nenhuma cobrança cadastrada ainda.
                   </td>
                 </tr>
@@ -437,7 +483,8 @@ const DashboardPage: React.FC = () => {
                   const st = statusMeta(ch);
                   const hasPix = Boolean(ch.pix_qr_code || ch.pix_qr_code_base64);
                   const pixExpired =
-                    Boolean(ch.pix_expires_at) && new Date(ch.pix_expires_at!).getTime() <= Date.now();
+                    Boolean(ch.pix_expires_at) &&
+                    new Date(ch.pix_expires_at!).getTime() <= Date.now();
                   const hasValidPix = hasPix && !pixExpired;
 
                   return (
@@ -456,7 +503,10 @@ const DashboardPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-sm" style={{ color: "var(--ink-2)" }}>
                         {ch.cf_clients?.name ?? "—"}
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-mono-num" style={{ color: "var(--ink-2)" }}>
+                      <td
+                        className="py-3.5 px-4 text-xs font-mono-num"
+                        style={{ color: "var(--ink-2)" }}
+                      >
                         {formatDateBR(ch.due_date)}
                       </td>
                       <td className="py-3.5 px-4 text-sm font-mono-num font-semibold text-right">
@@ -496,10 +546,16 @@ const DashboardPage: React.FC = () => {
                                       "warn",
                                     );
                                   } else {
-                                    notify(`QR Code e chave PIX #${ch.charge_code} enviados no WhatsApp!`, "good");
+                                    notify(
+                                      `QR Code e chave PIX #${ch.charge_code} enviados no WhatsApp!`,
+                                      "good",
+                                    );
                                   }
                                 } catch (err) {
-                                  notify(err instanceof Error ? err.message : "Erro ao enviar.", "bad");
+                                  notify(
+                                    err instanceof Error ? err.message : "Erro ao enviar.",
+                                    "bad",
+                                  );
                                 }
                               }}
                               aria-label={`Enviar cobrança ${ch.charge_code} no WhatsApp`}
@@ -533,4 +589,20 @@ const DashboardPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/")({ ssr: false, head: () => ({ meta: [{title: "Visão geral | Connect Finance 2.0"}, {name: "description", content: "Visão geral e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Visão geral | Connect Finance 2.0"}, {property: "og:description", content: "Visão geral e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: DashboardPage });
+export const Route = createFileRoute("/")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Visão geral | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Visão geral e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Visão geral | Connect Finance 2.0" },
+      { property: "og:description", content: "Visão geral e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: DashboardPage,
+});

@@ -37,7 +37,13 @@ import {
   resolveSpintax,
 } from "../utils/antiban";
 import { formatDateTimeBR, formatPhoneBR, sanitizePhoneNumber } from "../utils/validators";
-import { isReducedMotion, MOTION_DURATION, MOTION_EASE, MOTION_STAGGER, q } from "../utils/motionConfig";
+import {
+  isReducedMotion,
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_STAGGER,
+  q,
+} from "../utils/motionConfig";
 
 type MainTab = "disparos" | "massa" | "antiban" | "templates" | "ia" | "historico";
 
@@ -121,7 +127,8 @@ const AutomationPage: React.FC = () => {
   >([
     {
       role: "assistant",
-      content: "Olá! Sou a assistente de cobranças e atendimento. Envie uma pergunta como 'quero a 2ª via do PIX' ou 'gostaria de agendar uma proposta' para testar o fluxo de 5 nós.",
+      content:
+        "Olá! Sou a assistente de cobranças e atendimento. Envie uma pergunta como 'quero a 2ª via do PIX' ou 'gostaria de agendar uma proposta' para testar o fluxo de 5 nós.",
     },
   ]);
 
@@ -330,7 +337,11 @@ const AutomationPage: React.FC = () => {
     for (let i = 0; i < previewRecipients.length; i++) {
       if (bulkControlRef.current.cancelled || unmountedRef.current) break;
 
-      while (bulkControlRef.current.paused && !bulkControlRef.current.cancelled && !unmountedRef.current) {
+      while (
+        bulkControlRef.current.paused &&
+        !bulkControlRef.current.cancelled &&
+        !unmountedRef.current
+      ) {
         setBulkCountdownLabel("Campanha pausada");
         await new Promise((r) => setTimeout(r, 300));
       }
@@ -340,7 +351,9 @@ const AutomationPage: React.FC = () => {
       if (!rec.valid || !rec.sanitized) {
         setBulkRecipients((prev) =>
           prev.map((item) =>
-            item.id === rec.id ? { ...item, status: "skipped", detail: rec.error || "Número inválido" } : item,
+            item.id === rec.id
+              ? { ...item, status: "skipped", detail: rec.error || "Número inválido" }
+              : item,
           ),
         );
         continue;
@@ -363,12 +376,16 @@ const AutomationPage: React.FC = () => {
         dispatchedCount += 1;
         sentInBatch += 1;
         setBulkRecipients((prev) =>
-          prev.map((item) => (item.id === rec.id ? { ...item, status: "sent", detail: "Enviado" } : item)),
+          prev.map((item) =>
+            item.id === rec.id ? { ...item, status: "sent", detail: "Enviado" } : item,
+          ),
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Falha no envio";
         setBulkRecipients((prev) =>
-          prev.map((item) => (item.id === rec.id ? { ...item, status: "failed", detail: msg } : item)),
+          prev.map((item) =>
+            item.id === rec.id ? { ...item, status: "failed", detail: msg } : item,
+          ),
         );
       }
 
@@ -376,7 +393,10 @@ const AutomationPage: React.FC = () => {
       if (hasMore && evoConfig.antiban_enabled) {
         if (evoConfig.batch_size > 0 && sentInBatch >= evoConfig.batch_size) {
           sentInBatch = 0;
-          const ok = await waitWithControl(evoConfig.batch_pause_sec * 1000, "Pausa entre lotes Anti-Ban");
+          const ok = await waitWithControl(
+            evoConfig.batch_pause_sec * 1000,
+            "Pausa entre lotes Anti-Ban",
+          );
           if (!ok) break;
         } else {
           // Cap preview wait in demo or keep configured delay
@@ -512,7 +532,11 @@ const AutomationPage: React.FC = () => {
       .catch(() => notify("Não foi possível copiar automaticamente.", "warn"));
   };
 
-  const TABS: Array<{ id: MainTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const TABS: Array<{
+    id: MainTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: "disparos", label: "Disparo Individual", icon: Send },
     { id: "massa", label: "Envio em Massa", icon: Users },
     { id: "antiban", label: "Anti-Ban & Delay", icon: Shield },
@@ -521,13 +545,26 @@ const AutomationPage: React.FC = () => {
     { id: "historico", label: "Histórico", icon: RefreshCw },
   ];
 
-  const hourPct = evoConfig ? Math.min(100, Math.round((evoConfig.usage.sent_last_hour / Math.max(1, evoConfig.hourly_limit)) * 100)) : 0;
-  const dayPct = evoConfig ? Math.min(100, Math.round((evoConfig.usage.sent_today / Math.max(1, evoConfig.daily_limit)) * 100)) : 0;
+  const hourPct = evoConfig
+    ? Math.min(
+        100,
+        Math.round((evoConfig.usage.sent_last_hour / Math.max(1, evoConfig.hourly_limit)) * 100),
+      )
+    : 0;
+  const dayPct = evoConfig
+    ? Math.min(
+        100,
+        Math.round((evoConfig.usage.sent_today / Math.max(1, evoConfig.daily_limit)) * 100),
+      )
+    : 0;
 
   return (
     <div ref={rootRef} className="space-y-6">
       {/* Top Quota Bar */}
-      <div data-auto-anim className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div
+        data-auto-anim
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
         <p className="text-sm" style={{ color: "var(--ink-3)" }}>
           Central de disparos cadenciados, proteção Anti-Ban de 7 camadas e agente OpenAI de 5 nós.
         </p>
@@ -536,21 +573,30 @@ const AutomationPage: React.FC = () => {
           <div className="cf-card px-4 py-3 flex items-center gap-4 text-xs shrink-0">
             <div>
               <p style={{ color: "var(--ink-3)" }}>Cota Hora</p>
-              <p className="font-mono-num font-bold mt-0.5" style={{ color: hourPct > 85 ? "var(--bad)" : "var(--ink)" }}>
+              <p
+                className="font-mono-num font-bold mt-0.5"
+                style={{ color: hourPct > 85 ? "var(--bad)" : "var(--ink)" }}
+              >
                 {evoConfig.usage.sent_last_hour} / {evoConfig.hourly_limit}
               </p>
             </div>
             <div className="w-px h-7" style={{ backgroundColor: "var(--line)" }} />
             <div>
               <p style={{ color: "var(--ink-3)" }}>Cota Dia</p>
-              <p className="font-mono-num font-bold mt-0.5" style={{ color: dayPct > 85 ? "var(--bad)" : "var(--ink)" }}>
+              <p
+                className="font-mono-num font-bold mt-0.5"
+                style={{ color: dayPct > 85 ? "var(--bad)" : "var(--ink)" }}
+              >
                 {evoConfig.usage.sent_today} / {evoConfig.daily_limit}
               </p>
             </div>
             <div className="w-px h-7" style={{ backgroundColor: "var(--line)" }} />
             <div>
               <p style={{ color: "var(--ink-3)" }}>Instância</p>
-              <p className="font-mono-num font-bold mt-0.5 truncate max-w-[130px]" style={{ color: "var(--good)" }}>
+              <p
+                className="font-mono-num font-bold mt-0.5 truncate max-w-[130px]"
+                style={{ color: "var(--good)" }}
+              >
                 {evoConfig.selected_instance || "Não selecionada"}
               </p>
             </div>
@@ -595,13 +641,17 @@ const AutomationPage: React.FC = () => {
                     Disparo Individual via Evolution API
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                    Validação automática de DDD brasileiro (+55), variação Spintax e proteção de cota no servidor.
+                    Validação automática de DDD brasileiro (+55), variação Spintax e proteção de
+                    cota no servidor.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                    <label
+                      className="block text-xs font-semibold mb-1.5"
+                      style={{ color: "var(--ink-2)" }}
+                    >
                       WhatsApp do destinatário *
                     </label>
                     <input
@@ -623,7 +673,10 @@ const AutomationPage: React.FC = () => {
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                    <label
+                      className="block text-xs font-semibold mb-1.5"
+                      style={{ color: "var(--ink-2)" }}
+                    >
                       Nome (para {"{{nome}}"})
                     </label>
                     <input
@@ -637,7 +690,10 @@ const AutomationPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Mensagem (suporta Spintax {"{Olá|Oi}"})
                   </label>
                   <textarea
@@ -662,7 +718,11 @@ const AutomationPage: React.FC = () => {
                   >
                     Preencher com cliente
                   </button>
-                  <button type="submit" disabled={singleSending} className="cf-btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={singleSending}
+                    className="cf-btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-2"
+                  >
                     <Send className="w-4 h-4" />
                     {singleSending ? "Enviando..." : "Enviar WhatsApp"}
                   </button>
@@ -674,19 +734,28 @@ const AutomationPage: React.FC = () => {
                   Proteção Anti-Ban Ativa
                 </h3>
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between py-2 border-b" style={{ borderColor: "var(--line)" }}>
+                  <div
+                    className="flex justify-between py-2 border-b"
+                    style={{ borderColor: "var(--line)" }}
+                  >
                     <span style={{ color: "var(--ink-3)" }}>Cadência aleatória</span>
                     <span className="font-mono-num font-semibold" style={{ color: "var(--ink)" }}>
                       {evoConfig.delay_min_sec}s – {evoConfig.delay_max_sec}s
                     </span>
                   </div>
-                  <div className="flex justify-between py-2 border-b" style={{ borderColor: "var(--line)" }}>
+                  <div
+                    className="flex justify-between py-2 border-b"
+                    style={{ borderColor: "var(--line)" }}
+                  >
                     <span style={{ color: "var(--ink-3)" }}>Pausa por lote</span>
                     <span className="font-mono-num font-semibold" style={{ color: "var(--ink)" }}>
                       {evoConfig.batch_pause_sec}s a cada {evoConfig.batch_size} envios
                     </span>
                   </div>
-                  <div className="flex justify-between py-2 border-b" style={{ borderColor: "var(--line)" }}>
+                  <div
+                    className="flex justify-between py-2 border-b"
+                    style={{ borderColor: "var(--line)" }}
+                  >
                     <span style={{ color: "var(--ink-3)" }}>Horário de descanso (BRT)</span>
                     <span className="font-mono-num font-semibold" style={{ color: "var(--ink)" }}>
                       {evoConfig.quiet_hours_enabled
@@ -715,10 +784,14 @@ const AutomationPage: React.FC = () => {
                       Disparo Cadenciado em Massa
                     </h2>
                     <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                      Validação prévia de números BR, variação Spintax automática e pausa/retomada em tempo real.
+                      Validação prévia de números BR, variação Spintax automática e pausa/retomada
+                      em tempo real.
                     </p>
                   </div>
-                  <span className="font-mono-num text-xs font-bold shrink-0" style={{ color: "var(--accent)" }}>
+                  <span
+                    className="font-mono-num text-xs font-bold shrink-0"
+                    style={{ color: "var(--accent)" }}
+                  >
                     {validBulkCount} válido(s) · ~{formatDurationSec(estimatedBulkSec)}
                   </span>
                 </div>
@@ -732,13 +805,17 @@ const AutomationPage: React.FC = () => {
                       type="button"
                       onClick={() =>
                         setSelectedClientIds(
-                          selectedClientIds.length === clients.length ? [] : clients.map((c) => c.id),
+                          selectedClientIds.length === clients.length
+                            ? []
+                            : clients.map((c) => c.id),
                         )
                       }
                       className="text-xs font-semibold"
                       style={{ color: "var(--accent)" }}
                     >
-                      {selectedClientIds.length === clients.length ? "Desmarcar todos" : "Selecionar todos"}
+                      {selectedClientIds.length === clients.length
+                        ? "Desmarcar todos"
+                        : "Selecionar todos"}
                     </button>
                   </div>
                   <div
@@ -773,7 +850,10 @@ const AutomationPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Ou colar números avulsos (um por linha — opcional Nome | Telefone)
                   </label>
                   <textarea
@@ -807,7 +887,10 @@ const AutomationPage: React.FC = () => {
                     onChange={(e) => setBulkMessage(e.target.value)}
                     className="cf-input w-full px-3.5 py-2.5 text-sm resize-none"
                   />
-                  <div className="cf-card-subtle p-3 mt-2 text-xs" style={{ color: "var(--ink-2)" }}>
+                  <div
+                    className="cf-card-subtle p-3 mt-2 text-xs"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     <span className="font-semibold" style={{ color: "var(--ink-3)" }}>
                       Prévia Spintax:{" "}
                     </span>
@@ -865,12 +948,16 @@ const AutomationPage: React.FC = () => {
                   Fila de Validação & Progresso
                 </h3>
                 <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                  {(bulkRunning || bulkRecipients.length > 0 ? bulkRecipients : previewRecipients).length === 0 ? (
+                  {(bulkRunning || bulkRecipients.length > 0 ? bulkRecipients : previewRecipients)
+                    .length === 0 ? (
                     <p className="text-xs py-6 text-center" style={{ color: "var(--ink-3)" }}>
                       Selecione clientes ou cole telefones para pré-validar a fila.
                     </p>
                   ) : (
-                    (bulkRunning || bulkRecipients.length > 0 ? bulkRecipients : previewRecipients).map((r) => (
+                    (bulkRunning || bulkRecipients.length > 0
+                      ? bulkRecipients
+                      : previewRecipients
+                    ).map((r) => (
                       <div
                         key={r.id}
                         className="p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs"
@@ -880,7 +967,10 @@ const AutomationPage: React.FC = () => {
                           <p className="font-semibold truncate" style={{ color: "var(--ink)" }}>
                             {r.name}
                           </p>
-                          <p className="font-mono-num text-[11px] truncate" style={{ color: "var(--ink-3)" }}>
+                          <p
+                            className="font-mono-num text-[11px] truncate"
+                            style={{ color: "var(--ink-3)" }}
+                          >
                             {r.sanitized ? formatPhoneBR(r.sanitized) : r.phoneRaw}
                           </p>
                         </div>
@@ -924,10 +1014,16 @@ const AutomationPage: React.FC = () => {
                     Proteção Anti-Ban & Cadência (7 Camadas)
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                    Todas as 13 regras são aplicadas no servidor (Edge Functions) e persistidas por workspace.
+                    Todas as 13 regras são aplicadas no servidor (Edge Functions) e persistidas por
+                    workspace.
                   </p>
                 </div>
-                <button type="button" disabled={savingEvo} onClick={() => void handleSaveEvo()} className="cf-btn-primary px-5 py-2.5 text-sm">
+                <button
+                  type="button"
+                  disabled={savingEvo}
+                  onClick={() => void handleSaveEvo()}
+                  className="cf-btn-primary px-5 py-2.5 text-sm"
+                >
                   {savingEvo ? "Salvando..." : "Salvar Anti-Ban"}
                 </button>
               </div>
@@ -940,7 +1036,9 @@ const AutomationPage: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={evoConfig.antiban_enabled}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, antiban_enabled: e.target.checked })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, antiban_enabled: e.target.checked })
+                    }
                     className="w-4 h-4 accent-[var(--accent)]"
                   />
                 </label>
@@ -951,7 +1049,9 @@ const AutomationPage: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={evoConfig.simulate_typing}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, simulate_typing: e.target.checked })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, simulate_typing: e.target.checked })
+                    }
                     className="w-4 h-4 accent-[var(--accent)]"
                   />
                 </label>
@@ -962,13 +1062,18 @@ const AutomationPage: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={evoConfig.spintax_enabled}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, spintax_enabled: e.target.checked })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, spintax_enabled: e.target.checked })
+                    }
                     className="w-4 h-4 accent-[var(--accent)]"
                   />
                 </label>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Delay mínimo entre envios (seg)
                   </label>
                   <input
@@ -976,12 +1081,17 @@ const AutomationPage: React.FC = () => {
                     min={2}
                     max={60}
                     value={evoConfig.delay_min_sec}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, delay_min_sec: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, delay_min_sec: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Delay máximo entre envios (seg)
                   </label>
                   <input
@@ -989,12 +1099,17 @@ const AutomationPage: React.FC = () => {
                     min={2}
                     max={120}
                     value={evoConfig.delay_max_sec}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, delay_max_sec: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, delay_max_sec: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Tamanho do lote (mensagens)
                   </label>
                   <input
@@ -1002,12 +1117,17 @@ const AutomationPage: React.FC = () => {
                     min={3}
                     max={50}
                     value={evoConfig.batch_size}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, batch_size: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, batch_size: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Pausa entre lotes (seg)
                   </label>
                   <input
@@ -1015,12 +1135,17 @@ const AutomationPage: React.FC = () => {
                     min={10}
                     max={300}
                     value={evoConfig.batch_pause_sec}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, batch_pause_sec: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, batch_pause_sec: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Limite por hora
                   </label>
                   <input
@@ -1028,12 +1153,17 @@ const AutomationPage: React.FC = () => {
                     min={5}
                     max={200}
                     value={evoConfig.hourly_limit}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, hourly_limit: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, hourly_limit: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Limite diário
                   </label>
                   <input
@@ -1041,7 +1171,9 @@ const AutomationPage: React.FC = () => {
                     min={10}
                     max={1000}
                     value={evoConfig.daily_limit}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, daily_limit: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, daily_limit: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
@@ -1053,13 +1185,18 @@ const AutomationPage: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={evoConfig.quiet_hours_enabled}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, quiet_hours_enabled: e.target.checked })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, quiet_hours_enabled: e.target.checked })
+                    }
                     className="w-4 h-4 accent-[var(--accent)]"
                   />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                    <label
+                      className="block text-xs font-semibold mb-1"
+                      style={{ color: "var(--ink-2)" }}
+                    >
                       Início (h)
                     </label>
                     <input
@@ -1067,12 +1204,17 @@ const AutomationPage: React.FC = () => {
                       min={0}
                       max={23}
                       value={evoConfig.quiet_start_hour}
-                      onChange={(e) => setEvoConfig({ ...evoConfig, quiet_start_hour: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setEvoConfig({ ...evoConfig, quiet_start_hour: Number(e.target.value) })
+                      }
                       className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                    <label
+                      className="block text-xs font-semibold mb-1"
+                      style={{ color: "var(--ink-2)" }}
+                    >
                       Fim (h)
                     </label>
                     <input
@@ -1080,13 +1222,18 @@ const AutomationPage: React.FC = () => {
                       min={0}
                       max={23}
                       value={evoConfig.quiet_end_hour}
-                      onChange={(e) => setEvoConfig({ ...evoConfig, quiet_end_hour: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setEvoConfig({ ...evoConfig, quiet_end_hour: Number(e.target.value) })
+                      }
                       className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Janela deduplicação (horas)
                   </label>
                   <input
@@ -1094,7 +1241,9 @@ const AutomationPage: React.FC = () => {
                     min={0}
                     max={168}
                     value={evoConfig.dedup_window_hours}
-                    onChange={(e) => setEvoConfig({ ...evoConfig, dedup_window_hours: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEvoConfig({ ...evoConfig, dedup_window_hours: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </div>
@@ -1111,10 +1260,16 @@ const AutomationPage: React.FC = () => {
                     Templates de Cobrança Automática por Evento
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                    Variáveis disponíveis: {"{{nome}}"}, {"{{titulo}}"}, {"{{codigo}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_copia_cola}}"}.
+                    Variáveis disponíveis: {"{{nome}}"}, {"{{titulo}}"}, {"{{codigo}}"},{" "}
+                    {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_copia_cola}}"}.
                   </p>
                 </div>
-                <button type="button" disabled={savingEvo} onClick={() => void handleSaveEvo()} className="cf-btn-primary px-5 py-2.5 text-sm">
+                <button
+                  type="button"
+                  disabled={savingEvo}
+                  onClick={() => void handleSaveEvo()}
+                  className="cf-btn-primary px-5 py-2.5 text-sm"
+                >
                   {savingEvo ? "Salvando..." : "Salvar Templates"}
                 </button>
               </div>
@@ -1157,14 +1312,18 @@ const AutomationPage: React.FC = () => {
                       <input
                         type="checkbox"
                         checked={evoConfig[item.toggleKey]}
-                        onChange={(e) => setEvoConfig({ ...evoConfig, [item.toggleKey]: e.target.checked })}
+                        onChange={(e) =>
+                          setEvoConfig({ ...evoConfig, [item.toggleKey]: e.target.checked })
+                        }
                         className="w-4 h-4 accent-[var(--accent)]"
                       />
                     </label>
                     <textarea
                       rows={3}
                       value={evoConfig[item.tplKey]}
-                      onChange={(e) => setEvoConfig({ ...evoConfig, [item.tplKey]: e.target.value })}
+                      onChange={(e) =>
+                        setEvoConfig({ ...evoConfig, [item.tplKey]: e.target.value })
+                      }
                       className="cf-input w-full px-3 py-2 text-xs resize-none"
                     />
                   </div>
@@ -1182,12 +1341,16 @@ const AutomationPage: React.FC = () => {
                   <div>
                     <div className="flex items-center gap-2">
                       <WorkflowIcon className="w-4 h-4" style={{ color: "var(--accent)" }} />
-                      <h2 className="font-display text-lg font-bold" style={{ color: "var(--ink)" }}>
+                      <h2
+                        className="font-display text-lg font-bold"
+                        style={{ color: "var(--ink)" }}
+                      >
                         Fluxo WhatsApp IA — Pipeline de 5 Nós
                       </h2>
                     </div>
                     <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                      Recebe mensagens da Evolution API, injeta contexto financeiro/KB, consulta a OpenAI, captura leads e responde no WhatsApp.
+                      Recebe mensagens da Evolution API, injeta contexto financeiro/KB, consulta a
+                      OpenAI, captura leads e responde no WhatsApp.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1204,7 +1367,9 @@ const AutomationPage: React.FC = () => {
                         type="checkbox"
                         checked={workflow.is_active}
                         disabled={savingWorkflow}
-                        onChange={(e) => void handleSaveWorkflow({ ...workflow, is_active: e.target.checked })}
+                        onChange={(e) =>
+                          void handleSaveWorkflow({ ...workflow, is_active: e.target.checked })
+                        }
                         className="accent-[var(--accent)]"
                       />
                       Fluxo Ativo
@@ -1224,7 +1389,10 @@ const AutomationPage: React.FC = () => {
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono-num text-[11px] font-bold" style={{ color: "var(--accent)" }}>
+                            <span
+                              className="font-mono-num text-[11px] font-bold"
+                              style={{ color: "var(--accent)" }}
+                            >
                               NÓ 0{idx + 1}
                             </span>
                             <input
@@ -1241,10 +1409,16 @@ const AutomationPage: React.FC = () => {
                               className="accent-[var(--accent)]"
                             />
                           </div>
-                          <h3 className="font-display text-sm font-bold mt-1.5" style={{ color: "var(--ink)" }}>
+                          <h3
+                            className="font-display text-sm font-bold mt-1.5"
+                            style={{ color: "var(--ink)" }}
+                          >
                             {node.title}
                           </h3>
-                          <p className="text-[11px] mt-1 leading-relaxed" style={{ color: "var(--ink-3)" }}>
+                          <p
+                            className="text-[11px] mt-1 leading-relaxed"
+                            style={{ color: "var(--ink-3)" }}
+                          >
                             {node.subtitle}
                           </p>
                         </div>
@@ -1267,34 +1441,56 @@ const AutomationPage: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <section className="lg:col-span-6 cf-card p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-base font-bold" style={{ color: "var(--ink)" }}>
+                    <h3
+                      className="font-display text-base font-bold"
+                      style={{ color: "var(--ink)" }}
+                    >
                       Conexão OpenAI & Personalidade do Agente
                     </h3>
-                    <button type="button" disabled={savingAi} onClick={() => void handleSaveAi()} className="cf-btn-primary px-4 py-2 text-xs">
+                    <button
+                      type="button"
+                      disabled={savingAi}
+                      onClick={() => void handleSaveAi()}
+                      className="cf-btn-primary px-4 py-2 text-xs"
+                    >
                       {savingAi ? "Salvando..." : "Salvar IA"}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
-                        Chave API OpenAI {aiConfig.has_openai_key ? `(${aiConfig.openai_key_masked})` : ""}
+                      <label
+                        className="block text-xs font-semibold mb-1"
+                        style={{ color: "var(--ink-2)" }}
+                      >
+                        Chave API OpenAI{" "}
+                        {aiConfig.has_openai_key ? `(${aiConfig.openai_key_masked})` : ""}
                       </label>
                       <input
                         type="password"
                         value={openaiKeyInput}
                         onChange={(e) => setOpenaiKeyInput(e.target.value)}
-                        placeholder={aiConfig.has_openai_key ? "Deixe em branco para manter" : "sk-proj-..."}
+                        placeholder={
+                          aiConfig.has_openai_key ? "Deixe em branco para manter" : "sk-proj-..."
+                        }
                         className="cf-input w-full px-3 py-2 text-xs font-mono-num"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                      <label
+                        className="block text-xs font-semibold mb-1"
+                        style={{ color: "var(--ink-2)" }}
+                      >
                         Modelo OpenAI
                       </label>
                       <select
                         value={aiConfig.model}
-                        onChange={(e) => setAiConfig({ ...aiConfig, model: e.target.value as AiAgentConfig["model"] })}
+                        onChange={(e) =>
+                          setAiConfig({
+                            ...aiConfig,
+                            model: e.target.value as AiAgentConfig["model"],
+                          })
+                        }
                         className="cf-input w-full px-3 py-2 text-xs"
                       >
                         <option value="gpt-4o-mini">gpt-4o-mini (rápido e econômico)</option>
@@ -1307,7 +1503,10 @@ const AutomationPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                      <label
+                        className="block text-xs font-semibold mb-1"
+                        style={{ color: "var(--ink-2)" }}
+                      >
                         Nome da Assistente
                       </label>
                       <input
@@ -1318,7 +1517,10 @@ const AutomationPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                      <label
+                        className="block text-xs font-semibold mb-1"
+                        style={{ color: "var(--ink-2)" }}
+                      >
                         Temperatura ({aiConfig.temperature.toFixed(2)})
                       </label>
                       <input
@@ -1327,14 +1529,19 @@ const AutomationPage: React.FC = () => {
                         max={1}
                         step={0.05}
                         value={aiConfig.temperature}
-                        onChange={(e) => setAiConfig({ ...aiConfig, temperature: Number(e.target.value) })}
+                        onChange={(e) =>
+                          setAiConfig({ ...aiConfig, temperature: Number(e.target.value) })
+                        }
                         className="w-full accent-[var(--accent)] mt-2"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1" style={{ color: "var(--ink-2)" }}>
+                    <label
+                      className="block text-xs font-semibold mb-1"
+                      style={{ color: "var(--ink-2)" }}
+                    >
                       Prompt do Sistema (Instruções de cobrança e vendas)
                     </label>
                     <textarea
@@ -1359,7 +1566,9 @@ const AutomationPage: React.FC = () => {
                       <input
                         type="checkbox"
                         checked={aiConfig.auto_send_pix_copy}
-                        onChange={(e) => setAiConfig({ ...aiConfig, auto_send_pix_copy: e.target.checked })}
+                        onChange={(e) =>
+                          setAiConfig({ ...aiConfig, auto_send_pix_copy: e.target.checked })
+                        }
                         className="accent-[var(--accent)]"
                       />
                       Enviar 2ª via PIX
@@ -1368,7 +1577,9 @@ const AutomationPage: React.FC = () => {
                       <input
                         type="checkbox"
                         checked={aiConfig.auto_create_leads}
-                        onChange={(e) => setAiConfig({ ...aiConfig, auto_create_leads: e.target.checked })}
+                        onChange={(e) =>
+                          setAiConfig({ ...aiConfig, auto_create_leads: e.target.checked })
+                        }
                         className="accent-[var(--accent)]"
                       />
                       Criar leads CRM
@@ -1379,11 +1590,15 @@ const AutomationPage: React.FC = () => {
                 {/* Live Simulator */}
                 <section className="lg:col-span-6 cf-card p-5 flex flex-col justify-between gap-3">
                   <div>
-                    <h3 className="font-display text-base font-bold" style={{ color: "var(--ink)" }}>
+                    <h3
+                      className="font-display text-base font-bold"
+                      style={{ color: "var(--ink)" }}
+                    >
                       Simulador ao Vivo do Agente IA
                     </h3>
                     <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                      Testa o fluxo real com cobranças abertas, base de conhecimento e detecção de lead comercial.
+                      Testa o fluxo real com cobranças abertas, base de conhecimento e detecção de
+                      lead comercial.
                     </p>
                   </div>
 
@@ -1392,7 +1607,10 @@ const AutomationPage: React.FC = () => {
                     style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}
                   >
                     {simHistory.map((m, idx) => (
-                      <div key={idx} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
+                      <div
+                        key={idx}
+                        className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
+                      >
                         <div
                           className="max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs whitespace-pre-wrap leading-relaxed"
                           style={{
@@ -1404,7 +1622,10 @@ const AutomationPage: React.FC = () => {
                           {m.content}
                         </div>
                         {m.meta && (
-                          <span className="text-[10px] mt-1 font-mono-num" style={{ color: "var(--ink-3)" }}>
+                          <span
+                            className="text-[10px] mt-1 font-mono-num"
+                            style={{ color: "var(--ink-3)" }}
+                          >
                             Contexto injetado: {m.meta}
                           </span>
                         )}
@@ -1429,7 +1650,11 @@ const AutomationPage: React.FC = () => {
                       placeholder="Ex.: Quero a 2ª via do meu PIX ou agendar proposta..."
                       className="cf-input flex-1 px-3.5 py-2.5 text-xs"
                     />
-                    <button type="submit" disabled={simBusy} className="cf-btn-primary px-4 py-2.5 text-xs shrink-0">
+                    <button
+                      type="submit"
+                      disabled={simBusy}
+                      className="cf-btn-primary px-4 py-2.5 text-xs shrink-0"
+                    >
                       {simBusy ? "Testando..." : "Simular"}
                     </button>
                   </form>
@@ -1445,7 +1670,10 @@ const AutomationPage: React.FC = () => {
                   </h3>
                 </div>
 
-                <form onSubmit={handleAddKnowledge} className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <form
+                  onSubmit={handleAddKnowledge}
+                  className="grid grid-cols-1 md:grid-cols-12 gap-3"
+                >
                   <input
                     type="text"
                     value={kbTitle}
@@ -1491,11 +1719,17 @@ const AutomationPage: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-xs font-bold" style={{ color: "var(--ink)" }}>
                           {art.title}
-                          <span className="ml-2 uppercase font-mono-num text-[10px]" style={{ color: "var(--accent)" }}>
+                          <span
+                            className="ml-2 uppercase font-mono-num text-[10px]"
+                            style={{ color: "var(--accent)" }}
+                          >
                             {art.category}
                           </span>
                         </p>
-                        <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--ink-3)" }}>
+                        <p
+                          className="text-xs mt-1 leading-relaxed"
+                          style={{ color: "var(--ink-3)" }}
+                        >
                           {art.content}
                         </p>
                       </div>
@@ -1506,7 +1740,9 @@ const AutomationPage: React.FC = () => {
                           aria-label={`Ativar ${art.title}`}
                           onChange={async (e) => {
                             const updated = await api.toggleKnowledge(art.id, e.target.checked);
-                            setKnowledge((prev) => prev.map((k) => (k.id === updated.id ? updated : k)));
+                            setKnowledge((prev) =>
+                              prev.map((k) => (k.id === updated.id ? updated : k)),
+                            );
                           }}
                           className="accent-[var(--accent)]"
                         />
@@ -1534,7 +1770,10 @@ const AutomationPage: React.FC = () => {
           {/* TAB 6: Message History */}
           {tab === "historico" && (
             <section data-auto-anim className="cf-card overflow-hidden">
-              <div className="p-4 border-b flex items-center justify-between" style={{ borderColor: "var(--line)" }}>
+              <div
+                className="p-4 border-b flex items-center justify-between"
+                style={{ borderColor: "var(--line)" }}
+              >
                 <h2 className="font-display text-base font-bold" style={{ color: "var(--ink)" }}>
                   Histórico de Disparos e Webhook ({msgTotal})
                 </h2>
@@ -1554,7 +1793,10 @@ const AutomationPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[700px]">
                   <thead>
-                    <tr className="border-b text-xs" style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}>
+                    <tr
+                      className="border-b text-xs"
+                      style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}
+                    >
                       <th className="py-3 px-4 font-semibold">Data</th>
                       <th className="py-3 px-4 font-semibold">WhatsApp</th>
                       <th className="py-3 px-4 font-semibold">Evento · Direção</th>
@@ -1565,17 +1807,30 @@ const AutomationPage: React.FC = () => {
                   <tbody className="divide-y text-xs" style={{ borderColor: "var(--line)" }}>
                     {messages.map((m) => (
                       <tr key={m.id}>
-                        <td className="py-3 px-4 font-mono-num whitespace-nowrap" style={{ color: "var(--ink-3)" }}>
+                        <td
+                          className="py-3 px-4 font-mono-num whitespace-nowrap"
+                          style={{ color: "var(--ink-3)" }}
+                        >
                           {formatDateTimeBR(m.created_at)}
                         </td>
-                        <td className="py-3 px-4 font-mono-num whitespace-nowrap" style={{ color: "var(--ink)" }}>
+                        <td
+                          className="py-3 px-4 font-mono-num whitespace-nowrap"
+                          style={{ color: "var(--ink)" }}
+                        >
                           {formatPhoneBR(m.phone_sanitized)}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap" style={{ color: "var(--ink-2)" }}>
+                        <td
+                          className="py-3 px-4 whitespace-nowrap"
+                          style={{ color: "var(--ink-2)" }}
+                        >
                           {m.event_type} · {m.direction === "inbound" ? "Entrada" : "Saída"}
                           {m.media_sent ? " · QR PNG" : ""}
                         </td>
-                        <td className="py-3 px-4 max-w-md truncate" style={{ color: "var(--ink-2)" }} title={m.message}>
+                        <td
+                          className="py-3 px-4 max-w-md truncate"
+                          style={{ color: "var(--ink-2)" }}
+                          title={m.message}
+                        >
                           {m.message}
                         </td>
                         <td className="py-3 px-4 font-semibold whitespace-nowrap">
@@ -1623,4 +1878,20 @@ const AutomationPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/automacao")({ ssr: false, head: () => ({ meta: [{title: "Automação | Connect Finance 2.0"}, {name: "description", content: "Automação e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Automação | Connect Finance 2.0"}, {property: "og:description", content: "Automação e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: AutomationPage });
+export const Route = createFileRoute("/automacao")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Automação | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Automação e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Automação | Connect Finance 2.0" },
+      { property: "og:description", content: "Automação e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: AutomationPage,
+});

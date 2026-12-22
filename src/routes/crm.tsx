@@ -26,7 +26,13 @@ import {
   parseCurrencyToCents,
   sanitizePhoneNumber,
 } from "../utils/validators";
-import { isReducedMotion, MOTION_DURATION, MOTION_EASE, MOTION_STAGGER, q } from "../utils/motionConfig";
+import {
+  isReducedMotion,
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_STAGGER,
+  q,
+} from "../utils/motionConfig";
 
 const STAGES: Array<{ key: LeadStage; label: string; tone: string }> = [
   { key: "novo", label: "Novo Lead", tone: "var(--info)" },
@@ -169,7 +175,11 @@ const CrmPage: React.FC = () => {
     setEmail(lead.email);
     setPhoneRaw(lead.phone_raw || lead.phone_sanitized);
     setStage(lead.stage);
-    setEstimatedValue(lead.estimated_value_cents ? (lead.estimated_value_cents / 100).toFixed(2).replace(".", ",") : "");
+    setEstimatedValue(
+      lead.estimated_value_cents
+        ? (lead.estimated_value_cents / 100).toFixed(2).replace(".", ",")
+        : "",
+    );
     setSource(lead.source);
     setTemperature(lead.temperature);
     setNotes(lead.notes);
@@ -274,9 +284,13 @@ const CrmPage: React.FC = () => {
   return (
     <div ref={rootRef} className="space-y-6">
       {/* Action bar */}
-      <div data-crm-anim className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div
+        data-crm-anim
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
         <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-          Conduza oportunidades por etapas, agende retornos e converta leads em clientes com um clique.
+          Conduza oportunidades por etapas, agende retornos e converta leads em clientes com um
+          clique.
         </p>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -330,7 +344,10 @@ const CrmPage: React.FC = () => {
           <p className="text-xs font-medium" style={{ color: "var(--ink-3)" }}>
             Pipeline Aberto
           </p>
-          <p className="font-mono-num text-xl sm:text-2xl font-bold mt-2" style={{ color: "var(--ink)" }}>
+          <p
+            className="font-mono-num text-xl sm:text-2xl font-bold mt-2"
+            style={{ color: "var(--ink)" }}
+          >
             {formatCurrencyBRL(metrics.pipelineCents)}
           </p>
           <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
@@ -341,7 +358,10 @@ const CrmPage: React.FC = () => {
           <p className="text-xs font-medium" style={{ color: "var(--ink-3)" }}>
             Receita Ganha
           </p>
-          <p className="font-mono-num text-xl sm:text-2xl font-bold mt-2" style={{ color: "var(--good)" }}>
+          <p
+            className="font-mono-num text-xl sm:text-2xl font-bold mt-2"
+            style={{ color: "var(--good)" }}
+          >
             {formatCurrencyBRL(metrics.wonCents)}
           </p>
           <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
@@ -352,7 +372,10 @@ const CrmPage: React.FC = () => {
           <p className="text-xs font-medium" style={{ color: "var(--ink-3)" }}>
             Taxa de Conversão
           </p>
-          <p className="font-mono-num text-xl sm:text-2xl font-bold mt-2" style={{ color: "var(--ink)" }}>
+          <p
+            className="font-mono-num text-xl sm:text-2xl font-bold mt-2"
+            style={{ color: "var(--ink)" }}
+          >
             {metrics.conversionRate}%
           </p>
           <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
@@ -363,7 +386,10 @@ const CrmPage: React.FC = () => {
           <p className="text-xs font-medium" style={{ color: "var(--ink-3)" }}>
             Leads Quentes
           </p>
-          <p className="font-mono-num text-xl sm:text-2xl font-bold mt-2" style={{ color: "var(--accent)" }}>
+          <p
+            className="font-mono-num text-xl sm:text-2xl font-bold mt-2"
+            style={{ color: "var(--accent)" }}
+          >
             {metrics.hotCount}
           </p>
           <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
@@ -373,9 +399,15 @@ const CrmPage: React.FC = () => {
       </section>
 
       {/* Search & Stage Filter */}
-      <section data-crm-anim className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+      <section
+        data-crm-anim
+        className="flex flex-col md:flex-row gap-3 md:items-center justify-between"
+      >
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "var(--ink-3)" }} />
+          <Search
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--ink-3)" }}
+          />
           <input
             type="text"
             value={search}
@@ -440,8 +472,14 @@ const CrmPage: React.FC = () => {
               >
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: col.tone }} />
-                    <h2 className="font-display text-sm font-bold truncate" style={{ color: "var(--ink)" }}>
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: col.tone }}
+                    />
+                    <h2
+                      className="font-display text-sm font-bold truncate"
+                      style={{ color: "var(--ink)" }}
+                    >
                       {col.label}
                     </h2>
                     <span className="font-mono-num text-xs" style={{ color: "var(--ink-3)" }}>
@@ -483,7 +521,10 @@ const CrmPage: React.FC = () => {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <h3 className="font-semibold text-sm truncate" style={{ color: "var(--ink)" }}>
+                              <h3
+                                className="font-semibold text-sm truncate"
+                                style={{ color: "var(--ink)" }}
+                              >
                                 {lead.name}
                               </h3>
                               {lead.company && (
@@ -502,7 +543,10 @@ const CrmPage: React.FC = () => {
                           </div>
 
                           <div className="flex items-baseline justify-between gap-2">
-                            <span className="font-mono-num text-sm font-bold" style={{ color: "var(--ink)" }}>
+                            <span
+                              className="font-mono-num text-sm font-bold"
+                              style={{ color: "var(--ink)" }}
+                            >
                               {formatCurrencyBRL(lead.estimated_value_cents)}
                             </span>
                             <span className="text-[11px]" style={{ color: "var(--ink-3)" }}>
@@ -511,9 +555,17 @@ const CrmPage: React.FC = () => {
                           </div>
 
                           {lead.phone_sanitized && (
-                            <p className="text-xs flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
-                              <Phone className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--ink-3)" }} />
-                              <span className="font-mono-num truncate">{formatPhoneBR(lead.phone_sanitized)}</span>
+                            <p
+                              className="text-xs flex items-center gap-1.5"
+                              style={{ color: "var(--ink-2)" }}
+                            >
+                              <Phone
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: "var(--ink-3)" }}
+                              />
+                              <span className="font-mono-num truncate">
+                                {formatPhoneBR(lead.phone_sanitized)}
+                              </span>
                             </p>
                           )}
 
@@ -564,7 +616,10 @@ const CrmPage: React.FC = () => {
                                   disabled={isBusy}
                                   onClick={() => void handleConvert(lead)}
                                   className="px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
-                                  style={{ backgroundColor: "var(--good-soft)", color: "var(--good)" }}
+                                  style={{
+                                    backgroundColor: "var(--good-soft)",
+                                    color: "var(--good)",
+                                  }}
                                 >
                                   <UserCheck className="w-3 h-3" />
                                   Converter
@@ -607,7 +662,10 @@ const CrmPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[740px]">
               <thead>
-                <tr className="border-b text-xs" style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}>
+                <tr
+                  className="border-b text-xs"
+                  style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}
+                >
                   <th className="py-3.5 px-4 font-semibold">Lead & Empresa</th>
                   <th className="py-3.5 px-4 font-semibold">WhatsApp</th>
                   <th className="py-3.5 px-4 font-semibold">Etapa</th>
@@ -619,7 +677,11 @@ const CrmPage: React.FC = () => {
               <tbody className="divide-y" style={{ borderColor: "var(--line)" }}>
                 {filteredLeads.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                    <td
+                      colSpan={6}
+                      className="py-10 text-center text-sm"
+                      style={{ color: "var(--ink-3)" }}
+                    >
                       Nenhum lead encontrado com os filtros atuais.
                     </td>
                   </tr>
@@ -627,7 +689,10 @@ const CrmPage: React.FC = () => {
                   filteredLeads.map((lead) => {
                     const temp = TEMP_META[lead.temperature];
                     return (
-                      <tr key={lead.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+                      <tr
+                        key={lead.id}
+                        className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+                      >
                         <td className="py-3.5 px-4">
                           <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
                             {lead.name}
@@ -636,7 +701,10 @@ const CrmPage: React.FC = () => {
                             {lead.company || lead.email || "Sem empresa informada"}
                           </p>
                         </td>
-                        <td className="py-3.5 px-4 font-mono-num text-xs" style={{ color: "var(--ink-2)" }}>
+                        <td
+                          className="py-3.5 px-4 font-mono-num text-xs"
+                          style={{ color: "var(--ink-2)" }}
+                        >
                           {lead.phone_sanitized ? formatPhoneBR(lead.phone_sanitized) : "—"}
                         </td>
                         <td className="py-3.5 px-4">
@@ -644,7 +712,9 @@ const CrmPage: React.FC = () => {
                             aria-label={`Etapa de ${lead.name}`}
                             value={lead.stage}
                             disabled={busyId === lead.id}
-                            onChange={(e) => void handleStageChange(lead, e.target.value as LeadStage)}
+                            onChange={(e) =>
+                              void handleStageChange(lead, e.target.value as LeadStage)
+                            }
                             className="cf-input px-2.5 py-1.5 text-xs font-semibold"
                           >
                             {STAGES.map((s) => (
@@ -655,7 +725,9 @@ const CrmPage: React.FC = () => {
                           </select>
                         </td>
                         <td className="py-3.5 px-4 text-xs">
-                          <span style={{ color: "var(--ink-2)" }}>{SOURCE_LABELS[lead.source]}</span>
+                          <span style={{ color: "var(--ink-2)" }}>
+                            {SOURCE_LABELS[lead.source]}
+                          </span>
                           <span className="mx-1.5" style={{ color: "var(--ink-4)" }}>
                             ·
                           </span>
@@ -663,7 +735,10 @@ const CrmPage: React.FC = () => {
                             {temp.label}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono-num text-sm font-bold" style={{ color: "var(--ink)" }}>
+                        <td
+                          className="py-3.5 px-4 text-right font-mono-num text-sm font-bold"
+                          style={{ color: "var(--ink)" }}
+                        >
                           {formatCurrencyBRL(lead.estimated_value_cents)}
                         </td>
                         <td className="py-3.5 px-4 text-right">
@@ -674,7 +749,10 @@ const CrmPage: React.FC = () => {
                                 disabled={busyId === lead.id}
                                 onClick={() => void handleConvert(lead)}
                                 className="px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-                                style={{ backgroundColor: "var(--good-soft)", color: "var(--good)" }}
+                                style={{
+                                  backgroundColor: "var(--good-soft)",
+                                  color: "var(--good)",
+                                }}
                               >
                                 Converter em Cliente
                               </button>
@@ -725,7 +803,10 @@ const CrmPage: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Nome completo *
               </label>
               <input
@@ -738,7 +819,10 @@ const CrmPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Empresa
               </label>
               <input
@@ -753,7 +837,10 @@ const CrmPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 WhatsApp (Brasil)
               </label>
               <input
@@ -775,7 +862,10 @@ const CrmPage: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 E-mail
               </label>
               <input
@@ -790,7 +880,10 @@ const CrmPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Etapa do funil
               </label>
               <select
@@ -806,7 +899,10 @@ const CrmPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Valor estimado (R$)
               </label>
               <input
@@ -818,7 +914,10 @@ const CrmPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Temperatura
               </label>
               <select
@@ -864,7 +963,11 @@ const CrmPage: React.FC = () => {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="cf-btn-secondary px-4 py-2.5 text-sm">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="cf-btn-secondary px-4 py-2.5 text-sm"
+            >
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="cf-btn-primary px-5 py-2.5 text-sm">
@@ -883,10 +986,15 @@ const CrmPage: React.FC = () => {
       >
         <div className="space-y-4">
           <p className="text-sm" style={{ color: "var(--ink-2)" }}>
-            Deseja realmente excluir <strong style={{ color: "var(--ink)" }}>{confirmDelete?.name}</strong>?
+            Deseja realmente excluir{" "}
+            <strong style={{ color: "var(--ink)" }}>{confirmDelete?.name}</strong>?
           </p>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setConfirmDelete(null)} className="cf-btn-secondary px-4 py-2 text-sm">
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(null)}
+              className="cf-btn-secondary px-4 py-2 text-sm"
+            >
               Cancelar
             </button>
             <button
@@ -905,4 +1013,20 @@ const CrmPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/crm")({ ssr: false, head: () => ({ meta: [{title: "CRM | Connect Finance 2.0"}, {name: "description", content: "CRM e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "CRM | Connect Finance 2.0"}, {property: "og:description", content: "CRM e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: CrmPage });
+export const Route = createFileRoute("/crm")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "CRM | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "CRM e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "CRM | Connect Finance 2.0" },
+      { property: "og:description", content: "CRM e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: CrmPage,
+});

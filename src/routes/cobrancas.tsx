@@ -1,14 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  BellRing,
-  CheckCircle2,
-  Plus,
-  QrCode,
-  Search,
-  Send,
-  Trash2,
-} from "lucide-react";
+import { BellRing, CheckCircle2, Plus, QrCode, Search, Send, Trash2 } from "lucide-react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import { Modal } from "../components/Modal";
@@ -154,7 +146,9 @@ const ChargesPage: React.FC = () => {
   async function handleMarkPaid(ch: Charge) {
     try {
       const updated = await api.updateChargeStatus(ch.id, "paid");
-      setCharges((prev) => prev.map((c) => (c.id === ch.id ? { ...c, ...updated, status: "paid" } : c)));
+      setCharges((prev) =>
+        prev.map((c) => (c.id === ch.id ? { ...c, ...updated, status: "paid" } : c)),
+      );
       notify(`Cobrança #${ch.charge_code} baixada como paga e lançada no caixa!`, "good");
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao dar baixa.", "bad");
@@ -192,19 +186,25 @@ const ChargesPage: React.FC = () => {
       {/* Resumo compacto */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="cf-card p-4">
-          <p className="text-xs" style={{ color: "var(--ink-3)" }}>Recebido</p>
+          <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+            Recebido
+          </p>
           <p className="font-mono-num text-xl font-bold mt-1" style={{ color: "var(--good)" }}>
             {formatCurrencyBRL(totals.paid)}
           </p>
         </div>
         <div className="cf-card p-4">
-          <p className="text-xs" style={{ color: "var(--ink-3)" }}>Em Aberto</p>
+          <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+            Em Aberto
+          </p>
           <p className="font-mono-num text-xl font-bold mt-1" style={{ color: "var(--warn)" }}>
             {formatCurrencyBRL(totals.pending)}
           </p>
         </div>
         <div className="cf-card p-4">
-          <p className="text-xs" style={{ color: "var(--ink-3)" }}>Vencidas</p>
+          <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+            Vencidas
+          </p>
           <p className="font-mono-num text-xl font-bold mt-1" style={{ color: "var(--bad)" }}>
             {formatCurrencyBRL(totals.overdue)}
           </p>
@@ -214,7 +214,10 @@ const ChargesPage: React.FC = () => {
       {/* Barra de controles */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center p-1 rounded-xl" style={{ backgroundColor: "var(--card)" }}>
+          <div
+            className="flex items-center p-1 rounded-xl"
+            style={{ backgroundColor: "var(--card)" }}
+          >
             {(
               [
                 { id: "all", label: "Todas" },
@@ -298,13 +301,21 @@ const ChargesPage: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={7}
+                    className="py-12 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Carregando cobranças...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={7}
+                    className="py-12 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Nenhuma cobrança encontrada neste filtro.
                   </td>
                 </tr>
@@ -330,7 +341,8 @@ const ChargesPage: React.FC = () => {
 
                   const hasPix = Boolean(ch.pix_qr_code || ch.pix_qr_code_base64);
                   const pixExpired =
-                    Boolean(ch.pix_expires_at) && new Date(ch.pix_expires_at!).getTime() <= Date.now();
+                    Boolean(ch.pix_expires_at) &&
+                    new Date(ch.pix_expires_at!).getTime() <= Date.now();
                   const hasValidPix = hasPix && !pixExpired;
 
                   return (
@@ -354,13 +366,19 @@ const ChargesPage: React.FC = () => {
                           {ch.cf_clients?.company_name || ch.cf_clients?.email || ""}
                         </p>
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-mono-num">{formatDateBR(ch.due_date)}</td>
+                      <td className="py-3.5 px-4 text-xs font-mono-num">
+                        {formatDateBR(ch.due_date)}
+                      </td>
                       <td className="py-3.5 px-4 text-sm font-mono-num font-semibold text-right">
                         {formatCurrencyBRL(ch.amount_cents)}
                       </td>
                       <td className="py-3.5 px-4 text-xs" style={{ color: "var(--ink-2)" }}>
-                        <span>{hasValidPix ? "PIX gerado" : hasPix ? "PIX expirado" : "Sem PIX"}</span>
-                        <span className="mx-1.5" style={{ color: "var(--ink-4)" }}>·</span>
+                        <span>
+                          {hasValidPix ? "PIX gerado" : hasPix ? "PIX expirado" : "Sem PIX"}
+                        </span>
+                        <span className="mx-1.5" style={{ color: "var(--ink-4)" }}>
+                          ·
+                        </span>
                         <span className="font-mono-num">{ch.whatsapp_send_count} envio(s)</span>
                       </td>
                       <td className="py-3.5 px-4 text-xs font-semibold" style={{ color: stColor }}>
@@ -388,7 +406,10 @@ const ChargesPage: React.FC = () => {
                                       setCharges((prev) =>
                                         prev.map((item) =>
                                           item.id === ch.id
-                                            ? { ...item, whatsapp_send_count: item.whatsapp_send_count + 1 }
+                                            ? {
+                                                ...item,
+                                                whatsapp_send_count: item.whatsapp_send_count + 1,
+                                              }
                                             : item,
                                         ),
                                       );
@@ -401,7 +422,10 @@ const ChargesPage: React.FC = () => {
                                         notify("QR Code e chave PIX enviados no WhatsApp!", "good");
                                       }
                                     } catch (err) {
-                                      notify(err instanceof Error ? err.message : "Erro ao enviar.", "bad");
+                                      notify(
+                                        err instanceof Error ? err.message : "Erro ao enviar.",
+                                        "bad",
+                                      );
                                     }
                                   }}
                                   aria-label={`Enviar WhatsApp cobrança ${ch.charge_code}`}
@@ -552,7 +576,9 @@ const ChargesPage: React.FC = () => {
                 min={1}
                 max={24}
                 value={installments}
-                onChange={(e) => setInstallments(Math.max(1, Math.min(24, Number(e.target.value) || 1)))}
+                onChange={(e) =>
+                  setInstallments(Math.max(1, Math.min(24, Number(e.target.value) || 1)))
+                }
                 className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
               />
             </div>
@@ -584,7 +610,11 @@ const ChargesPage: React.FC = () => {
           </label>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="cf-btn-secondary px-4 py-2 text-sm">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="cf-btn-secondary px-4 py-2 text-sm"
+            >
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="cf-btn-primary px-5 py-2 text-sm">
@@ -608,4 +638,20 @@ const ChargesPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/cobrancas")({ ssr: false, head: () => ({ meta: [{title: "Cobranças | Connect Finance 2.0"}, {name: "description", content: "Cobranças e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Cobranças | Connect Finance 2.0"}, {property: "og:description", content: "Cobranças e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: ChargesPage });
+export const Route = createFileRoute("/cobrancas")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Cobranças | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Cobranças e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Cobranças | Connect Finance 2.0" },
+      { property: "og:description", content: "Cobranças e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: ChargesPage,
+});

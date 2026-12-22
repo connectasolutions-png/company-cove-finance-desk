@@ -20,8 +20,14 @@ test("resolveSpintax picks variations while preserving {{nome}} placeholders", (
 });
 
 test("computeRandomDelayMs and computeTypingDelayMs respect bounds", () => {
-  assert.equal(computeRandomDelayMs(8, 18, () => 0), 8000);
-  assert.equal(computeRandomDelayMs(8, 18, () => 1), 18000);
+  assert.equal(
+    computeRandomDelayMs(8, 18, () => 0),
+    8000,
+  );
+  assert.equal(
+    computeRandomDelayMs(8, 18, () => 1),
+    18000,
+  );
   assert.equal(computeTypingDelayMs("Oi"), 1200);
   assert.equal(computeTypingDelayMs("A".repeat(400)), 4500);
 });

@@ -208,7 +208,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
         className="w-full max-w-lg rounded-[20px] overflow-hidden"
         style={{
           backgroundColor: "var(--panel)",
-          boxShadow: "inset 0 1px 0 var(--top-light), inset 0 0 0 1px var(--line-2), var(--shadow-lg)",
+          boxShadow:
+            "inset 0 1px 0 var(--top-light), inset 0 0 0 1px var(--line-2), var(--shadow-lg)",
         }}
       >
         <div
@@ -278,7 +279,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
 
         <div
           className="px-4 py-2.5 border-t flex items-center justify-between text-[11px]"
-          style={{ borderColor: "var(--line)", color: "var(--ink-3)", backgroundColor: "var(--card-2)" }}
+          style={{
+            borderColor: "var(--line)",
+            color: "var(--ink-3)",
+            backgroundColor: "var(--card-2)",
+          }}
         >
           <span>Use ↑ ↓ para navegar e Enter para abrir</span>
           <span className="font-mono-num">Connect Finance 2.0 · ⌘K</span>

@@ -6,7 +6,12 @@ import {
   listEvolutionInstances,
   loadEvolutionCredentials,
 } from "./evolution.server";
-import { assertAdminRole, getSupabaseUrl, requireAuthContext, ResponseError } from "./supabase.server";
+import {
+  assertAdminRole,
+  getSupabaseUrl,
+  requireAuthContext,
+  ResponseError,
+} from "./supabase.server";
 import {
   clampAntiBanSettings,
   formatCurrencyBRL,
@@ -32,8 +37,16 @@ export async function handleRequest(req: Request): Promise<Response> {
     // =========================================================================
     if (req.method === "GET" && (action === "config" || action === "")) {
       const [{ data: cfg }, { data: ws }, usage] = await Promise.all([
-        admin.from("cf_evolution_config").select("*").eq("workspace_id", auth.workspaceId).maybeSingle(),
-        admin.from("cf_workspaces").select("slug, webhook_secret").eq("id", auth.workspaceId).maybeSingle(),
+        admin
+          .from("cf_evolution_config")
+          .select("*")
+          .eq("workspace_id", auth.workspaceId)
+          .maybeSingle(),
+        admin
+          .from("cf_workspaces")
+          .select("slug, webhook_secret")
+          .eq("id", auth.workspaceId)
+          .maybeSingle(),
         getEvolutionQuotaUsage(admin, auth.workspaceId),
       ]);
 
@@ -104,19 +117,30 @@ export async function handleRequest(req: Request): Promise<Response> {
           base_url: baseUrl,
           api_key_ciphertext: apiKeyCipher,
           api_key_last4: apiKeyLast4,
-          selected_instance: typeof body.selected_instance === "string"
-            ? body.selected_instance.trim().slice(0, 80)
-            : "",
+          selected_instance:
+            typeof body.selected_instance === "string"
+              ? body.selected_instance.trim().slice(0, 80)
+              : "",
           auto_on_charge_created: body.auto_on_charge_created !== false,
           auto_on_due_reminder: body.auto_on_due_reminder !== false,
           auto_on_overdue: body.auto_on_overdue !== false,
           auto_on_payment_confirmed: body.auto_on_payment_confirmed !== false,
           auto_on_appointment_reminder: body.auto_on_appointment_reminder !== false,
-          ...(typeof body.tpl_charge_pix === "string" ? { tpl_charge_pix: body.tpl_charge_pix.slice(0, 1500) } : {}),
-          ...(typeof body.tpl_due_reminder === "string" ? { tpl_due_reminder: body.tpl_due_reminder.slice(0, 1500) } : {}),
-          ...(typeof body.tpl_overdue_notice === "string" ? { tpl_overdue_notice: body.tpl_overdue_notice.slice(0, 1500) } : {}),
-          ...(typeof body.tpl_payment_confirmed === "string" ? { tpl_payment_confirmed: body.tpl_payment_confirmed.slice(0, 1500) } : {}),
-          ...(typeof body.tpl_appointment_reminder === "string" ? { tpl_appointment_reminder: body.tpl_appointment_reminder.slice(0, 1500) } : {}),
+          ...(typeof body.tpl_charge_pix === "string"
+            ? { tpl_charge_pix: body.tpl_charge_pix.slice(0, 1500) }
+            : {}),
+          ...(typeof body.tpl_due_reminder === "string"
+            ? { tpl_due_reminder: body.tpl_due_reminder.slice(0, 1500) }
+            : {}),
+          ...(typeof body.tpl_overdue_notice === "string"
+            ? { tpl_overdue_notice: body.tpl_overdue_notice.slice(0, 1500) }
+            : {}),
+          ...(typeof body.tpl_payment_confirmed === "string"
+            ? { tpl_payment_confirmed: body.tpl_payment_confirmed.slice(0, 1500) }
+            : {}),
+          ...(typeof body.tpl_appointment_reminder === "string"
+            ? { tpl_appointment_reminder: body.tpl_appointment_reminder.slice(0, 1500) }
+            : {}),
           ...safeAntiBan,
           updated_at: new Date().toISOString(),
         },
@@ -124,7 +148,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       );
 
       if (error) {
-        return jsonResponse(req, { data: null, error: "Erro ao salvar configurações da Evolution API." }, 500);
+        return jsonResponse(
+          req,
+          { data: null, error: "Erro ao salvar configurações da Evolution API." },
+          500,
+        );
       }
 
       const usage = await getEvolutionQuotaUsage(admin, auth.workspaceId);
@@ -151,7 +179,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       const apiKey = String(body.api_key ?? saved?.apiKey ?? "").trim();
 
       if (!baseUrl || !apiKey) {
-        return jsonResponse(req, { data: null, error: "Informe Base URL e API Key da Evolution API." }, 400);
+        return jsonResponse(
+          req,
+          { data: null, error: "Informe Base URL e API Key da Evolution API." },
+          400,
+        );
       }
 
       const instances = await listEvolutionInstances(baseUrl, apiKey);
@@ -229,10 +261,18 @@ export async function handleRequest(req: Request): Promise<Response> {
       });
 
       if (res.status === "skipped_antiban") {
-        return jsonResponse(req, { data: res, error: res.antibanReason || "Bloqueado pelo Anti-Ban." }, 429);
+        return jsonResponse(
+          req,
+          { data: res, error: res.antibanReason || "Bloqueado pelo Anti-Ban." },
+          429,
+        );
       }
       if (!res.ok) {
-        return jsonResponse(req, { data: res, error: res.error || "Não foi possível enviar a mensagem." }, 400);
+        return jsonResponse(
+          req,
+          { data: res, error: res.error || "Não foi possível enviar a mensagem." },
+          400,
+        );
       }
       return jsonResponse(req, { data: res, error: null });
     }
@@ -246,7 +286,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         loadEvolutionCredentials(admin, auth.workspaceId),
       ]);
       if (!evoCreds || !evoCreds.selectedInstance) {
-        return jsonResponse(req, { data: null, error: "Configure a Evolution API antes de rodar lembretes." }, 400);
+        return jsonResponse(
+          req,
+          { data: null, error: "Configure a Evolution API antes de rodar lembretes." },
+          400,
+        );
       }
 
       const todayIso = new Date().toISOString().slice(0, 10);

@@ -87,10 +87,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Connect Finance 2.0" },
-      { name: "description", content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda." },
+      {
+        name: "description",
+        content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda.",
+      },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Connect Finance 2.0" },
-      { property: "og:description", content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda." },
+      {
+        property: "og:description",
+        content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -101,7 +107,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      {rel:"stylesheet",href:"https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Urbanist:wght@400;500;600;700&display=swap"},
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Urbanist:wght@400;500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -130,16 +139,35 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <ClientOnly fallback={<div className="min-h-screen flex items-center justify-center">Carregando Connect Finance 2.0...</div>}><AppProvider><AccessGate /></AppProvider></ClientOnly>
+      <ClientOnly
+        fallback={
+          <div className="min-h-screen flex items-center justify-center">
+            Carregando Connect Finance 2.0...
+          </div>
+        }
+      >
+        <AppProvider>
+          <AccessGate />
+        </AppProvider>
+      </ClientOnly>
     </QueryClientProvider>
   );
 }
 
-function AccessGate(){
- const {loadingAuth,authenticated}=useApp();
- const {pathname}=useLocation();
- if(pathname==="/reset-password") return <Outlet/>;
- if(loadingAuth)return <div className="min-h-screen flex items-center justify-center">Carregando seu ambiente...</div>;
- if(!authenticated)return <LoginPage/>;
- return <Layout><Outlet/></Layout>;
+function AccessGate() {
+  const { loadingAuth, authenticated } = useApp();
+  const { pathname } = useLocation();
+  if (pathname === "/reset-password") return <Outlet />;
+  if (loadingAuth)
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        Carregando seu ambiente...
+      </div>
+    );
+  if (!authenticated) return <LoginPage />;
+  return (
+    <Layout>
+      <Outlet />
+    </Layout>
+  );
 }

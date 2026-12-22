@@ -46,19 +46,24 @@ export async function handleRequest(req: Request): Promise<Response> {
     const objectPath = `${auth.workspaceId}/${folder}/${safeName}`;
     const bytes = new Uint8Array(await file.arrayBuffer());
 
-    const { error: uploadErr } = await admin.storage
-      .from("cf-media")
-      .upload(objectPath, bytes, {
-        contentType: file.type,
-        upsert: false,
-      });
+    const { error: uploadErr } = await admin.storage.from("cf-media").upload(objectPath, bytes, {
+      contentType: file.type,
+      upsert: false,
+    });
 
     if (uploadErr) {
-      return jsonResponse(req, { data: null, error: "Não foi possível enviar o arquivo ao Storage." }, 500);
+      return jsonResponse(
+        req,
+        { data: null, error: "Não foi possível enviar o arquivo ao Storage." },
+        500,
+      );
     }
 
-    const { data: pub, error: signError } = await admin.storage.from("cf-media").createSignedUrl(objectPath, 3600);
-    if(signError || !pub) return jsonResponse(req,{data:null,error:"Não foi possível abrir o arquivo."},500);
+    const { data: pub, error: signError } = await admin.storage
+      .from("cf-media")
+      .createSignedUrl(objectPath, 3600);
+    if (signError || !pub)
+      return jsonResponse(req, { data: null, error: "Não foi possível abrir o arquivo." }, 500);
 
     return jsonResponse(
       req,

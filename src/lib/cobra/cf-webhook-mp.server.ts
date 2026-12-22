@@ -19,7 +19,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const dataObj = (body.data ?? {}) as Record<string, unknown>;
-    const dataId = String(dataObj.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "").trim();
+    const dataId = String(
+      dataObj.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "",
+    ).trim();
 
     if (!dataId) {
       return jsonResponse(req, { data: { ignored: true, reason: "no_data_id" }, error: null }, 200);
@@ -33,7 +35,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       .maybeSingle();
 
     if (!charge) {
-      return jsonResponse(req, { data: { ignored: true, reason: "charge_not_found" }, error: null }, 200);
+      return jsonResponse(
+        req,
+        { data: { ignored: true, reason: "charge_not_found" }, error: null },
+        200,
+      );
     }
 
     const creds = await loadMercadoPagoCredentials(admin, String(charge.workspace_id));
@@ -42,7 +48,8 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     // Se Webhook Secret estiver configurado no Painel Admin, valida assinatura HMAC-SHA256
-    if (!creds.webhookSecret) return jsonResponse(req,{data:null,error:"Webhook não autorizado."},401);
+    if (!creds.webhookSecret)
+      return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
     {
       const validSig = await verifyMercadoPagoSignature({
         xSignature: req.headers.get("x-signature"),
@@ -69,7 +76,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       await sendPaymentConfirmedWhatsAppOnce(admin, String(charge.workspace_id), charge);
     }
 
-    return jsonResponse(req,{data:{processed:true},error:null});
+    return jsonResponse(req, { data: { processed: true }, error: null });
   } catch (err) {
     return jsonResponse(
       req,

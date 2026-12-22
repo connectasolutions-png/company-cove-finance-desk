@@ -125,4 +125,3 @@ test("validatePixPayerInput enforces mandatory CPF for Mercado Pago PIX and supp
   assert.equal(typed.usingSavedCpf, false);
   assert.equal(typed.cpfDigits, "52998224725");
 });
-

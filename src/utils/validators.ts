@@ -1,13 +1,7 @@
 const VALID_BR_DDDS = new Set([
-  11, 12, 13, 14, 15, 16, 17, 18, 19,
-  21, 22, 24, 27, 28,
-  31, 32, 33, 34, 35, 37, 38,
-  41, 42, 43, 44, 45, 46, 47, 48, 49,
-  51, 53, 54, 55,
-  61, 62, 63, 64, 65, 66, 67, 68, 69,
-  71, 73, 74, 75, 77, 79,
-  81, 82, 83, 84, 85, 86, 87, 88, 89,
-  91, 92, 93, 94, 95, 96, 97, 98, 99,
+  11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43,
+  44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77,
+  79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99,
 ]);
 
 export interface PhoneSanitizeResult {
@@ -22,7 +16,11 @@ export function sanitizePhoneNumber(input: string | null | undefined): PhoneSani
   }
   const digits = input.replace(/\D/g, "");
   if (!digits) {
-    return { valid: false, sanitized: null, error: "Número inválido: informe dígitos no formato brasileiro." };
+    return {
+      valid: false,
+      sanitized: null,
+      error: "Número inválido: informe dígitos no formato brasileiro.",
+    };
   }
   let normalized = digits;
   if (normalized.length === 10 || normalized.length === 11) {
@@ -36,11 +34,19 @@ export function sanitizePhoneNumber(input: string | null | undefined): PhoneSani
     };
   }
   if (!normalized.startsWith("55")) {
-    return { valid: false, sanitized: null, error: "Apenas números brasileiros (DDI +55) são aceitos." };
+    return {
+      valid: false,
+      sanitized: null,
+      error: "Apenas números brasileiros (DDI +55) são aceitos.",
+    };
   }
   const ddd = Number(normalized.slice(2, 4));
   if (!VALID_BR_DDDS.has(ddd)) {
-    return { valid: false, sanitized: null, error: `DDD ${normalized.slice(2, 4)} inválido no padrão brasileiro.` };
+    return {
+      valid: false,
+      sanitized: null,
+      error: `DDD ${normalized.slice(2, 4)} inválido no padrão brasileiro.`,
+    };
   }
   const subscriber = normalized.slice(4);
   if (subscriber.length === 9 && !subscriber.startsWith("9")) {
@@ -89,7 +95,11 @@ export function formatCpfInput(input: string): string {
   return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
 }
 
-export function splitFullName(fullName: string): { firstName: string; lastName: string; valid: boolean } {
+export function splitFullName(fullName: string): {
+  firstName: string;
+  lastName: string;
+  valid: boolean;
+} {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   if (parts.length < 2) {
     return { firstName: parts[0] ?? "", lastName: "", valid: false };
@@ -109,9 +119,7 @@ export function parseCurrencyToCents(input: string): number {
   const clean = (input ?? "").replace(/[^\d,.-]/g, "").trim();
   if (!clean) return 0;
   // Suporta "1.250,50" e "1250.50"
-  const normalized = clean.includes(",")
-    ? clean.replace(/\./g, "").replace(",", ".")
-    : clean;
+  const normalized = clean.includes(",") ? clean.replace(/\./g, "").replace(",", ".") : clean;
   const num = Number(normalized);
   if (!Number.isFinite(num) || num < 0) return 0;
   return Math.round(num * 100);
@@ -159,7 +167,10 @@ export function isSafeHttpsUrl(raw: string | null | undefined): boolean {
   }
 }
 
-export function formatCountdown(expiresAtIso: string | null | undefined, nowMs = Date.now()): {
+export function formatCountdown(
+  expiresAtIso: string | null | undefined,
+  nowMs = Date.now(),
+): {
   expired: boolean;
   label: string;
   remainingSec: number;
@@ -210,7 +221,8 @@ export function validatePixPayerInput(params: {
   const nameValid = splitFullName(params.payerName).valid;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(params.payerEmail.trim());
   const cpfDigits = params.payerCpf.replace(/\D/g, "");
-  const shouldUseSaved = params.hasSavedClientCpf && !params.overrideSavedCpf && cpfDigits.length === 0;
+  const shouldUseSaved =
+    params.hasSavedClientCpf && !params.overrideSavedCpf && cpfDigits.length === 0;
   const cpfValid = shouldUseSaved ? true : cpfDigits.length === 11 && isValidCpf(cpfDigits);
 
   let error: string | undefined;
@@ -235,4 +247,3 @@ export function validatePixPayerInput(params: {
     error,
   };
 }
-

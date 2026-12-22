@@ -1,13 +1,7 @@
 const VALID_BR_DDDS = new Set([
-  11, 12, 13, 14, 15, 16, 17, 18, 19,
-  21, 22, 24, 27, 28,
-  31, 32, 33, 34, 35, 37, 38,
-  41, 42, 43, 44, 45, 46, 47, 48, 49,
-  51, 53, 54, 55,
-  61, 62, 63, 64, 65, 66, 67, 68, 69,
-  71, 73, 74, 75, 77, 79,
-  81, 82, 83, 84, 85, 86, 87, 88, 89,
-  91, 92, 93, 94, 95, 96, 97, 98, 99,
+  11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43,
+  44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77,
+  79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99,
 ]);
 
 export interface PhoneSanitizeResult {
@@ -22,7 +16,11 @@ export function sanitizePhoneNumber(input: string | null | undefined): PhoneSani
   }
   const digits = input.replace(/\D/g, "");
   if (!digits) {
-    return { valid: false, sanitized: null, error: "Número inválido: informe dígitos no formato brasileiro." };
+    return {
+      valid: false,
+      sanitized: null,
+      error: "Número inválido: informe dígitos no formato brasileiro.",
+    };
   }
   let normalized = digits;
   if (normalized.length === 10 || normalized.length === 11) {
@@ -36,11 +34,19 @@ export function sanitizePhoneNumber(input: string | null | undefined): PhoneSani
     };
   }
   if (!normalized.startsWith("55")) {
-    return { valid: false, sanitized: null, error: "Apenas números brasileiros (DDI +55) são aceitos." };
+    return {
+      valid: false,
+      sanitized: null,
+      error: "Apenas números brasileiros (DDI +55) são aceitos.",
+    };
   }
   const ddd = Number(normalized.slice(2, 4));
   if (!VALID_BR_DDDS.has(ddd)) {
-    return { valid: false, sanitized: null, error: `DDD ${normalized.slice(2, 4)} inválido no padrão brasileiro.` };
+    return {
+      valid: false,
+      sanitized: null,
+      error: `DDD ${normalized.slice(2, 4)} inválido no padrão brasileiro.`,
+    };
   }
   const subscriber = normalized.slice(4);
   if (subscriber.length === 9 && !subscriber.startsWith("9")) {
@@ -74,7 +80,11 @@ export function maskCpfDisplay(input: string): string {
   return `${d.slice(0, 3)}.***.***-${d.slice(9)}`;
 }
 
-export function validateSafeExternalUrl(rawUrl: string): { valid: boolean; normalized: string; error?: string } {
+export function validateSafeExternalUrl(rawUrl: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
   const trimmed = (rawUrl ?? "").trim().replace(/\/+$/, "");
   if (!trimmed) {
     return { valid: false, normalized: "", error: "Informe a URL da Evolution API." };
@@ -83,10 +93,18 @@ export function validateSafeExternalUrl(rawUrl: string): { valid: boolean; norma
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { valid: false, normalized: "", error: "URL inválida. Use https://seu-servidor-evolution.com" };
+    return {
+      valid: false,
+      normalized: "",
+      error: "URL inválida. Use https://seu-servidor-evolution.com",
+    };
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return { valid: false, normalized: "", error: "Apenas protocolos http:// ou https:// são permitidos." };
+    return {
+      valid: false,
+      normalized: "",
+      error: "Apenas protocolos http:// ou https:// são permitidos.",
+    };
   }
   const host = parsed.hostname.toLowerCase();
   const isPrivateHost =
@@ -192,7 +210,10 @@ export function resolveSpintax(template: string): string {
     guard += 1;
     result = result.replace(rx, (full, inner: string) => {
       if (!inner.includes("|")) return full;
-      const options = inner.split("|").map((s) => s.trim()).filter(Boolean);
+      const options = inner
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (!options.length) return "";
       return options[Math.min(options.length - 1, Math.floor(Math.random() * options.length))];
     });
@@ -200,7 +221,11 @@ export function resolveSpintax(template: string): string {
   return result;
 }
 
-export function isWithinQuietHours(currentHour: number, startHour: number, endHour: number): boolean {
+export function isWithinQuietHours(
+  currentHour: number,
+  startHour: number,
+  endHour: number,
+): boolean {
   if (startHour === endHour) return false;
   return startHour > endHour
     ? currentHour >= startHour || currentHour < endHour

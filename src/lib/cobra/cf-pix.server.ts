@@ -7,8 +7,19 @@ import {
   sendPaymentConfirmedWhatsAppOnce,
   verifyAndSyncChargePayment,
 } from "./mercadopago.server";
-import { assertAdminRole, getSupabaseUrl, requireAuthContext, ResponseError } from "./supabase.server";
-import { formatCurrencyBRL, formatDateBR, isValidCpf, maskCpfDisplay, renderTemplate } from "./validators.server";
+import {
+  assertAdminRole,
+  getSupabaseUrl,
+  requireAuthContext,
+  ResponseError,
+} from "./supabase.server";
+import {
+  formatCurrencyBRL,
+  formatDateBR,
+  isValidCpf,
+  maskCpfDisplay,
+  renderTemplate,
+} from "./validators.server";
 
 export async function handleRequest(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);
@@ -25,7 +36,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "GET" && action === "config") {
       const { data } = await admin
         .from("cf_mp_credentials")
-        .select("public_key, access_token_ciphertext, access_token_last4, webhook_secret_ciphertext, webhook_secret_last4, environment, pix_enabled, updated_at")
+        .select(
+          "public_key, access_token_ciphertext, access_token_last4, webhook_secret_ciphertext, webhook_secret_last4, environment, pix_enabled, updated_at",
+        )
         .eq("workspace_id", auth.workspaceId)
         .maybeSingle();
 
@@ -53,7 +66,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const { data: existing } = await admin
         .from("cf_mp_credentials")
-        .select("access_token_ciphertext, access_token_last4, webhook_secret_ciphertext, webhook_secret_last4")
+        .select(
+          "access_token_ciphertext, access_token_last4, webhook_secret_ciphertext, webhook_secret_last4",
+        )
         .eq("workspace_id", auth.workspaceId)
         .maybeSingle();
 
@@ -81,7 +96,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       const { error } = await admin.from("cf_mp_credentials").upsert(
         {
           workspace_id: auth.workspaceId,
-          public_key: String(body.public_key ?? "").trim().slice(0, 160),
+          public_key: String(body.public_key ?? "")
+            .trim()
+            .slice(0, 160),
           access_token_ciphertext: tokenCipher,
           access_token_last4: tokenLast4,
           webhook_secret_ciphertext: webhookCipher,
@@ -95,7 +112,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       );
 
       if (error) {
-        return jsonResponse(req, { data: null, error: "Erro ao salvar credenciais do Mercado Pago." }, 500);
+        return jsonResponse(
+          req,
+          { data: null, error: "Erro ao salvar credenciais do Mercado Pago." },
+          500,
+        );
       }
 
       await admin.from("cf_audit_logs").insert({
@@ -172,12 +193,18 @@ export async function handleRequest(req: Request): Promise<Response> {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const chargeId = String(body.charge_id ?? "").trim();
       if (!chargeId) {
-        return jsonResponse(req, { data: null, error: "Informe a cobrança para gerar o PIX." }, 400);
+        return jsonResponse(
+          req,
+          { data: null, error: "Informe a cobrança para gerar o PIX." },
+          400,
+        );
       }
 
       const { data: charge } = await admin
         .from("cf_charges")
-        .select("*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)")
+        .select(
+          "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
+        )
         .eq("id", chargeId)
         .eq("workspace_id", auth.workspaceId)
         .maybeSingle();
@@ -190,7 +217,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (!creds || !creds.pixEnabled) {
         return jsonResponse(
           req,
-          { data: null, error: "Configure e ative o Mercado Pago PIX em Integrações antes de gerar cobranças." },
+          {
+            data: null,
+            error: "Configure e ative o Mercado Pago PIX em Integrações antes de gerar cobranças.",
+          },
           400,
         );
       }
@@ -200,7 +230,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (!payerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
         return jsonResponse(
           req,
-          { data: null, error: "Informe um e-mail válido do pagador (diferente da conta recebedora Mercado Pago)." },
+          {
+            data: null,
+            error:
+              "Informe um e-mail válido do pagador (diferente da conta recebedora Mercado Pago).",
+          },
           400,
         );
       }
@@ -210,7 +244,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (nameParts.length < 2) {
         return jsonResponse(
           req,
-          { data: null, error: "Informe nome e sobrenome completos do pagador para emitir o PIX no Mercado Pago." },
+          {
+            data: null,
+            error:
+              "Informe nome e sobrenome completos do pagador para emitir o PIX no Mercado Pago.",
+          },
           400,
         );
       }
@@ -239,7 +277,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (!resolvedCpf || !isValidCpf(resolvedCpf)) {
         return jsonResponse(
           req,
-          { data: null, error: "CPF do pagador é obrigatório para gerar cobrança PIX no Mercado Pago." },
+          {
+            data: null,
+            error: "CPF do pagador é obrigatório para gerar cobrança PIX no Mercado Pago.",
+          },
           400,
         );
       }
@@ -277,8 +318,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         },
       };
 
-      const idempotencyKey =
-        req.headers.get("x-idempotency-key") || `${externalRef}_${Date.now()}`;
+      const idempotencyKey = req.headers.get("x-idempotency-key") || `${externalRef}_${Date.now()}`;
 
       const mpResp = await fetch("https://api.mercadopago.com/v1/payments", {
         method: "POST",
@@ -305,9 +345,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data: null, error: extractMercadoPagoError(mpData) }, 400);
       }
 
-      const txData = (
-        (mpData.point_of_interaction as Record<string, unknown> | undefined)?.transaction_data ?? {}
-      ) as Record<string, unknown>;
+      const txData = ((mpData.point_of_interaction as Record<string, unknown> | undefined)
+        ?.transaction_data ?? {}) as Record<string, unknown>;
       const qrCode = String(txData.qr_code ?? "").trim();
       const qrCodeBase64 = String(txData.qr_code_base64 ?? "").trim();
       const ticketUrl = String(txData.ticket_url ?? "").trim();
@@ -318,7 +357,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           req,
           {
             data: null,
-            error: "O Mercado Pago não retornou QR Code PIX. Verifique se há uma chave PIX ativa na conta recebedora.",
+            error:
+              "O Mercado Pago não retornou QR Code PIX. Verifique se há uma chave PIX ativa na conta recebedora.",
           },
           502,
         );
@@ -339,11 +379,17 @@ export async function handleRequest(req: Request): Promise<Response> {
         })
         .eq("id", charge.id)
         .eq("workspace_id", auth.workspaceId)
-        .select("*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)")
+        .select(
+          "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
+        )
         .single();
 
       if (upErr || !updatedCharge) {
-        return jsonResponse(req, { data: null, error: "PIX gerado, mas falhou ao atualizar cobrança local." }, 500);
+        return jsonResponse(
+          req,
+          { data: null, error: "PIX gerado, mas falhou ao atualizar cobrança local." },
+          500,
+        );
       }
 
       // Envio automático via WhatsApp (QR Code + Chave PIX Copia e Cola) se solicitado
@@ -387,7 +433,11 @@ export async function handleRequest(req: Request): Promise<Response> {
 
       const creds = await loadMercadoPagoCredentials(admin, auth.workspaceId);
       if (!creds) {
-        return jsonResponse(req, { data: null, error: "Credenciais Mercado Pago não configuradas." }, 400);
+        return jsonResponse(
+          req,
+          { data: null, error: "Credenciais Mercado Pago não configuradas." },
+          400,
+        );
       }
 
       const synced = await verifyAndSyncChargePayment({
@@ -436,7 +486,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       );
 
       if (!result.ok) {
-        return jsonResponse(req, { data: result, error: String(result.error || "Falha ao enviar no WhatsApp.") }, 400);
+        return jsonResponse(
+          req,
+          { data: result, error: String(result.error || "Falha ao enviar no WhatsApp.") },
+          400,
+        );
       }
       return jsonResponse(req, { data: result, error: null });
     }
@@ -448,7 +502,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     return jsonResponse(
       req,
-      { data: null, error: err instanceof Error ? err.message : "Erro ao processar pagamento PIX." },
+      {
+        data: null,
+        error: err instanceof Error ? err.message : "Erro ao processar pagamento PIX.",
+      },
       500,
     );
   }

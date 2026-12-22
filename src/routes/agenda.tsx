@@ -21,7 +21,13 @@ import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import type { Appointment, Client, Lead } from "../types";
 import { formatDateTimeBR, formatPhoneBR } from "../utils/validators";
-import { isReducedMotion, MOTION_DURATION, MOTION_EASE, MOTION_STAGGER, q } from "../utils/motionConfig";
+import {
+  isReducedMotion,
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_STAGGER,
+  q,
+} from "../utils/motionConfig";
 
 const TYPE_LABELS: Record<Appointment["type"], { label: string; color: string }> = {
   retorno: { label: "Retorno Comercial", color: "var(--accent)" },
@@ -149,7 +155,9 @@ const AgendaPage: React.FC = () => {
     }
     for (let d = 1; d <= daysInMonth; d++) {
       const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      const count = appointments.filter((a) => a.scheduled_at.slice(0, 10) === iso && a.status !== "cancelado").length;
+      const count = appointments.filter(
+        (a) => a.scheduled_at.slice(0, 10) === iso && a.status !== "cancelado",
+      ).length;
       cells.push({ dateIso: iso, dayNumber: d, count });
     }
     return cells;
@@ -264,9 +272,13 @@ const AgendaPage: React.FC = () => {
   return (
     <div ref={rootRef} className="space-y-6">
       {/* Action bar */}
-      <div data-agenda-anim className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div
+        data-agenda-anim
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
         <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-          Acompanhe reuniões, retornos de leads e alinhamentos de cobrança com disparo de lembrete via WhatsApp.
+          Acompanhe reuniões, retornos de leads e alinhamentos de cobrança com disparo de lembrete
+          via WhatsApp.
         </p>
         <button
           type="button"
@@ -283,14 +295,19 @@ const AgendaPage: React.FC = () => {
         {/* Monthly Calendar */}
         <section data-agenda-anim className="lg:col-span-5 cf-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold capitalize" style={{ color: "var(--ink)" }}>
+            <h2
+              className="font-display text-base font-bold capitalize"
+              style={{ color: "var(--ink)" }}
+            >
               {monthLabel}
             </h2>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 aria-label="Mês anterior"
-                onClick={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1))}
+                onClick={() =>
+                  setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1))
+                }
                 className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
                 style={{ color: "var(--ink-2)" }}
               >
@@ -311,7 +328,9 @@ const AgendaPage: React.FC = () => {
               <button
                 type="button"
                 aria-label="Próximo mês"
-                onClick={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1))}
+                onClick={() =>
+                  setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1))
+                }
                 className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
                 style={{ color: "var(--ink-2)" }}
               >
@@ -322,7 +341,11 @@ const AgendaPage: React.FC = () => {
 
           <div className="grid grid-cols-7 gap-1 text-center">
             {WEEKDAYS.map((w) => (
-              <div key={w} className="text-[11px] font-semibold py-1" style={{ color: "var(--ink-3)" }}>
+              <div
+                key={w}
+                className="text-[11px] font-semibold py-1"
+                style={{ color: "var(--ink-3)" }}
+              >
                 {w}
               </div>
             ))}
@@ -367,7 +390,10 @@ const AgendaPage: React.FC = () => {
               style={{ borderColor: "var(--line)" }}
             >
               <span style={{ color: "var(--ink-2)" }}>
-                Filtrando dia <strong className="font-mono-num">{selectedDayIso.split("-").reverse().join("/")}</strong>
+                Filtrando dia{" "}
+                <strong className="font-mono-num">
+                  {selectedDayIso.split("-").reverse().join("/")}
+                </strong>
               </span>
               <button
                 type="button"
@@ -427,121 +453,143 @@ const AgendaPage: React.FC = () => {
             <>
               <div className="space-y-3">
                 {visibleAppointments.slice((page - 1) * limit, page * limit).map((appt) => {
-                const typeMeta = TYPE_LABELS[appt.type];
-                const statusMeta = STATUS_LABELS[appt.status];
-                const linkedPerson = appt.cf_leads
-                  ? { kind: "Lead", name: appt.cf_leads.name, phone: appt.cf_leads.phone_sanitized }
-                  : appt.cf_clients
-                    ? { kind: "Cliente", name: appt.cf_clients.name, phone: appt.cf_clients.phone_sanitized }
-                    : null;
-                const isBusy = busyId === appt.id;
+                  const typeMeta = TYPE_LABELS[appt.type];
+                  const statusMeta = STATUS_LABELS[appt.status];
+                  const linkedPerson = appt.cf_leads
+                    ? {
+                        kind: "Lead",
+                        name: appt.cf_leads.name,
+                        phone: appt.cf_leads.phone_sanitized,
+                      }
+                    : appt.cf_clients
+                      ? {
+                          kind: "Cliente",
+                          name: appt.cf_clients.name,
+                          phone: appt.cf_clients.phone_sanitized,
+                        }
+                      : null;
+                  const isBusy = busyId === appt.id;
 
-                return (
-                  <article key={appt.id} className="cf-card p-4 sm:p-5 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap text-xs">
-                          <span className="font-semibold" style={{ color: typeMeta.color }}>
-                            {typeMeta.label}
-                          </span>
-                          <span style={{ color: "var(--ink-4)" }}>·</span>
-                          <span className="font-semibold" style={{ color: statusMeta.color }}>
-                            {statusMeta.label}
-                          </span>
-                        </div>
-                        <h3 className="font-display text-base font-bold mt-1" style={{ color: "var(--ink)" }}>
-                          {appt.title}
-                        </h3>
-                        {appt.description && (
-                          <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
-                            {appt.description}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="text-left sm:text-right shrink-0">
-                        <p className="font-mono-num text-xs font-bold flex items-center sm:justify-end gap-1.5" style={{ color: "var(--ink)" }}>
-                          <Clock className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
-                          {formatDateTimeBR(appt.scheduled_at)}
-                        </p>
-                        <p className="text-[11px] mt-0.5" style={{ color: "var(--ink-3)" }}>
-                          {appt.duration_minutes} min
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs" style={{ color: "var(--ink-2)" }}>
-                      {linkedPerson && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <User className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
-                          <strong>{linkedPerson.kind}:</strong> {linkedPerson.name}
-                          {linkedPerson.phone ? ` (${formatPhoneBR(linkedPerson.phone)})` : ""}
-                        </span>
-                      )}
-                      {appt.location && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
-                          {appt.location}
-                        </span>
-                      )}
-                    </div>
-
-                    <div
-                      className="pt-3 border-t flex items-center justify-between gap-2 flex-wrap"
-                      style={{ borderColor: "var(--line)" }}
-                    >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {linkedPerson?.phone && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleSendWhatsAppReminder(appt)}
-                            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+                  return (
+                    <article key={appt.id} className="cf-card p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap text-xs">
+                            <span className="font-semibold" style={{ color: typeMeta.color }}>
+                              {typeMeta.label}
+                            </span>
+                            <span style={{ color: "var(--ink-4)" }}>·</span>
+                            <span className="font-semibold" style={{ color: statusMeta.color }}>
+                              {statusMeta.label}
+                            </span>
+                          </div>
+                          <h3
+                            className="font-display text-base font-bold mt-1"
+                            style={{ color: "var(--ink)" }}
                           >
-                            <Send className="w-3.5 h-3.5" style={{ color: "var(--good)" }} />
-                            {appt.reminder_sent_at ? "Reenviar WhatsApp" : "Enviar lembrete WhatsApp"}
-                          </button>
+                            {appt.title}
+                          </h3>
+                          {appt.description && (
+                            <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
+                              {appt.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="text-left sm:text-right shrink-0">
+                          <p
+                            className="font-mono-num text-xs font-bold flex items-center sm:justify-end gap-1.5"
+                            style={{ color: "var(--ink)" }}
+                          >
+                            <Clock className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
+                            {formatDateTimeBR(appt.scheduled_at)}
+                          </p>
+                          <p className="text-[11px] mt-0.5" style={{ color: "var(--ink-3)" }}>
+                            {appt.duration_minutes} min
+                          </p>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"
+                        style={{ color: "var(--ink-2)" }}
+                      >
+                        {linkedPerson && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <User className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                            <strong>{linkedPerson.kind}:</strong> {linkedPerson.name}
+                            {linkedPerson.phone ? ` (${formatPhoneBR(linkedPerson.phone)})` : ""}
+                          </span>
                         )}
-                        {appt.status === "agendado" && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleUpdateStatus(appt, "concluido")}
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
-                              style={{ backgroundColor: "var(--good-soft)", color: "var(--good)" }}
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              Concluir
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleUpdateStatus(appt, "cancelado")}
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
-                              style={{ backgroundColor: "var(--bad-soft)", color: "var(--bad)" }}
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              Cancelar
-                            </button>
-                          </>
+                        {appt.location && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                            {appt.location}
+                          </span>
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleDelete(appt.id)}
-                        aria-label="Excluir compromisso"
-                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
-                        style={{ color: "var(--bad)" }}
+                      <div
+                        className="pt-3 border-t flex items-center justify-between gap-2 flex-wrap"
+                        style={{ borderColor: "var(--line)" }}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {linkedPerson?.phone && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleSendWhatsAppReminder(appt)}
+                              className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+                            >
+                              <Send className="w-3.5 h-3.5" style={{ color: "var(--good)" }} />
+                              {appt.reminder_sent_at
+                                ? "Reenviar WhatsApp"
+                                : "Enviar lembrete WhatsApp"}
+                            </button>
+                          )}
+                          {appt.status === "agendado" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleUpdateStatus(appt, "concluido")}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                                style={{
+                                  backgroundColor: "var(--good-soft)",
+                                  color: "var(--good)",
+                                }}
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                Concluir
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleUpdateStatus(appt, "cancelado")}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                                style={{ backgroundColor: "var(--bad-soft)", color: "var(--bad)" }}
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                Cancelar
+                              </button>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleDelete(appt.id)}
+                          aria-label="Excluir compromisso"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
+                          style={{ color: "var(--bad)" }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
               <div className="cf-card overflow-hidden">
                 <Pagination
@@ -587,7 +635,10 @@ const AgendaPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Data e horário *
               </label>
               <input
@@ -599,7 +650,10 @@ const AgendaPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Duração (min)
               </label>
               <input
@@ -615,7 +669,10 @@ const AgendaPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Tipo
               </label>
               <select
@@ -630,7 +687,10 @@ const AgendaPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Local / Canal
               </label>
               <input
@@ -645,7 +705,10 @@ const AgendaPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Lead vinculado (CRM)
               </label>
               <select
@@ -665,7 +728,10 @@ const AgendaPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+              <label
+                className="block text-xs font-semibold mb-1.5"
+                style={{ color: "var(--ink-2)" }}
+              >
                 Cliente vinculado
               </label>
               <select
@@ -699,7 +765,10 @@ const AgendaPage: React.FC = () => {
             />
           </div>
 
-          <label className="flex items-center gap-2.5 text-sm cursor-pointer" style={{ color: "var(--ink-2)" }}>
+          <label
+            className="flex items-center gap-2.5 text-sm cursor-pointer"
+            style={{ color: "var(--ink-2)" }}
+          >
             <input
               type="checkbox"
               checked={reminderWhatsapp}
@@ -710,7 +779,11 @@ const AgendaPage: React.FC = () => {
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="cf-btn-secondary px-4 py-2.5 text-sm">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="cf-btn-secondary px-4 py-2.5 text-sm"
+            >
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="cf-btn-primary px-5 py-2.5 text-sm">
@@ -723,4 +796,20 @@ const AgendaPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/agenda")({ ssr: false, head: () => ({ meta: [{title: "Agenda | Connect Finance 2.0"}, {name: "description", content: "Agenda e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Agenda | Connect Finance 2.0"}, {property: "og:description", content: "Agenda e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: AgendaPage });
+export const Route = createFileRoute("/agenda")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Agenda | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Agenda e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Agenda | Connect Finance 2.0" },
+      { property: "og:description", content: "Agenda e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: AgendaPage,
+});

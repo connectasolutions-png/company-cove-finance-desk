@@ -124,7 +124,8 @@ export const LoginPage: React.FC = () => {
               Receba em dia com cobranças PIX enviadas direto no WhatsApp.
             </h1>
             <p className="text-base leading-relaxed max-w-xl" style={{ color: "var(--ink-2)" }}>
-              Reúna clientes, cobranças com QR Code, fluxo de caixa, oportunidades comerciais e agenda de retornos em um único espaço simples de operar.
+              Reúna clientes, cobranças com QR Code, fluxo de caixa, oportunidades comerciais e
+              agenda de retornos em um único espaço simples de operar.
             </p>
           </div>
 
@@ -155,8 +156,15 @@ export const LoginPage: React.FC = () => {
               "Acompanhe entradas, saídas e recebimentos em tempo real sem planilhas manuais",
               "Organize leads no funil comercial e conecte agendamentos aos seus clientes",
             ].map((benefit) => (
-              <li key={benefit} className="flex items-start gap-2.5 text-sm" style={{ color: "var(--ink-2)" }}>
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "var(--good)" }} />
+              <li
+                key={benefit}
+                className="flex items-start gap-2.5 text-sm"
+                style={{ color: "var(--ink-2)" }}
+              >
+                <CheckCircle2
+                  className="w-4 h-4 mt-0.5 shrink-0"
+                  style={{ color: "var(--good)" }}
+                />
                 <span>{benefit}</span>
               </li>
             ))}
@@ -356,7 +364,10 @@ export const LoginPage: React.FC = () => {
         </div>
       </main>
 
-      <footer className="w-full max-w-6xl mx-auto text-xs flex flex-wrap items-center justify-between gap-2 pt-4" style={{ color: "var(--ink-3)" }}>
+      <footer
+        className="w-full max-w-6xl mx-auto text-xs flex flex-wrap items-center justify-between gap-2 pt-4"
+        style={{ color: "var(--ink-3)" }}
+      >
         <span>Connect Finance 2.0 · Gestão Financeira e Cobranças Inteligentes</span>
         <span>Privacidade e segurança para o seu negócio</span>
       </footer>

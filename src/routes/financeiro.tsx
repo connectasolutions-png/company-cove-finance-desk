@@ -22,8 +22,22 @@ import {
 } from "../utils/finance";
 import { formatCurrencyBRL, formatDateBR, parseCurrencyToCents } from "../utils/validators";
 
-const INCOME_CATEGORIES = ["Cobrança PIX", "Recorrência", "Consultoria", "Serviços", "Vendas", "Outros"];
-const EXPENSE_CATEGORIES = ["Operacional", "Infraestrutura", "Equipe & Parceiros", "Marketing", "Impostos", "Outros"];
+const INCOME_CATEGORIES = [
+  "Cobrança PIX",
+  "Recorrência",
+  "Consultoria",
+  "Serviços",
+  "Vendas",
+  "Outros",
+];
+const EXPENSE_CATEGORIES = [
+  "Operacional",
+  "Infraestrutura",
+  "Equipe & Parceiros",
+  "Marketing",
+  "Impostos",
+  "Outros",
+];
 
 const FinancialPage: React.FC = () => {
   const { notify } = useApp();
@@ -63,7 +77,9 @@ const FinancialPage: React.FC = () => {
     api
       .listTransactions()
       .then(setTransactions)
-      .catch((err) => notify(err instanceof Error ? err.message : "Erro ao carregar financeiro.", "bad"))
+      .catch((err) =>
+        notify(err instanceof Error ? err.message : "Erro ao carregar financeiro.", "bad"),
+      )
       .finally(() => setLoading(false));
   }, [notify]);
 
@@ -91,8 +107,12 @@ const FinancialPage: React.FC = () => {
   }, [loadPagedTx]);
 
   const activeTx = transactions.filter((t) => t.status !== "cancelled");
-  const totalIncome = activeTx.filter((t) => t.type === "income").reduce((s, t) => s + t.amount_cents, 0);
-  const totalExpense = activeTx.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount_cents, 0);
+  const totalIncome = activeTx
+    .filter((t) => t.type === "income")
+    .reduce((s, t) => s + t.amount_cents, 0);
+  const totalExpense = activeTx
+    .filter((t) => t.type === "expense")
+    .reduce((s, t) => s + t.amount_cents, 0);
   const netBalance = totalIncome - totalExpense;
   const marginPct = totalIncome > 0 ? Math.round((netBalance / totalIncome) * 100) : 0;
 
@@ -149,7 +169,10 @@ const FinancialPage: React.FC = () => {
       setTransactions((prev) => [created, ...prev]);
       void loadPagedTx();
       setModalOpen(false);
-      notify(txType === "income" ? "Entrada registrada no caixa!" : "Saída registrada no caixa!", "good");
+      notify(
+        txType === "income" ? "Entrada registrada no caixa!" : "Saída registrada no caixa!",
+        "good",
+      );
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao salvar lançamento.", "bad");
     } finally {
@@ -185,7 +208,9 @@ const FinancialPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="cf-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs" style={{ color: "var(--ink-3)" }}>Total de Entradas</span>
+            <span className="text-xs" style={{ color: "var(--ink-3)" }}>
+              Total de Entradas
+            </span>
             <ArrowUpRight className="w-4 h-4" style={{ color: "var(--good)" }} />
           </div>
           <p className="font-mono-num text-2xl font-bold mt-2" style={{ color: "var(--good)" }}>
@@ -195,7 +220,9 @@ const FinancialPage: React.FC = () => {
 
         <div className="cf-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs" style={{ color: "var(--ink-3)" }}>Total de Saídas</span>
+            <span className="text-xs" style={{ color: "var(--ink-3)" }}>
+              Total de Saídas
+            </span>
             <ArrowDownLeft className="w-4 h-4" style={{ color: "var(--bad)" }} />
           </div>
           <p className="font-mono-num text-2xl font-bold mt-2" style={{ color: "var(--bad)" }}>
@@ -204,15 +231,25 @@ const FinancialPage: React.FC = () => {
         </div>
 
         <div className="cf-card p-5">
-          <span className="text-xs" style={{ color: "var(--ink-3)" }}>Saldo Líquido</span>
-          <p className="font-mono-num text-2xl font-bold mt-2" style={{ color: netBalance >= 0 ? "var(--ink)" : "var(--bad)" }}>
+          <span className="text-xs" style={{ color: "var(--ink-3)" }}>
+            Saldo Líquido
+          </span>
+          <p
+            className="font-mono-num text-2xl font-bold mt-2"
+            style={{ color: netBalance >= 0 ? "var(--ink)" : "var(--bad)" }}
+          >
             {formatCurrencyBRL(netBalance)}
           </p>
         </div>
 
         <div className="cf-card p-5">
-          <span className="text-xs" style={{ color: "var(--ink-3)" }}>Margem Operacional</span>
-          <p className="font-mono-num text-2xl font-bold mt-2" style={{ color: marginPct >= 0 ? "var(--good)" : "var(--bad)" }}>
+          <span className="text-xs" style={{ color: "var(--ink-3)" }}>
+            Margem Operacional
+          </span>
+          <p
+            className="font-mono-num text-2xl font-bold mt-2"
+            style={{ color: marginPct >= 0 ? "var(--good)" : "var(--bad)" }}
+          >
             {marginPct}%
           </p>
         </div>
@@ -228,7 +265,9 @@ const FinancialPage: React.FC = () => {
                 Entradas por categoria
               </p>
               {incomeBreakdown.length === 0 ? (
-                <p className="text-xs" style={{ color: "var(--ink-3)" }}>Sem entradas registradas.</p>
+                <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                  Sem entradas registradas.
+                </p>
               ) : (
                 incomeBreakdown.slice(0, 5).map((item) => (
                   <div key={item.category} className="space-y-1">
@@ -236,8 +275,14 @@ const FinancialPage: React.FC = () => {
                       <span className="truncate">{item.category}</span>
                       <span className="font-mono-num font-semibold">{item.percent}%</span>
                     </div>
-                    <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "var(--card-3)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${item.percent}%`, backgroundColor: "var(--good)" }} />
+                    <div
+                      className="h-1.5 rounded-full overflow-hidden"
+                      style={{ backgroundColor: "var(--card-3)" }}
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${item.percent}%`, backgroundColor: "var(--good)" }}
+                      />
                     </div>
                   </div>
                 ))
@@ -249,7 +294,9 @@ const FinancialPage: React.FC = () => {
                 Saídas por categoria
               </p>
               {expenseBreakdown.length === 0 ? (
-                <p className="text-xs" style={{ color: "var(--ink-3)" }}>Sem saídas registradas.</p>
+                <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                  Sem saídas registradas.
+                </p>
               ) : (
                 expenseBreakdown.slice(0, 5).map((item) => (
                   <div key={item.category} className="space-y-1">
@@ -257,8 +304,14 @@ const FinancialPage: React.FC = () => {
                       <span className="truncate">{item.category}</span>
                       <span className="font-mono-num font-semibold">{item.percent}%</span>
                     </div>
-                    <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "var(--card-3)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${item.percent}%`, backgroundColor: "var(--accent)" }} />
+                    <div
+                      className="h-1.5 rounded-full overflow-hidden"
+                      style={{ backgroundColor: "var(--card-3)" }}
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${item.percent}%`, backgroundColor: "var(--accent)" }}
+                      />
                     </div>
                   </div>
                 ))
@@ -272,7 +325,10 @@ const FinancialPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b" style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}>
+                <tr
+                  className="border-b"
+                  style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}
+                >
                   <th className="py-2">Mês</th>
                   <th className="py-2 text-right">Entradas</th>
                   <th className="py-2 text-right">Saídas</th>
@@ -281,7 +337,11 @@ const FinancialPage: React.FC = () => {
               </thead>
               <tbody>
                 {monthly.map((m) => (
-                  <tr key={m.monthKey} className="border-b last:border-b-0" style={{ borderColor: "var(--line)" }}>
+                  <tr
+                    key={m.monthKey}
+                    className="border-b last:border-b-0"
+                    style={{ borderColor: "var(--line)" }}
+                  >
                     <td className="py-2 font-semibold">{m.label}</td>
                     <td className="py-2 text-right font-mono-num" style={{ color: "var(--good)" }}>
                       {formatCurrencyBRL(m.incomeCents)}
@@ -303,7 +363,10 @@ const FinancialPage: React.FC = () => {
       {/* Controles do Livro Caixa */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center p-1 rounded-xl" style={{ backgroundColor: "var(--card)" }}>
+          <div
+            className="flex items-center p-1 rounded-xl"
+            style={{ backgroundColor: "var(--card)" }}
+          >
             {(
               [
                 { id: "all", label: "Todos" },
@@ -330,7 +393,10 @@ const FinancialPage: React.FC = () => {
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--ink-3)" }} />
+            <Search
+              className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--ink-3)" }}
+            />
             <input
               type="search"
               value={search}
@@ -342,15 +408,27 @@ const FinancialPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleExportCsv} className="cf-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="cf-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
+          >
             <Download className="w-3.5 h-3.5" />
             Exportar CSV
           </button>
-          <button type="button" onClick={() => openNewModal("expense")} className="cf-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openNewModal("expense")}
+            className="cf-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
+          >
             <Plus className="w-3.5 h-3.5" />
             Nova Saída
           </button>
-          <button type="button" onClick={() => openNewModal("income")} className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openNewModal("income")}
+            className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+          >
             <Plus className="w-3.5 h-3.5" />
             Nova Entrada
           </button>
@@ -362,7 +440,10 @@ const FinancialPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[720px]">
             <thead>
-              <tr className="border-b text-[11px] font-semibold" style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}>
+              <tr
+                className="border-b text-[11px] font-semibold"
+                style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}
+              >
                 <th className="py-3 px-5">Data</th>
                 <th className="py-3 px-4">Descrição</th>
                 <th className="py-3 px-4">Categoria</th>
@@ -374,28 +455,49 @@ const FinancialPage: React.FC = () => {
             <tbody>
               {loading || tableLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={6}
+                    className="py-10 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Carregando movimentações...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm" style={{ color: "var(--ink-3)" }}>
+                  <td
+                    colSpan={6}
+                    className="py-10 text-center text-sm"
+                    style={{ color: "var(--ink-3)" }}
+                  >
                     Nenhum lançamento encontrado.
                   </td>
                 </tr>
               ) : (
                 filtered.map((tx) => (
-                  <tr key={tx.id} className="border-b last:border-b-0" style={{ borderColor: "var(--line)" }}>
-                    <td className="py-3.5 px-5 text-xs font-mono-num">{formatDateBR(tx.occurred_at)}</td>
+                  <tr
+                    key={tx.id}
+                    className="border-b last:border-b-0"
+                    style={{ borderColor: "var(--line)" }}
+                  >
+                    <td className="py-3.5 px-5 text-xs font-mono-num">
+                      {formatDateBR(tx.occurred_at)}
+                    </td>
                     <td className="py-3.5 px-4">
                       <p className="text-sm font-semibold">{tx.description}</p>
                       {tx.notes && (
-                        <p className="text-xs" style={{ color: "var(--ink-3)" }}>{tx.notes}</p>
+                        <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                          {tx.notes}
+                        </p>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-xs" style={{ color: "var(--ink-2)" }}>{tx.category}</td>
-                    <td className="py-3.5 px-4 text-xs uppercase font-mono-num" style={{ color: "var(--ink-3)" }}>
+                    <td className="py-3.5 px-4 text-xs" style={{ color: "var(--ink-2)" }}>
+                      {tx.category}
+                    </td>
+                    <td
+                      className="py-3.5 px-4 text-xs uppercase font-mono-num"
+                      style={{ color: "var(--ink-3)" }}
+                    >
                       {tx.payment_method}
                     </td>
                     <td
@@ -456,7 +558,10 @@ const FinancialPage: React.FC = () => {
         subtitle="Atualiza o fluxo de caixa e relatórios em tempo real"
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="grid grid-cols-2 p-1 rounded-xl" style={{ backgroundColor: "var(--card-2)" }}>
+          <div
+            className="grid grid-cols-2 p-1 rounded-xl"
+            style={{ backgroundColor: "var(--card-2)" }}
+          >
             <button
               type="button"
               onClick={() => {
@@ -495,7 +600,11 @@ const FinancialPage: React.FC = () => {
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={txType === "income" ? "Ex.: Projeto consultoria mensal" : "Ex.: Servidor Evolution API"}
+              placeholder={
+                txType === "income"
+                  ? "Ex.: Projeto consultoria mensal"
+                  : "Ex.: Servidor Evolution API"
+              }
               className="cf-input w-full px-3.5 py-2.5 text-sm"
               required
             />
@@ -540,7 +649,9 @@ const FinancialPage: React.FC = () => {
                 className="cf-input w-full px-3.5 py-2.5 text-sm"
               >
                 {(txType === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
                 ))}
               </select>
             </div>
@@ -583,7 +694,11 @@ const FinancialPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="cf-btn-secondary px-4 py-2 text-sm">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="cf-btn-secondary px-4 py-2 text-sm"
+            >
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="cf-btn-primary px-5 py-2 text-sm">
@@ -596,4 +711,20 @@ const FinancialPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/financeiro")({ ssr: false, head: () => ({ meta: [{title: "Financeiro | Connect Finance 2.0"}, {name: "description", content: "Financeiro e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Financeiro | Connect Finance 2.0"}, {property: "og:description", content: "Financeiro e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: FinancialPage });
+export const Route = createFileRoute("/financeiro")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Financeiro | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Financeiro e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Financeiro | Connect Finance 2.0" },
+      { property: "og:description", content: "Financeiro e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: FinancialPage,
+});

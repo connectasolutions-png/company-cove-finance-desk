@@ -15,7 +15,13 @@ import {
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import type { EvolutionConfig, EvolutionInstance, MercadoPagoConfig, Workspace } from "../types";
-import { isReducedMotion, MOTION_DURATION, MOTION_EASE, MOTION_STAGGER, q } from "../utils/motionConfig";
+import {
+  isReducedMotion,
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_STAGGER,
+  q,
+} from "../utils/motionConfig";
 
 const IntegrationsPage: React.FC = () => {
   const { workspace, refreshWorkspace, notify } = useApp();
@@ -227,9 +233,13 @@ const IntegrationsPage: React.FC = () => {
   return (
     <div ref={rootRef} className="space-y-6">
       {/* Subtitle */}
-      <div data-int-anim className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div
+        data-int-anim
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      >
         <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-          Conecte sua conta Mercado Pago PIX, sua instância Evolution API e personalize a identidade do workspace.
+          Conecte sua conta Mercado Pago PIX, sua instância Evolution API e personalize a identidade
+          do workspace.
         </p>
         <span className="text-xs font-semibold shrink-0" style={{ color: "var(--good)" }}>
           Criptografia AES-256-GCM ativa
@@ -258,7 +268,8 @@ const IntegrationsPage: React.FC = () => {
                     Mercado Pago — PIX Oficial
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                    Geração direta via POST /v1/payments com QR Code Base64, Copia e Cola e confirmação via Webhook HMAC-SHA256.
+                    Geração direta via POST /v1/payments com QR Code Base64, Copia e Cola e
+                    confirmação via Webhook HMAC-SHA256.
                   </p>
                 </div>
               </div>
@@ -280,8 +291,8 @@ const IntegrationsPage: React.FC = () => {
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
-                  Conexão validada: <strong>{mpTestResult.nickname}</strong> ({mpTestResult.email}) · ID{" "}
-                  <span className="font-mono-num">{mpTestResult.account_id}</span>
+                  Conexão validada: <strong>{mpTestResult.nickname}</strong> ({mpTestResult.email})
+                  · ID <span className="font-mono-num">{mpTestResult.account_id}</span>
                 </span>
               </div>
             )}
@@ -289,7 +300,10 @@ const IntegrationsPage: React.FC = () => {
             <form onSubmit={handleSaveMp} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Public Key
                   </label>
                   <input
@@ -301,14 +315,22 @@ const IntegrationsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
-                    Access Token {mpConfig?.has_access_token ? `(${mpConfig.access_token_masked})` : "*"}
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
+                    Access Token{" "}
+                    {mpConfig?.has_access_token ? `(${mpConfig.access_token_masked})` : "*"}
                   </label>
                   <input
                     type="password"
                     value={mpAccessToken}
                     onChange={(e) => setMpAccessToken(e.target.value)}
-                    placeholder={mpConfig?.has_access_token ? "Deixe em branco para manter o atual" : "APP_USR-..."}
+                    placeholder={
+                      mpConfig?.has_access_token
+                        ? "Deixe em branco para manter o atual"
+                        : "APP_USR-..."
+                    }
                     className="cf-input w-full px-3.5 py-2.5 text-xs font-mono-num"
                   />
                 </div>
@@ -316,8 +338,12 @@ const IntegrationsPage: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
-                    Assinatura Secreta do Webhook {mpConfig?.has_webhook_secret ? `(${mpConfig.webhook_secret_masked})` : ""}
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
+                    Assinatura Secreta do Webhook{" "}
+                    {mpConfig?.has_webhook_secret ? `(${mpConfig.webhook_secret_masked})` : ""}
                   </label>
                   <input
                     type="password"
@@ -327,7 +353,10 @@ const IntegrationsPage: React.FC = () => {
                     className="cf-input w-full px-3.5 py-2.5 text-xs font-mono-num"
                   />
                   {mpConfig?.has_webhook_secret && (
-                    <label className="inline-flex items-center gap-1.5 text-[11px] mt-1.5 cursor-pointer" style={{ color: "var(--ink-3)" }}>
+                    <label
+                      className="inline-flex items-center gap-1.5 text-[11px] mt-1.5 cursor-pointer"
+                      style={{ color: "var(--ink-3)" }}
+                    >
                       <input
                         type="checkbox"
                         checked={mpClearSecret}
@@ -339,7 +368,10 @@ const IntegrationsPage: React.FC = () => {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Ambiente
                   </label>
                   <select
@@ -370,7 +402,10 @@ const IntegrationsPage: React.FC = () => {
                     <p className="text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>
                       URL do Webhook Mercado Pago (cole no painel Suas Integrações &gt; Webhooks)
                     </p>
-                    <p className="font-mono-num text-xs truncate mt-0.5" style={{ color: "var(--ink)" }}>
+                    <p
+                      className="font-mono-num text-xs truncate mt-0.5"
+                      style={{ color: "var(--ink)" }}
+                    >
                       {mpConfig.webhook_url}
                     </p>
                   </div>
@@ -386,7 +421,11 @@ const IntegrationsPage: React.FC = () => {
               )}
 
               <div className="flex justify-end">
-                <button type="submit" disabled={savingMp} className="cf-btn-primary px-5 py-2.5 text-sm">
+                <button
+                  type="submit"
+                  disabled={savingMp}
+                  className="cf-btn-primary px-5 py-2.5 text-sm"
+                >
                   {savingMp ? "Salvando..." : "Salvar Mercado Pago"}
                 </button>
               </div>
@@ -408,7 +447,8 @@ const IntegrationsPage: React.FC = () => {
                     Evolution API (v1/v2) — WhatsApp Oficial
                   </h2>
                   <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                    Conecta-se somente em modo leitura às instâncias existentes (fetchInstances), sem criar ou remover instâncias remotas.
+                    Conecta-se somente em modo leitura às instâncias existentes (fetchInstances),
+                    sem criar ou remover instâncias remotas.
                   </p>
                 </div>
               </div>
@@ -426,7 +466,10 @@ const IntegrationsPage: React.FC = () => {
             <form onSubmit={handleSaveEvo} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     URL Base da Evolution API (HTTPS)
                   </label>
                   <input
@@ -438,19 +481,27 @@ const IntegrationsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Global API Key {evoConfig?.has_api_key ? `(${evoConfig.api_key_masked})` : ""}
                   </label>
                   <input
                     type="password"
                     value={evoApiKey}
                     onChange={(e) => setEvoApiKey(e.target.value)}
-                    placeholder={evoConfig?.has_api_key ? "Deixe em branco para manter" : "Sua chave Evolution"}
+                    placeholder={
+                      evoConfig?.has_api_key ? "Deixe em branco para manter" : "Sua chave Evolution"
+                    }
                     className="cf-input w-full px-3.5 py-2.5 text-xs font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Instância Selecionada
                   </label>
                   <input
@@ -484,7 +535,10 @@ const IntegrationsPage: React.FC = () => {
                           }}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono-num text-xs font-bold truncate" style={{ color: "var(--ink)" }}>
+                            <span
+                              className="font-mono-num text-xs font-bold truncate"
+                              style={{ color: "var(--ink)" }}
+                            >
                               {inst.instanceName}
                             </span>
                             <span
@@ -512,7 +566,10 @@ const IntegrationsPage: React.FC = () => {
                     <p className="text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>
                       URL Webhook Evolution (evento MESSAGES_UPSERT para o Agente IA)
                     </p>
-                    <p className="font-mono-num text-xs truncate mt-0.5" style={{ color: "var(--ink)" }}>
+                    <p
+                      className="font-mono-num text-xs truncate mt-0.5"
+                      style={{ color: "var(--ink)" }}
+                    >
                       {evoConfig.webhook_url}
                     </p>
                   </div>
@@ -528,7 +585,11 @@ const IntegrationsPage: React.FC = () => {
               )}
 
               <div className="flex justify-end">
-                <button type="submit" disabled={savingEvo} className="cf-btn-primary px-5 py-2.5 text-sm">
+                <button
+                  type="submit"
+                  disabled={savingEvo}
+                  className="cf-btn-primary px-5 py-2.5 text-sm"
+                >
                   {savingEvo ? "Salvando..." : "Salvar Evolution API"}
                 </button>
               </div>
@@ -549,7 +610,8 @@ const IntegrationsPage: React.FC = () => {
                   Empresa & Régua de Cobrança Automática
                 </h2>
                 <p className="text-xs mt-0.5" style={{ color: "var(--ink-3)" }}>
-                  Personalize o logotipo no Storage seguro (cf-media) e os dias de lembrete antes e depois do vencimento.
+                  Personalize o logotipo no Storage seguro (cf-media) e os dias de lembrete antes e
+                  depois do vencimento.
                 </p>
               </div>
             </div>
@@ -561,7 +623,11 @@ const IntegrationsPage: React.FC = () => {
                   style={{ borderColor: "var(--line-2)", backgroundColor: "var(--card-2)" }}
                 >
                   {wsForm.logo_url ? (
-                    <img src={wsForm.logo_url} alt="Logo da empresa" className="w-full h-full object-cover" />
+                    <img
+                      src={wsForm.logo_url}
+                      alt="Logo da empresa"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <ShieldCheck className="w-7 h-7" style={{ color: "var(--accent)" }} />
                   )}
@@ -579,14 +645,18 @@ const IntegrationsPage: React.FC = () => {
                     />
                   </label>
                   <p className="text-[11px] mt-1" style={{ color: "var(--ink-3)" }}>
-                    Armazenado no bucket Supabase Storage <span className="font-mono-num">cf-media</span>.
+                    Armazenado no bucket Supabase Storage{" "}
+                    <span className="font-mono-num">cf-media</span>.
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Nome da empresa
                   </label>
                   <input
@@ -597,7 +667,10 @@ const IntegrationsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     CNPJ
                   </label>
                   <input
@@ -609,7 +682,10 @@ const IntegrationsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Rótulo da Chave PIX
                   </label>
                   <input
@@ -624,7 +700,10 @@ const IntegrationsPage: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Lembrar quantos dias antes
                   </label>
                   <input
@@ -632,12 +711,17 @@ const IntegrationsPage: React.FC = () => {
                     min={0}
                     max={30}
                     value={wsForm.auto_remind_days_before ?? 2}
-                    onChange={(e) => setWsForm({ ...wsForm, auto_remind_days_before: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setWsForm({ ...wsForm, auto_remind_days_before: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5" style={{ color: "var(--ink-2)" }}>
+                  <label
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: "var(--ink-2)" }}
+                  >
                     Cobrar após atraso (dias)
                   </label>
                   <input
@@ -645,7 +729,9 @@ const IntegrationsPage: React.FC = () => {
                     min={1}
                     max={60}
                     value={wsForm.auto_remind_days_after ?? 3}
-                    onChange={(e) => setWsForm({ ...wsForm, auto_remind_days_after: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setWsForm({ ...wsForm, auto_remind_days_after: Number(e.target.value) })
+                    }
                     className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
                   />
                 </div>
@@ -655,7 +741,9 @@ const IntegrationsPage: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={wsForm.auto_remind_on_due !== false}
-                      onChange={(e) => setWsForm({ ...wsForm, auto_remind_on_due: e.target.checked })}
+                      onChange={(e) =>
+                        setWsForm({ ...wsForm, auto_remind_on_due: e.target.checked })
+                      }
                       className="w-4 h-4 accent-[var(--accent)]"
                     />
                   </label>
@@ -663,7 +751,11 @@ const IntegrationsPage: React.FC = () => {
               </div>
 
               <div className="flex justify-end">
-                <button type="submit" disabled={savingWs} className="cf-btn-primary px-5 py-2.5 text-sm">
+                <button
+                  type="submit"
+                  disabled={savingWs}
+                  className="cf-btn-primary px-5 py-2.5 text-sm"
+                >
                   {savingWs ? "Salvando..." : "Salvar Empresa"}
                 </button>
               </div>
@@ -675,4 +767,20 @@ const IntegrationsPage: React.FC = () => {
   );
 };
 
-export const Route = createFileRoute("/integracoes")({ ssr: false, head: () => ({ meta: [{title: "Integrações | Connect Finance 2.0"}, {name: "description", content: "Integrações e gestão financeira da sua empresa no Connect Finance 2.0."}, {property: "og:title", content: "Integrações | Connect Finance 2.0"}, {property: "og:description", content: "Integrações e gestão financeira da sua empresa."}, {property: "og:type", content: "website"}, {name: "twitter:card", content: "summary_large_image"}] }), component: IntegrationsPage });
+export const Route = createFileRoute("/integracoes")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Integrações | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Integrações e gestão financeira da sua empresa no Connect Finance 2.0.",
+      },
+      { property: "og:title", content: "Integrações | Connect Finance 2.0" },
+      { property: "og:description", content: "Integrações e gestão financeira da sua empresa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: IntegrationsPage,
+});

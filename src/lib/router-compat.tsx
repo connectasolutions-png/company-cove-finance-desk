@@ -48,20 +48,23 @@ export type NavigateFunction = {
 export function useNavigate(): NavigateFunction {
   const tsNav = tsNavigate();
   const router = useRouter();
-  return useCallback((to: string | number, options?: NavigateOptions) => {
-    if (typeof to === "number") {
-      router.history.go(to);
-      return;
-    }
-    const { pathname, search, hash } = parseTo(to);
-    tsNav({
-      to: pathname,
-      ...(search ? { search: search as never } : {}),
-      ...(hash ? { hash } : {}),
-      ...(options?.state !== undefined ? { state: options.state as never } : {}),
-      ...(options?.replace !== undefined ? { replace: options.replace } : {}),
-    });
-  }, [tsNav, router]) as NavigateFunction;
+  return useCallback(
+    (to: string | number, options?: NavigateOptions) => {
+      if (typeof to === "number") {
+        router.history.go(to);
+        return;
+      }
+      const { pathname, search, hash } = parseTo(to);
+      tsNav({
+        to: pathname,
+        ...(search ? { search: search as never } : {}),
+        ...(hash ? { hash } : {}),
+        ...(options?.state !== undefined ? { state: options.state as never } : {}),
+        ...(options?.replace !== undefined ? { replace: options.replace } : {}),
+      });
+    },
+    [tsNav, router],
+  ) as NavigateFunction;
 }
 
 // ---------- useLocation ----------
@@ -82,14 +85,21 @@ export function useLocation() {
 
 // ---------- useParams ----------
 
-export function useParams<T extends Record<string, string | undefined> = Record<string, string | undefined>>(): T {
+export function useParams<
+  T extends Record<string, string | undefined> = Record<string, string | undefined>,
+>(): T {
   return tsParams({ strict: false } as never) as T;
 }
 
-
 // ---------- useSearchParams ----------
 
-export function useSearchParams(): [URLSearchParams, (init: URLSearchParams | Record<string, string> | ((prev: URLSearchParams) => URLSearchParams), opts?: { replace?: boolean }) => void] {
+export function useSearchParams(): [
+  URLSearchParams,
+  (
+    init: URLSearchParams | Record<string, string> | ((prev: URLSearchParams) => URLSearchParams),
+    opts?: { replace?: boolean },
+  ) => void,
+] {
   const loc = tsLocation();
   const nav = tsNavigate();
   const router = useRouter();
@@ -111,7 +121,9 @@ export function useSearchParams(): [URLSearchParams, (init: URLSearchParams | Re
             ? init
             : new URLSearchParams(init);
       const searchObj: Record<string, string> = {};
-      next.forEach((v, k) => { searchObj[k] = v; });
+      next.forEach((v, k) => {
+        searchObj[k] = v;
+      });
       nav({
         to: live.pathname,
         search: searchObj as never,
@@ -163,7 +175,15 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
 
 // ---------- Navigate ----------
 
-export function Navigate({ to, replace, state }: { to: string; replace?: boolean; state?: unknown }) {
+export function Navigate({
+  to,
+  replace,
+  state,
+}: {
+  to: string;
+  replace?: boolean;
+  state?: unknown;
+}) {
   const { pathname, search, hash } = parseTo(to);
   return (
     <TSNavigate
@@ -193,7 +213,16 @@ export type NavLinkProps = Omit<LinkProps, "className" | "style" | "children"> &
 };
 
 export const NavLink = forwardRef<HTMLAnchorElement, NavLinkProps>(function NavLink(
-  { to, end = false, caseSensitive = false, className, style, children, "aria-current": ariaCurrent = "page", ...rest },
+  {
+    to,
+    end = false,
+    caseSensitive = false,
+    className,
+    style,
+    children,
+    "aria-current": ariaCurrent = "page",
+    ...rest
+  },
   ref,
 ) {
   const router = useRouter();

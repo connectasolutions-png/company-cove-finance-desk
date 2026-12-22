@@ -76,12 +76,7 @@ interface SparklineProps {
   height?: number;
 }
 
-export const Sparkline: React.FC<SparklineProps> = ({
-  points,
-  color,
-  width = 88,
-  height = 28,
-}) => {
+export const Sparkline: React.FC<SparklineProps> = ({ points, color, width = 88, height = 28 }) => {
   const pathRef = useRef<SVGPathElement | null>(null);
   const safePts = points.length >= 2 ? points : [0, 0];
 
@@ -185,10 +180,7 @@ export const EditorialAreaChart: React.FC<EditorialAreaChartProps> = ({ data }) 
   const plotH = H - padT - padB;
 
   const safeData = data.length >= 2 ? data : [...data, ...data];
-  const maxVal = Math.max(
-    10000,
-    ...safeData.map((d) => Math.max(d.incomeCents, d.expenseCents)),
-  );
+  const maxVal = Math.max(10000, ...safeData.map((d) => Math.max(d.incomeCents, d.expenseCents)));
 
   const toCoords = (selector: (d: CashflowPoint) => number) =>
     safeData.map((d, i) => ({
@@ -213,11 +205,7 @@ export const EditorialAreaChart: React.FC<EditorialAreaChartProps> = ({ data }) 
       if (!el) continue;
       const len = el.getTotalLength?.() || 900;
       gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
-      tl.to(
-        el,
-        { strokeDashoffset: 0, duration: q(0.95), ease: MOTION_EASE.archOut },
-        0,
-      );
+      tl.to(el, { strokeDashoffset: 0, duration: q(0.95), ease: MOTION_EASE.archOut }, 0);
     }
     if (areaRef.current) {
       tl.fromTo(

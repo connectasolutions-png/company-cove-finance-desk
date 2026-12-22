@@ -13,7 +13,10 @@ export interface DashboardMetrics {
   activeLeadsCount: number;
 }
 
-export function isChargeOverdue(charge: Pick<Charge, "status" | "due_date">, todayIso = new Date().toISOString().slice(0, 10)): boolean {
+export function isChargeOverdue(
+  charge: Pick<Charge, "status" | "due_date">,
+  todayIso = new Date().toISOString().slice(0, 10),
+): boolean {
   if (charge.status === "overdue") return true;
   if (charge.status === "pending" && charge.due_date && charge.due_date.slice(0, 10) < todayIso) {
     return true;
@@ -93,7 +96,20 @@ export interface MonthlyCashflowPoint {
   netCents: number;
 }
 
-const MONTH_LABELS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const MONTH_LABELS = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
 
 export function computeMonthlyCashflow(
   transactions: FinancialTransaction[],
@@ -165,5 +181,7 @@ export function buildTransactionsCsv(transactions: FinancialTransaction[]): stri
     tx.status,
     (tx.amount_cents / 100).toFixed(2).replace(".", ","),
   ]);
-  return [header.map(escapeCsv).join(";"), ...rows.map((r) => r.map(escapeCsv).join(";"))].join("\n");
+  return [header.map(escapeCsv).join(";"), ...rows.map((r) => r.map(escapeCsv).join(";"))].join(
+    "\n",
+  );
 }

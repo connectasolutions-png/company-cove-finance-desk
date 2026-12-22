@@ -175,9 +175,12 @@ export async function sendPaymentConfirmedWhatsAppOnce(
   if (!phone) return false;
 
   // Claim atômico via RPC no banco (apenas 1 requisição concorrente recebe true)
-  const { data: claimed, error: claimErr } = await admin.rpc("cf_claim_payment_confirmed_whatsapp", {
-    p_charge_id: chargeId,
-  });
+  const { data: claimed, error: claimErr } = await admin.rpc(
+    "cf_claim_payment_confirmed_whatsapp",
+    {
+      p_charge_id: chargeId,
+    },
+  );
 
   let usedRpcClaim = false;
   if (!claimErr) {
@@ -195,7 +198,11 @@ export async function sendPaymentConfirmedWhatsAppOnce(
     if ((count ?? 0) > 0) return false;
   }
 
-  const { data: ws } = await admin.from("cf_workspaces").select("name").eq("id", workspaceId).maybeSingle();
+  const { data: ws } = await admin
+    .from("cf_workspaces")
+    .select("name")
+    .eq("id", workspaceId)
+    .maybeSingle();
   const tpl = String(
     evoCreds.rawRow?.tpl_payment_confirmed ??
       "Obrigado, {{nome}}! Confirmamos o recebimento do seu PIX de {{valor}} referente à cobrança #{{codigo}} em {{empresa}}.",

@@ -33,14 +33,27 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "POST" && action === "bootstrap") {
       const { userId, email, admin } = await requireAuthenticatedUser(req);
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-      const workspaceName = String(body.workspace_name ?? "").trim().slice(0, 80);
+      const workspaceName = String(body.workspace_name ?? "")
+        .trim()
+        .slice(0, 80);
       const displayName = String(body.display_name ?? email.split("@")[0] ?? "Administrador")
         .trim()
         .slice(0, 80);
 
-      const {data,error} = await createUserClient(req).rpc("cf_bootstrap_workspace", {workspace_name:workspaceName,display_name:displayName});
-      if(error) return jsonResponse(req,{data:null,error:"Não foi possível preparar a empresa. Confirme seu e-mail e tente novamente."},400);
-      return jsonResponse(req,{data,error:null},201);
+      const { data, error } = await createUserClient(req).rpc("cf_bootstrap_workspace", {
+        workspace_name: workspaceName,
+        display_name: displayName,
+      });
+      if (error)
+        return jsonResponse(
+          req,
+          {
+            data: null,
+            error: "Não foi possível preparar a empresa. Confirme seu e-mail e tente novamente.",
+          },
+          400,
+        );
+      return jsonResponse(req, { data, error: null }, 201);
     }
 
     // GET — retorna usuário autenticado + workspace
@@ -64,7 +77,9 @@ export async function handleRequest(req: Request): Promise<Response> {
             role: auth.role,
             display_name: auth.displayName,
           },
-          workspace: Object.fromEntries(Object.entries(workspace).filter(([key])=>key!=="webhook_secret")),
+          workspace: Object.fromEntries(
+            Object.entries(workspace).filter(([key]) => key !== "webhook_secret"),
+          ),
         },
         error: null,
       });
@@ -82,20 +97,28 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (typeof body.name === "string" && body.name.trim().length >= 2) {
         patch.name = body.name.trim().slice(0, 80);
       }
-      if (typeof body.document_cnpj === "string") patch.document_cnpj = body.document_cnpj.trim().slice(0, 32);
+      if (typeof body.document_cnpj === "string")
+        patch.document_cnpj = body.document_cnpj.trim().slice(0, 32);
       if (typeof body.phone === "string") patch.phone = body.phone.trim().slice(0, 32);
       if (typeof body.email === "string") patch.email = body.email.trim().slice(0, 120);
       if (typeof body.address === "string") patch.address = body.address.trim().slice(0, 200);
       if (typeof body.logo_url === "string") patch.logo_url = body.logo_url.trim().slice(0, 500);
-      if (typeof body.pix_key_label === "string") patch.pix_key_label = body.pix_key_label.trim().slice(0, 120);
+      if (typeof body.pix_key_label === "string")
+        patch.pix_key_label = body.pix_key_label.trim().slice(0, 120);
       if (body.auto_remind_days_before !== undefined) {
-        patch.auto_remind_days_before = Math.min(30, Math.max(0, Math.round(Number(body.auto_remind_days_before) || 0)));
+        patch.auto_remind_days_before = Math.min(
+          30,
+          Math.max(0, Math.round(Number(body.auto_remind_days_before) || 0)),
+        );
       }
       if (typeof body.auto_remind_on_due === "boolean") {
         patch.auto_remind_on_due = body.auto_remind_on_due;
       }
       if (body.auto_remind_days_after !== undefined) {
-        patch.auto_remind_days_after = Math.min(60, Math.max(0, Math.round(Number(body.auto_remind_days_after) || 0)));
+        patch.auto_remind_days_after = Math.min(
+          60,
+          Math.max(0, Math.round(Number(body.auto_remind_days_after) || 0)),
+        );
       }
 
       const { data: updated, error } = await admin
@@ -106,10 +129,19 @@ export async function handleRequest(req: Request): Promise<Response> {
         .single();
 
       if (error || !updated) {
-        return jsonResponse(req, { data: null, error: "Erro ao atualizar configurações da empresa." }, 500);
+        return jsonResponse(
+          req,
+          { data: null, error: "Erro ao atualizar configurações da empresa." },
+          500,
+        );
       }
 
-      return jsonResponse(req, { data: Object.fromEntries(Object.entries(updated).filter(([key])=>key!=="webhook_secret")), error: null });
+      return jsonResponse(req, {
+        data: Object.fromEntries(
+          Object.entries(updated).filter(([key]) => key !== "webhook_secret"),
+        ),
+        error: null,
+      });
     }
 
     return jsonResponse(req, { data: null, error: "Método não suportado." }, 405);
@@ -117,6 +149,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (err instanceof ResponseError) {
       return jsonResponse(req, { data: null, error: err.message }, err.status);
     }
-    return jsonResponse(req, { data: null, error: "Erro interno no serviço de autenticação." }, 500);
+    return jsonResponse(
+      req,
+      { data: null, error: "Erro interno no serviço de autenticação." },
+      500,
+    );
   }
 }

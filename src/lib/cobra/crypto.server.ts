@@ -35,9 +35,7 @@ function constantTimeEquals(a: string, b: string): boolean {
 
 async function deriveAesKey(domain: string): Promise<CryptoKey> {
   const secret =
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] ??
-    process.env["SUPABASE_SECRET_KEY"] ??
-    "";
+    process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? process.env["SUPABASE_SECRET_KEY"] ?? "";
   if (!secret) {
     throw new Error("Missing runtime service key");
   }
@@ -45,10 +43,7 @@ async function deriveAesKey(domain: string): Promise<CryptoKey> {
     "SHA-256",
     encoder.encode(`CobrarPix:${domain}:v1:${secret}`),
   );
-  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, [
-    "encrypt",
-    "decrypt",
-  ]);
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
 export async function encryptSecret(plaintext: string, domain: string): Promise<string> {
@@ -70,11 +65,7 @@ export async function decryptSecret(ciphertext: string, domain: string): Promise
   const key = await deriveAesKey(domain);
   const iv = new Uint8Array(base64ToBytes(ivB64));
   const data = new Uint8Array(base64ToBytes(dataB64));
-  const decrypted = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv },
-    key,
-    data,
-  );
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
   return decoder.decode(decrypted);
 }
 

@@ -30,7 +30,9 @@ function buildDynamicBillingPrompt(params: {
     String(params.agent.system_prompt || ""),
     "",
     "=== COBRANÇAS E PIX EM ABERTO (DADOS REAIS DO PAINEL) ===",
-    chargesLines.length > 0 ? chargesLines.join("\n") : "Nenhuma cobrança em aberto encontrada para este contato.",
+    chargesLines.length > 0
+      ? chargesLines.join("\n")
+      : "Nenhuma cobrança em aberto encontrada para este contato.",
     "",
     kbLines.length > 0 ? "=== BASE DE CONHECIMENTO ===\n" + kbLines.join("\n") : "",
     "",
@@ -59,10 +61,7 @@ async function runOpenAiTurn(params: {
     body: JSON.stringify({
       model: params.model || "gpt-4o-mini",
       temperature: Number.isFinite(params.temperature) ? params.temperature : 0.35,
-      messages: [
-        { role: "system", content: params.systemPrompt },
-        ...params.history.slice(-12),
-      ],
+      messages: [{ role: "system", content: params.systemPrompt }, ...params.history.slice(-12)],
     }),
     signal: AbortSignal.timeout(25_000),
   });
@@ -113,12 +112,20 @@ export async function handleRequest(req: Request): Promise<Response> {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const message = String(body.message ?? "").trim();
       if (!message) {
-        return jsonResponse(req, { data: null, error: "Digite uma mensagem para testar o agente." }, 400);
+        return jsonResponse(
+          req,
+          { data: null, error: "Digite uma mensagem para testar o agente." },
+          400,
+        );
       }
 
       const [wsRes, agentRes, chargesRes, kbRes] = await Promise.all([
         admin.from("cf_workspaces").select("*").eq("id", auth.workspaceId).single(),
-        admin.from("cf_ai_agent_config").select("*").eq("workspace_id", auth.workspaceId).maybeSingle(),
+        admin
+          .from("cf_ai_agent_config")
+          .select("*")
+          .eq("workspace_id", auth.workspaceId)
+          .maybeSingle(),
         admin
           .from("cf_charges")
           .select("*, cf_clients(name, phone_sanitized)")
@@ -151,7 +158,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         workspace: (wsRes.data ?? {}) as Record<string, unknown>,
         agent: agent as Record<string, unknown>,
         pendingCharges: (chargesRes.data ?? []) as Array<Record<string, unknown>>,
-        knowledge: (kbRes.data ?? []) as Array<{ title: string; category: string; content: string }>,
+        knowledge: (kbRes.data ?? []) as Array<{
+          title: string;
+          category: string;
+          content: string;
+        }>,
       });
 
       const aiResult = await runOpenAiTurn({
@@ -195,7 +206,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const rawEvent = String(payload.event ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const rawEvent = String(payload.event ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
     if (rawEvent && rawEvent !== "messagesupsert") {
       return jsonResponse(req, { data: { ignored: rawEvent }, error: null }, 200);
     }
@@ -211,9 +224,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: { ignored: "group_or_status" }, error: null }, 200);
     }
 
-    const effectiveJid = remoteJid.endsWith("@lid") && key.remoteJidAlt
-      ? String(key.remoteJidAlt)
-      : remoteJid;
+    const effectiveJid =
+      remoteJid.endsWith("@lid") && key.remoteJidAlt ? String(key.remoteJidAlt) : remoteJid;
     const rawPhone = effectiveJid.replace(/@s\.whatsapp\.net$/i, "").replace(/@c\.us$/i, "");
     const phoneCheck = sanitizePhoneNumber(rawPhone);
     if (!phoneCheck.valid || !phoneCheck.sanitized) {
@@ -224,9 +236,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     const incomingText = String(
       msgObj.conversation ??
         (msgObj.extendedTextMessage as Record<string, unknown> | undefined)?.text ??
-        (msgObj.buttonsResponseMessage as Record<string, unknown> | undefined)?.selectedDisplayText ??
+        (msgObj.buttonsResponseMessage as Record<string, unknown> | undefined)
+          ?.selectedDisplayText ??
         (msgObj.listResponseMessage as Record<string, unknown> | undefined)?.title ??
-        (msgObj.templateButtonReplyMessage as Record<string, unknown> | undefined)?.selectedDisplayText ??
+        (msgObj.templateButtonReplyMessage as Record<string, unknown> | undefined)
+          ?.selectedDisplayText ??
         (msgObj.imageMessage as Record<string, unknown> | undefined)?.caption ??
         "",
     ).trim();
@@ -309,7 +323,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     const prevHistory: ChatTurn[] = Array.isArray(sessionRes.data?.messages)
       ? (sessionRes.data.messages as ChatTurn[])
       : [];
-    const nextHistory: ChatTurn[] = [...prevHistory.slice(-11), { role: "user", content: incomingText }];
+    const nextHistory: ChatTurn[] = [
+      ...prevHistory.slice(-11),
+      { role: "user", content: incomingText },
+    ];
 
     const systemPrompt = buildDynamicBillingPrompt({
       workspace: workspace as Record<string, unknown>,
@@ -340,7 +357,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     );
 
     // 04. ACTION — Registra Lead / Retorno no CRM se detectado
-    if (aiResult.extractedLead && agent.auto_create_leads !== false && isNodeEnabled("order-create")) {
+    if (
+      aiResult.extractedLead &&
+      agent.auto_create_leads !== false &&
+      isNodeEnabled("order-create")
+    ) {
       const lead = aiResult.extractedLead;
       const { data: createdLead } = await admin
         .from("cf_leads")
