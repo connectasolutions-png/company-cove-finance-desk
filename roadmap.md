@@ -7,7 +7,14 @@
 - [x] Preparar administração global separada, promoção controlada e auditoria; verificar rejeição de autopromoção.
 - [x] Verificar gravação, leitura, isolamento entre duas empresas, oito páginas, 27 testes, lint e compilação; remover registros temporários.
 - [x] Registrar inventário, relatório e pendências externas, sem iniciar Fase 0.
-- [ ] Proprietário: cadastrar suporteconnectasolutions@gmail.com e confirmar o e-mail para validar o administrador principal e a entrega de e-mails.
+- [x] Administrador principal confirmado: conta autenticada e acesso global verificados na prévia. Entrega real de e-mails não foi exercitada nesta fase.
 - [x] Proprietário confirmou início com banco vazio, sem dados/usuários anteriores ou dados ilustrativos persistidos.
 - [ ] Proprietário: configurar integrações externas e callbacks após publicação; testes reais de pagamentos/WhatsApp não executados nem autorizados nesta etapa.
 - [ ] Validação dependente de interação real: link de recuperação por e-mail e upload privado com arquivo do usuário.
+
+## Fase 0 — Administração e Evolution API
+- [x] Central global com autorização de servidor e políticas, visão geral, empresas, acessos, planos, limites, configurações e histórico.
+- [x] Configuração Evolution segura global e por empresa; estados e auditoria.
+- [x] Ações Evolution 2.x implementadas e testadas com respostas simuladas conforme documentação, sem envios.
+- [ ] Proprietário: informar URL/instância/credenciais reais na tela Evolution e verificar seu servidor; publicar antes de configurar recepção de webhooks.
+- [x] Verificações pontuais: 20 testes relacionados, navegador com administrador e conta comum, gravação temporária/limites/auditoria e revisão de segurança. Registros temporários removidos.

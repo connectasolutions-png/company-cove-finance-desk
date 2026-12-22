@@ -15,12 +15,14 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   Sun,
   Users,
   Kanban,
   X,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { useGlobalAdminAccess } from "./GlobalAdminAccess";
 import { CommandPalette } from "./CommandPalette";
 import {
   animateClipPathPill,
@@ -78,6 +80,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/agenda": "Agenda & Retornos",
   "/automacao": "Automação WhatsApp & Agente IA",
   "/integracoes": "Integrações & Configurações",
+  "/administracao": "Administração",
+  "/administracao/integracoes/evolution": "Administração · Evolution API",
 };
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -94,6 +98,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     dismissToast,
   } = useApp();
 
+  const globalAccess = useGlobalAdminAccess();
+  const navItems = globalAccess.data?.global_admin ? [...NAV_ITEMS, {to:"/administracao", id:"administracao", label:"Administração", shortLabel:"Admin.", icon:ShieldCheck}] : NAV_ITEMS;
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
@@ -108,7 +114,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const mobileSheetRef = useRef<HTMLDivElement | null>(null);
 
   const activeItem =
-    NAV_ITEMS.find((item) =>
+    navItems.find((item) =>
       item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to),
     ) ?? NAV_ITEMS[0];
 
@@ -217,7 +223,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
 
-  const mobilePrimaryItems = NAV_ITEMS.filter((i) => MOBILE_PRIMARY_IDS.includes(i.id));
+  const mobilePrimaryItems = navItems.filter((i) => MOBILE_PRIMARY_IDS.includes(i.id));
 
   return (
     <div
@@ -298,7 +304,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               className="pointer-events-none absolute top-0 left-0 right-0 rounded-[11px] opacity-0 will-change-transform"
               style={{ backgroundColor: "var(--accent)", height: 40 }}
             />
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeItem.id === item.id;
               return (
@@ -586,7 +592,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeItem.id === item.id;
                 return (

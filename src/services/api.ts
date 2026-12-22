@@ -952,6 +952,11 @@ export const api = {
   },
 
   // ── Integrations: Evolution API + Messages ─────────────────────────────────
+  async configureEvolutionWebhook(): Promise<{configured:boolean}> {
+    if (demoModeActive) throw new ApiError("Configure o webhook somente no ambiente real.",400);
+    return invokeEdge("cf-evolution", {method:"POST",query:{action:"configure_webhook"}});
+  },
+
   async getEvolutionConfig(): Promise<EvolutionConfig> {
     if (demoModeActive) return { ...demoStore.evolution, usage: { ...demoStore.evolution.usage } };
     return invokeEdge("cf-evolution", { query: { action: "config" } });

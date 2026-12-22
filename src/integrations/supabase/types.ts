@@ -433,6 +433,8 @@ export type Database = {
           antiban_enabled: boolean
           api_key_ciphertext: string
           api_key_last4: string
+          api_version: string
+          auth_token_ciphertext: string
           auto_on_appointment_reminder: boolean
           auto_on_charge_created: boolean
           auto_on_due_reminder: boolean
@@ -441,15 +443,19 @@ export type Database = {
           base_url: string
           batch_pause_sec: number
           batch_size: number
+          connection_status: string
           daily_limit: number
           dedup_window_hours: number
           delay_max_sec: number
           delay_min_sec: number
           hourly_limit: number
           id: string
+          last_checked_at: string | null
+          last_error: string | null
           quiet_end_hour: number
           quiet_hours_enabled: boolean
           quiet_start_hour: number
+          revision: number
           selected_instance: string
           simulate_typing: boolean
           spintax_enabled: boolean
@@ -459,6 +465,8 @@ export type Database = {
           tpl_overdue_notice: string
           tpl_payment_confirmed: string
           updated_at: string
+          updated_by: string | null
+          webhook_url: string
           workspace_id: string
         }
         ComputedFields: never
@@ -466,6 +474,8 @@ export type Database = {
           antiban_enabled?: boolean
           api_key_ciphertext?: string
           api_key_last4?: string
+          api_version?: string
+          auth_token_ciphertext?: string
           auto_on_appointment_reminder?: boolean
           auto_on_charge_created?: boolean
           auto_on_due_reminder?: boolean
@@ -474,15 +484,19 @@ export type Database = {
           base_url?: string
           batch_pause_sec?: number
           batch_size?: number
+          connection_status?: string
           daily_limit?: number
           dedup_window_hours?: number
           delay_max_sec?: number
           delay_min_sec?: number
           hourly_limit?: number
           id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
           quiet_end_hour?: number
           quiet_hours_enabled?: boolean
           quiet_start_hour?: number
+          revision?: number
           selected_instance?: string
           simulate_typing?: boolean
           spintax_enabled?: boolean
@@ -492,12 +506,16 @@ export type Database = {
           tpl_overdue_notice?: string
           tpl_payment_confirmed?: string
           updated_at?: string
+          updated_by?: string | null
+          webhook_url?: string
           workspace_id: string
         }
         Update: {
           antiban_enabled?: boolean
           api_key_ciphertext?: string
           api_key_last4?: string
+          api_version?: string
+          auth_token_ciphertext?: string
           auto_on_appointment_reminder?: boolean
           auto_on_charge_created?: boolean
           auto_on_due_reminder?: boolean
@@ -506,15 +524,19 @@ export type Database = {
           base_url?: string
           batch_pause_sec?: number
           batch_size?: number
+          connection_status?: string
           daily_limit?: number
           dedup_window_hours?: number
           delay_max_sec?: number
           delay_min_sec?: number
           hourly_limit?: number
           id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
           quiet_end_hour?: number
           quiet_hours_enabled?: boolean
           quiet_start_hour?: number
+          revision?: number
           selected_instance?: string
           simulate_typing?: boolean
           spintax_enabled?: boolean
@@ -524,6 +546,8 @@ export type Database = {
           tpl_overdue_notice?: string
           tpl_payment_confirmed?: string
           updated_at?: string
+          updated_by?: string | null
+          webhook_url?: string
           workspace_id?: string
         }
         Relationships: [
@@ -820,6 +844,111 @@ export type Database = {
         }
         Relationships: []
       }
+      cf_platform_evolution_config: {
+        Row: {
+          api_key_ciphertext: string
+          api_version: string
+          auth_token_ciphertext: string
+          base_url: string
+          connection_status: string
+          id: string
+          last_checked_at: string | null
+          last_error: string | null
+          revision: number
+          selected_instance: string
+          updated_at: string
+          updated_by: string | null
+          webhook_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          api_key_ciphertext?: string
+          api_version?: string
+          auth_token_ciphertext?: string
+          base_url?: string
+          connection_status?: string
+          id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
+          revision?: number
+          selected_instance?: string
+          updated_at?: string
+          updated_by?: string | null
+          webhook_url?: string
+        }
+        Update: {
+          api_key_ciphertext?: string
+          api_version?: string
+          auth_token_ciphertext?: string
+          base_url?: string
+          connection_status?: string
+          id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
+          revision?: number
+          selected_instance?: string
+          updated_at?: string
+          updated_by?: string | null
+          webhook_url?: string
+        }
+        Relationships: []
+      }
+      cf_platform_plans: {
+        Row: {
+          active: boolean
+          client_limit: number | null
+          created_at: string
+          id: string
+          member_limit: number | null
+          monthly_message_limit: number | null
+          monthly_price_cents: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          client_limit?: number | null
+          created_at?: string
+          id?: string
+          member_limit?: number | null
+          monthly_message_limit?: number | null
+          monthly_price_cents?: number
+          name: string
+        }
+        Update: {
+          active?: boolean
+          client_limit?: number | null
+          created_at?: string
+          id?: string
+          member_limit?: number | null
+          monthly_message_limit?: number | null
+          monthly_price_cents?: number
+          name?: string
+        }
+        Relationships: []
+      }
+      cf_platform_settings: {
+        Row: {
+          id: string
+          platform_notice: string
+          support_email: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          platform_notice?: string
+          support_email?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          platform_notice?: string
+          support_email?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cf_transactions: {
         Row: {
           amount_cents: number
@@ -979,6 +1108,52 @@ export type Database = {
           },
         ]
       }
+      cf_workspace_subscriptions: {
+        Row: {
+          ends_at: string | null
+          id: string
+          plan_id: string
+          starts_at: string
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at?: string | null
+          id?: string
+          plan_id: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          ends_at?: string | null
+          id?: string
+          plan_id?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cf_workspace_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "cf_platform_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cf_workspace_subscriptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "cf_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cf_workspaces: {
         Row: {
           address: string
@@ -1097,6 +1272,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cf_admin_company_usage: { Args: { company: string }; Returns: Json }
+      cf_admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       cf_apply_mp_payment_status: {
         Args: {
           p_amount_cents?: number

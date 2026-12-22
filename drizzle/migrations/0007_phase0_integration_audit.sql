@@ -1,0 +1,5 @@
+ALTER TABLE public.cf_evolution_config ADD COLUMN updated_by uuid; ALTER TABLE public.cf_platform_evolution_config ADD COLUMN updated_by uuid;
+CREATE FUNCTION public.cf_phase0_integration_audit() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN INSERT INTO public.cf_platform_audit_logs(actor_user_id,action,details) VALUES(NEW.updated_by,'evolution.'||lower(TG_OP),jsonb_build_object('scope',TG_TABLE_NAME,'workspace_id',to_jsonb(NEW)->>'workspace_id','status',NEW.connection_status)); RETURN NEW; END; $$;
+REVOKE ALL ON FUNCTION public.cf_phase0_integration_audit() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER cf_evolution_phase0_audit AFTER INSERT OR UPDATE ON public.cf_evolution_config FOR EACH ROW EXECUTE FUNCTION public.cf_phase0_integration_audit();
+CREATE TRIGGER cf_platform_evolution_audit AFTER INSERT OR UPDATE ON public.cf_platform_evolution_config FOR EACH ROW EXECUTE FUNCTION public.cf_phase0_integration_audit();

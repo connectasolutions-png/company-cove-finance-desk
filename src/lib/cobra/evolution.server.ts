@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { decryptSecret } from "./crypto.server";
+import { openIntegration } from "./integration-secrets.server";
 import {
   clampAntiBanSettings,
   computeTypingDelayMs,
@@ -28,8 +28,8 @@ export async function loadEvolutionCredentials(
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  if (!data || !data.base_url || !data.api_key_ciphertext) return null;
-  const apiKey = await decryptSecret(String(data.api_key_ciphertext), "evolution");
+  if (!data || !data.base_url || !(data.auth_token_ciphertext || data.api_key_ciphertext)) return null;
+  const apiKey = await openIntegration(String(data.auth_token_ciphertext || data.api_key_ciphertext));
   if (!apiKey) return null;
 
   return {
@@ -89,12 +89,12 @@ export async function listEvolutionInstances(
   }
   const resp = await fetch(`${urlCheck.normalized}/instance/fetchInstances`, {
     method: "GET",
+    redirect: "error",
     headers: { apikey: apiKey, Accept: "application/json" },
     signal: AbortSignal.timeout(12_000),
   });
   if (!resp.ok) {
-    const errText = await resp.text().catch(() => "");
-    throw new Error(`Evolution API retornou HTTP ${resp.status}: ${errText.slice(0, 120)}`);
+    throw new Error(`Evolution API retornou HTTP ${resp.status}. Verifique as credenciais e a instância.`);
   }
   const rawJson = await resp.json();
   const rawList = Array.isArray(rawJson)

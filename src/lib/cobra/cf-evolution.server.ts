@@ -1,5 +1,5 @@
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
-import { encryptSecret, maskLast4 } from "./crypto.server";
+import { sealIntegration } from "./integration-secrets.server";
 import {
   dispatchEvolutionMessage,
   getEvolutionQuotaUsage,
@@ -32,6 +32,13 @@ export async function handleRequest(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const action = url.searchParams.get("action") ?? "";
 
+    if (req.method === "POST" && action === "configure_webhook") {
+      const { installEvolutionWebhook } = await import("./evolution-webhook-setup.server");
+      const data = await installEvolutionWebhook(admin, auth.workspaceId);
+      const logged = await admin.from("cf_platform_audit_logs").insert({actor_user_id:auth.userId,action:"evolution.webhook_configured",details:{workspace_id:auth.workspaceId}});
+      if (logged.error) throw new ResponseError("Webhook configurado, mas não foi possível registrar o histórico.",500);
+      return jsonResponse(req,{data,error:null});
+    }
     // =========================================================================
     // GET ?action=config — retorna config Evolution + Anti-Ban + cotas ao vivo
     // =========================================================================
@@ -44,7 +51,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           .maybeSingle(),
         admin
           .from("cf_workspaces")
-          .select("slug, webhook_secret")
+          .select("slug")
           .eq("id", auth.workspaceId)
           .maybeSingle(),
         getEvolutionQuotaUsage(admin, auth.workspaceId),
@@ -55,7 +62,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         data: {
           base_url: cfg?.base_url ?? "",
           has_api_key: Boolean(cfg?.api_key_ciphertext),
-          api_key_masked: maskLast4(cfg?.api_key_last4),
+          api_key_masked: cfg?.api_key_ciphertext ? "Configurada" : "",
           selected_instance: cfg?.selected_instance ?? "",
           auto_on_charge_created: cfg?.auto_on_charge_created !== false,
           auto_on_due_reminder: cfg?.auto_on_due_reminder !== false,
@@ -69,7 +76,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           tpl_appointment_reminder: normalizeTemplateNewlines(cfg?.tpl_appointment_reminder ?? ""),
           ...safeSettings,
           webhook_url: ws?.slug
-            ? `${new URL(req.url).origin}/api/public/cf-webhook-evo?tenant=${encodeURIComponent(ws.slug)}&secret=${encodeURIComponent(ws.webhook_secret)}`
+            ? `${new URL(req.url).origin}/api/public/cf-webhook-evo?tenant=${encodeURIComponent(ws.slug)}`
             : "",
           usage: {
             sent_last_hour: usage.sentLastHour,
@@ -88,7 +95,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const { data: existing } = await admin
         .from("cf_evolution_config")
-        .select("base_url, api_key_ciphertext, api_key_last4")
+        .select("base_url, api_key_ciphertext, api_key_last4, revision")
         .eq("workspace_id", auth.workspaceId)
         .maybeSingle();
 
@@ -105,8 +112,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       let apiKeyCipher = existing?.api_key_ciphertext ?? "";
       let apiKeyLast4 = existing?.api_key_last4 ?? "";
       if (rawKey.length > 0) {
-        apiKeyCipher = await encryptSecret(rawKey, "evolution");
-        apiKeyLast4 = rawKey.slice(-4);
+        apiKeyCipher = await sealIntegration(rawKey);
+        apiKeyLast4 = "";
       }
 
       const safeAntiBan = clampAntiBanSettings(body as Partial<AntiBanSettings>);
@@ -114,6 +121,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       const { error } = await admin.from("cf_evolution_config").upsert(
         {
           workspace_id: auth.workspaceId,
+          updated_by: auth.userId,
+          revision: Number(existing?.revision ?? 0) + 1,
+          connection_status: "not_verified",
+          last_checked_at: null,
+          last_error: null,
           base_url: baseUrl,
           api_key_ciphertext: apiKeyCipher,
           api_key_last4: apiKeyLast4,
@@ -160,7 +172,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         data: {
           saved: true,
           has_api_key: Boolean(apiKeyCipher),
-          api_key_masked: maskLast4(apiKeyLast4),
+          api_key_masked: apiKeyCipher ? "Configurada" : "",
           ...safeAntiBan,
           usage: { sent_last_hour: usage.sentLastHour, sent_today: usage.sentToday },
         },
@@ -356,7 +368,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     return jsonResponse(
       req,
-      { data: null, error: err instanceof Error ? err.message : "Erro interno Evolution API." },
+      { data: null, error: "Não foi possível concluir a operação Evolution API." },
       500,
     );
   }

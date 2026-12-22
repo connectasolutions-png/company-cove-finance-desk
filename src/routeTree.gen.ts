@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdministracaoRouteImport } from './routes/administracao'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AutomacaoRouteImport } from './routes/automacao'
 import { Route as ClientesRouteImport } from './routes/clientes'
@@ -18,17 +19,25 @@ import { Route as CrmRouteImport } from './routes/crm'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
+import { Route as ApiCfAdminRouteImport } from './routes/api.cf-admin'
 import { Route as ApiCfApiRouteImport } from './routes/api.cf-api'
 import { Route as ApiCfAuthRouteImport } from './routes/api.cf-auth'
 import { Route as ApiCfEvolutionRouteImport } from './routes/api.cf-evolution'
 import { Route as ApiCfPixRouteImport } from './routes/api.cf-pix'
 import { Route as ApiCfUploadRouteImport } from './routes/api.cf-upload'
+import { Route as AdministracaoIntegracoesEvolutionRouteImport } from './routes/administracao.integracoes.evolution'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdministracaoRoute = AdministracaoRouteImport.update({
+  id: '/administracao',
+  path: '/administracao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgendaRoute = AgendaRouteImport.update({
@@ -71,6 +80,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdministracaoIndexRoute = AdministracaoIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdministracaoRoute,
+} as any)
+const ApiCfAdminRoute = ApiCfAdminRouteImport.update({
+  id: '/api/cf-admin',
+  path: '/api/cf-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCfApiRoute = ApiCfApiRouteImport.update({
   id: '/api/cf-api',
   path: '/api/cf-api',
@@ -96,6 +115,12 @@ const ApiCfUploadRoute = ApiCfUploadRouteImport.update({
   path: '/api/cf-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdministracaoIntegracoesEvolutionRoute =
+  AdministracaoIntegracoesEvolutionRouteImport.update({
+    id: '/integracoes/evolution',
+    path: '/integracoes/evolution',
+    getParentRoute: () => AdministracaoRoute,
+  } as any)
 const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
   id: '/api/public/cf-webhook-evo',
   path: '/api/public/cf-webhook-evo',
@@ -109,6 +134,7 @@ const ApiPublicCfWebhookMpRoute = ApiPublicCfWebhookMpRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
@@ -117,11 +143,14 @@ export interface FileRoutesByFullPath {
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
   '/api/cf-pix': typeof ApiCfPixRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/administracao/': typeof AdministracaoIndexRoute
+  '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
@@ -135,17 +164,21 @@ export interface FileRoutesByTo {
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
   '/api/cf-pix': typeof ApiCfPixRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/administracao': typeof AdministracaoIndexRoute
+  '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
@@ -154,11 +187,14 @@ export interface FileRoutesById {
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
   '/api/cf-pix': typeof ApiCfPixRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/administracao/': typeof AdministracaoIndexRoute
+  '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
@@ -166,6 +202,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/administracao'
     | '/agenda'
     | '/automacao'
     | '/clientes'
@@ -174,11 +211,14 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/integracoes'
     | '/reset-password'
+    | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
     | '/api/cf-evolution'
     | '/api/cf-pix'
     | '/api/cf-upload'
+    | '/administracao/'
+    | '/administracao/integracoes/evolution'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
   fileRoutesByTo: FileRoutesByTo
@@ -192,16 +232,20 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/integracoes'
     | '/reset-password'
+    | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
     | '/api/cf-evolution'
     | '/api/cf-pix'
     | '/api/cf-upload'
+    | '/administracao'
+    | '/administracao/integracoes/evolution'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
   id:
     | '__root__'
     | '/'
+    | '/administracao'
     | '/agenda'
     | '/automacao'
     | '/clientes'
@@ -210,17 +254,21 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/integracoes'
     | '/reset-password'
+    | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
     | '/api/cf-evolution'
     | '/api/cf-pix'
     | '/api/cf-upload'
+    | '/administracao/'
+    | '/administracao/integracoes/evolution'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdministracaoRoute: typeof AdministracaoRouteWithChildren
   AgendaRoute: typeof AgendaRoute
   AutomacaoRoute: typeof AutomacaoRoute
   ClientesRoute: typeof ClientesRoute
@@ -229,6 +277,7 @@ export interface RootRouteChildren {
   FinanceiroRoute: typeof FinanceiroRoute
   IntegracoesRoute: typeof IntegracoesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiCfAdminRoute: typeof ApiCfAdminRoute
   ApiCfApiRoute: typeof ApiCfApiRoute
   ApiCfAuthRoute: typeof ApiCfAuthRoute
   ApiCfEvolutionRoute: typeof ApiCfEvolutionRoute
@@ -245,6 +294,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/administracao': {
+      id: '/administracao'
+      path: '/administracao'
+      fullPath: '/administracao'
+      preLoaderRoute: typeof AdministracaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agenda': {
@@ -303,6 +359,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/administracao/': {
+      id: '/administracao/'
+      path: '/'
+      fullPath: '/administracao/'
+      preLoaderRoute: typeof AdministracaoIndexRouteImport
+      parentRoute: typeof AdministracaoRoute
+    }
+    '/api/cf-admin': {
+      id: '/api/cf-admin'
+      path: '/api/cf-admin'
+      fullPath: '/api/cf-admin'
+      preLoaderRoute: typeof ApiCfAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cf-api': {
       id: '/api/cf-api'
       path: '/api/cf-api'
@@ -338,6 +408,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCfUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/administracao/integracoes/evolution': {
+      id: '/administracao/integracoes/evolution'
+      path: '/integracoes/evolution'
+      fullPath: '/administracao/integracoes/evolution'
+      preLoaderRoute: typeof AdministracaoIntegracoesEvolutionRouteImport
+      parentRoute: typeof AdministracaoRoute
+    }
     '/api/public/cf-webhook-evo': {
       id: '/api/public/cf-webhook-evo'
       path: '/api/public/cf-webhook-evo'
@@ -355,8 +432,24 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdministracaoRouteChildren {
+  AdministracaoIndexRoute: typeof AdministracaoIndexRoute
+  AdministracaoIntegracoesEvolutionRoute: typeof AdministracaoIntegracoesEvolutionRoute
+}
+
+const AdministracaoRouteChildren: AdministracaoRouteChildren = {
+  AdministracaoIndexRoute: AdministracaoIndexRoute,
+  AdministracaoIntegracoesEvolutionRoute:
+    AdministracaoIntegracoesEvolutionRoute,
+}
+
+const AdministracaoRouteWithChildren = AdministracaoRoute._addFileChildren(
+  AdministracaoRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdministracaoRoute: AdministracaoRouteWithChildren,
   AgendaRoute: AgendaRoute,
   AutomacaoRoute: AutomacaoRoute,
   ClientesRoute: ClientesRoute,
@@ -365,6 +458,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinanceiroRoute: FinanceiroRoute,
   IntegracoesRoute: IntegracoesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiCfAdminRoute: ApiCfAdminRoute,
   ApiCfApiRoute: ApiCfApiRoute,
   ApiCfAuthRoute: ApiCfAuthRoute,
   ApiCfEvolutionRoute: ApiCfEvolutionRoute,

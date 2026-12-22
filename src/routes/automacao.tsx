@@ -1356,11 +1356,14 @@ const AutomationPage: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => copyText(evoConfig.webhook_url, "URL Webhook Evolution")}
+                      onClick={() => {
+                        if (!window.confirm("Configurar o webhook Evolution desta empresa no servidor? A recepção requer o aplicativo publicado.")) return;
+                        void api.configureEvolutionWebhook().then(() => notify("Webhook configurado no servidor. A recepção requer publicação.","good")).catch(err => notify(err instanceof Error ? err.message : "Não foi possível configurar o webhook.","bad"));
+                      }}
                       className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Copiar Webhook
+                      Configurar webhook no servidor
                     </button>
                     <label className="cf-card-subtle px-3 py-2 flex items-center gap-2 text-xs font-semibold cursor-pointer">
                       <input

@@ -34,3 +34,7 @@ use the editor.
 - Original screens are file routes, with the shared authenticated shell in __root; retain the source's UI and modules.
 - Retain the existing raw JSON REST protocol under /api/cf-* for custom HTTP status/headers; external callbacks live under /api/public and verify their callers. Server-only code lives in src/lib/cobra/*.server.ts.
 - Preserve strictNullChecks while allowing the source's indexed records and optional object shapes to avoid unnecessary rewrites during import.
+
+## Global administration
+- Keep platform administration in /administracao and /api/cf-admin; validate a confirmed caller and user_roles with the caller client before privileged work, because company roles never grant platform privileges.
+- Encrypt new Evolution credentials with CF_INTEGRATION_ENCRYPTION_KEY in server-only helpers, with legacy decrypt support; return only configured flags, never credential fragments.

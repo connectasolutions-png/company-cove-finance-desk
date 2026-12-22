@@ -564,7 +564,7 @@ const IntegrationsPage: React.FC = () => {
                 <div className="cf-card-subtle p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold" style={{ color: "var(--ink-3)" }}>
-                      URL Webhook Evolution (evento MESSAGES_UPSERT para o Agente IA)
+                      Webhook Evolution · referência pública (autenticação configurada no servidor)
                     </p>
                     <p
                       className="font-mono-num text-xs truncate mt-0.5"
@@ -575,11 +575,14 @@ const IntegrationsPage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => copyUrl(evoConfig.webhook_url, "URL Webhook Evolution")}
+                    onClick={() => {
+                      if (!window.confirm("Configurar no servidor Evolution o webhook desta empresa? Publique o aplicativo antes de receber eventos.")) return;
+                      void api.configureEvolutionWebhook().then(() => notify("Webhook configurado no servidor. A recepção depende do aplicativo publicado.","good")).catch(err => notify(err instanceof Error ? err.message : "Não foi possível configurar o webhook.","bad"));
+                    }}
                     className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0"
                   >
-                    <Copy className="w-3.5 h-3.5" />
-                    Copiar URL
+                    <Wifi className="w-3.5 h-3.5" />
+                    Configurar webhook no servidor
                   </button>
                 </div>
               )}
