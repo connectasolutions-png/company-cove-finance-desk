@@ -25,6 +25,7 @@ import { useApp } from "../context/AppContext";
 import { PixChargeModal } from "../components/PixChargeModal";
 import { AnimatedCounter } from "../components/EditorialMotion";
 import { DonutChart, MiniBarChart, MiniLineChart, ProgressBar } from "../components/DashboardCharts";
+import { DashboardIntelStrip } from "../components/intelligence/DashboardIntelStrip";
 import type { Charge, Client, FinancialTransaction, Lead, MessageLog } from "../types";
 import { isChargeOverdue } from "../utils/finance";
 import {
@@ -346,6 +347,9 @@ const DashboardPage: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* Inteligência financeira (Fase 6) */}
+      <DashboardIntelStrip from={range.startIso} to={range.endIso} />
 
       {/* Indicadores principais */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

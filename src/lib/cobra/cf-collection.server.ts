@@ -140,6 +140,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleAiInsights } = await import("./advanced/ai-insights.server");
         return await handleAiInsights(advCtx);
       }
+      if (sub === "intelligence") {
+        const { handleIntelligence } = await import("./advanced/intelligence/index.server");
+        return await handleIntelligence(advCtx);
+      }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
 

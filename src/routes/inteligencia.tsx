@@ -4,6 +4,24 @@ import { Lightbulb, RefreshCw, Send, Sparkles } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { advancedApi, type AiPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
+import { AnalyticsPanel } from "@/components/intelligence/AnalyticsPanel";
+import { AssistantPanel } from "@/components/intelligence/AssistantPanel";
+import { ForecastPanel } from "@/components/intelligence/ForecastPanel";
+import { RiskPanel } from "@/components/intelligence/RiskPanel";
+import { AlertsPanel } from "@/components/intelligence/AlertsPanel";
+import { ReportsPanel } from "@/components/intelligence/ReportsPanel";
+import { ProviderPanel } from "@/components/intelligence/ProviderPanel";
+
+const INTEL_TABS = [
+  { key: "analytics", label: "Dashboard analítico" },
+  { key: "assistant", label: "Assistente IA" },
+  { key: "forecast", label: "Previsão de caixa" },
+  { key: "risk", label: "Risco de inadimplência" },
+  { key: "alerts", label: "Alertas" },
+  { key: "reports", label: "Relatórios inteligentes" },
+  { key: "provider", label: "Provedor de IA" },
+  { key: "insights", label: "Análises consultivas" },
+] as const;
 
 const SEVERITY_COLOR: Record<string, string> = {
   info: "var(--info)",
@@ -25,6 +43,7 @@ function AiPage() {
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [tab, setTab] = useState<(typeof INTEL_TABS)[number]["key"]>("analytics");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,6 +96,33 @@ function AiPage() {
         }
       />
 
+      <div className="cf-card p-2 flex flex-wrap gap-1.5">
+        {INTEL_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className="px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
+            style={{
+              backgroundColor: tab === t.key ? "var(--accent)" : "transparent",
+              color: tab === t.key ? "#fff" : "var(--ink-2)",
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "analytics" ? <AnalyticsPanel /> : null}
+      {tab === "assistant" ? <AssistantPanel /> : null}
+      {tab === "forecast" ? <ForecastPanel /> : null}
+      {tab === "risk" ? <RiskPanel /> : null}
+      {tab === "alerts" ? <AlertsPanel /> : null}
+      {tab === "reports" ? <ReportsPanel /> : null}
+      {tab === "provider" ? <ProviderPanel /> : null}
+
+      {tab === "insights" ? (
+      <>
       <div className="cf-card p-4 flex flex-wrap items-end gap-3 text-xs">
         <label className="block space-y-1">
           <span style={{ color: "var(--ink-2)" }}>De</span>
@@ -195,6 +241,8 @@ function AiPage() {
           </section>
         </>
       )}
+      </>
+      ) : null}
     </div>
   );
 }

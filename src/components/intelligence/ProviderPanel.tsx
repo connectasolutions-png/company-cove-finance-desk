@@ -1,0 +1,128 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { KeyRound, ShieldCheck } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import { advancedApi, type IntelProviderConfig } from "@/services/advanced";
+
+export const ProviderPanel: React.FC = () => {
+  const { notify } = useApp();
+  const [config, setConfig] = useState<IntelProviderConfig | null>(null);
+  const [used, setUsed] = useState(0);
+  const [apiKey, setApiKey] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await advancedApi.intelligence.provider();
+      setConfig(res.config);
+      setUsed(res.monthly_used);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao carregar configuração de IA.", "bad");
+    } finally {
+      setLoading(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function save(patch: Record<string, unknown>) {
+    setSaving(true);
+    try {
+      const res = await advancedApi.intelligence.saveProvider(patch);
+      setConfig(res.config);
+      setApiKey("");
+      notify("Configuração de IA salva.", "good");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao salvar configuração.", "bad");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !config) {
+    return <div className="cf-card p-6 text-sm" style={{ color: "var(--ink-3)" }}>Carregando configuração de IA...</div>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <section className="cf-card p-5 space-y-3 text-xs">
+        <div className="flex items-center gap-2">
+          <KeyRound className="w-4 h-4" style={{ color: "var(--accent)" }} />
+          <h2 className="font-display text-base font-bold">Provedor de IA (somente servidor)</h2>
+        </div>
+        <p style={{ color: "var(--ink-2)" }}>
+          A chave é criptografada no backend e nunca é enviada ao navegador. Com a IA desativada, todos os
+          módulos financeiros e as análises determinísticas continuam funcionando normalmente.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Provedor</span>
+            <select
+              value={config.provider}
+              onChange={(e) => setConfig({ ...config, provider: e.target.value as IntelProviderConfig["provider"] })}
+              className="cf-input px-2 py-1.5 block w-full"
+            >
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="anthropic">Anthropic</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Modelo</span>
+            <input value={config.model} onChange={(e) => setConfig({ ...config, model: e.target.value })} className="cf-input px-2 py-1.5 block w-full" />
+          </label>
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Chave de API {config.has_key ? `(salva ••••${config.api_key_last4})` : "(não configurada)"}</span>
+            <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Informe para substituir a chave" className="cf-input px-2 py-1.5 block w-full" />
+          </label>
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Limite mensal de requisições</span>
+            <input type="number" min={0} max={100000} value={config.monthly_request_limit} onChange={(e) => setConfig({ ...config, monthly_request_limit: Number(e.target.value) })} className="cf-input px-2 py-1.5 block w-full" />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save({ ...config, api_key: apiKey || undefined })}
+            className="cf-btn-primary px-3 py-2 disabled:opacity-60"
+          >
+            {saving ? "Salvando..." : "Salvar configuração"}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save({ ...config, enabled: !config.enabled })}
+            className="cf-btn-secondary px-3 py-2 disabled:opacity-60"
+          >
+            {config.enabled ? "Desativar IA" : "Ativar IA"}
+          </button>
+          {config.has_key ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void save({ ...config, clear_key: true })}
+              className="cf-btn-secondary px-3 py-2 disabled:opacity-60"
+            >
+              Remover chave
+            </button>
+          ) : null}
+        </div>
+        <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+          Status: <strong>{config.enabled ? "IA ativada" : "IA desativada"}</strong> · Uso no mês: {used} de {config.monthly_request_limit} requisições.
+        </p>
+      </section>
+
+      <section className="cf-card p-4 flex items-start gap-2 text-[11px]" style={{ color: "var(--ink-3)" }}>
+        <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: "var(--good)" }} />
+        <span>
+          As respostas do assistente são calculadas no servidor com dados da própria empresa. Nenhum dado
+          pessoal desnecessário é enviado ao provedor e nenhuma empresa acessa dados de outra.
+        </span>
+      </section>
+    </div>
+  );
+};

@@ -654,4 +654,179 @@ export const advancedApi = {
       }),
     history: () => request<Array<Record<string, unknown>>>("ai", { query: { action: "history" } }),
   },
+
+  intelligence: {
+    analytics: (params: { from: string; to: string; client_id?: string; category?: string; status?: string }) =>
+      request<IntelAnalytics>("intelligence", { query: { section: "analytics", ...params } }),
+    forecast: () => request<IntelForecast>("intelligence", { query: { section: "forecast" } }),
+    risk: () => request<IntelRiskPayload>("intelligence", { query: { section: "risk" } }),
+    saveRiskSettings: (payload: { attention_score: number; high_score: number }) =>
+      request<{ attention_score: number; high_score: number }>("intelligence", {
+        method: "POST",
+        query: { section: "risk-settings" },
+        body: payload,
+      }),
+    alerts: (status = "active") =>
+      request<IntelAlert[]>("intelligence", { query: { section: "alerts", status } }),
+    syncAlerts: () =>
+      request<{ generated: number }>("intelligence", {
+        method: "POST",
+        query: { section: "alerts-sync" },
+        body: {},
+      }),
+    alertAction: (alert_id: string, action: "read" | "archive" | "restore") =>
+      request<{ updated: boolean }>("intelligence", {
+        method: "POST",
+        query: { section: "alerts", action },
+        body: { alert_id },
+      }),
+    ask: (question: string) =>
+      request<IntelAnswer>("intelligence", {
+        method: "POST",
+        query: { section: "assistant" },
+        body: { question },
+      }),
+    assistantHistory: () =>
+      request<Array<Record<string, unknown>>>("intelligence", { query: { section: "assistant" } }),
+    report: (kind: string, from: string, to: string) =>
+      request<IntelReport>("intelligence", { query: { section: "reports", kind, from, to } }),
+    provider: () =>
+      request<{ config: IntelProviderConfig; monthly_used: number }>("intelligence", {
+        query: { section: "provider" },
+      }),
+    saveProvider: (payload: Record<string, unknown>) =>
+      request<{ config: IntelProviderConfig }>("intelligence", {
+        method: "POST",
+        query: { section: "provider" },
+        body: payload,
+      }),
+    usage: () =>
+      request<Array<Record<string, unknown>>>("intelligence", { query: { section: "usage" } }),
+  },
 };
+
+// ── Tipos da Fase 6 (Inteligência Financeira) ────────────────────────────────
+export interface IntelAnalytics {
+  period: { from: string; to: string };
+  kpis: {
+    revenue_received_cents: number;
+    revenue_forecast_cents: number;
+    expenses_cents: number;
+    operating_result_cents: number;
+    delinquency_rate_pct: number;
+    mrr_cents: number;
+    mrr_evolution: Array<{ month: string; label: string; mrr_cents: number }>;
+    average_ticket_cents: number;
+    recovery_rate_pct: number;
+    active_contracts: number;
+    cancelled_contracts: number;
+    growth_trend_pct: number;
+  };
+  revenue_evolution: Array<{
+    month: string;
+    label: string;
+    received_cents: number;
+    forecast_cents: number;
+    expenses_cents: number;
+    result_cents: number;
+  }>;
+  top_clients: Array<{ client_id: string; name: string; billed_cents: number; paid_cents: number; open_cents: number }>;
+  comparison: { current_received_cents: number; previous_received_cents: number; delta_pct: number | null };
+  empty: boolean;
+}
+
+export interface IntelForecast {
+  generated_at: string;
+  today: string;
+  current_balance_cents: number;
+  confidence: "low" | "medium" | "high";
+  confidence_reason: string;
+  historical_late_rate_pct: number;
+  historical_avg_delay_days: number;
+  horizons: Array<{
+    days: 30 | 60 | 90;
+    from: string;
+    to: string;
+    scenarios: Record<
+      "conservative" | "probable" | "optimistic",
+      { label: string; inflow_cents: number; outflow_cents: number; net_cents: number; projected_balance_cents: number }
+    >;
+    commitments_cents: number;
+    at_risk_cents: number;
+    assumptions: string[];
+  }>;
+  disclaimer: string;
+}
+
+export interface IntelRiskClient {
+  client_id: string;
+  client_name: string;
+  level: "low" | "attention" | "high";
+  level_label: string;
+  score: number;
+  charges_total: number;
+  overdue_count: number;
+  overdue_cents: number;
+  late_paid_count: number;
+  avg_delay_days: number;
+  max_delay_days: number;
+  agreements_total: number;
+  agreements_approved: number;
+  agreements_broken: number;
+  payment_behavior: string;
+  trend: "improving" | "stable" | "worsening";
+  explanation: string[];
+}
+
+export interface IntelRiskPayload {
+  settings: { attention_score: number; high_score: number };
+  clients: IntelRiskClient[];
+}
+
+export interface IntelAlert {
+  id: string;
+  kind: string;
+  severity: "info" | "warn" | "critical" | "good";
+  title: string;
+  reason: string;
+  impact_cents: number;
+  period_start: string | null;
+  period_end: string | null;
+  recommendation: string;
+  status: "active" | "read" | "archived";
+  last_seen_at: string;
+}
+
+export interface IntelAnswer {
+  intent: string;
+  question: string;
+  answer: string;
+  criteria: string;
+  period: { from: string; to: string };
+  kind: "realized" | "forecast" | "estimated" | "mixed";
+  tables: Array<{ title: string; columns: string[]; rows: Array<Array<string | number>> }>;
+  chart: { type: "bar" | "line"; label: string; points: Array<{ label: string; value: number }> } | null;
+  insufficient_data: boolean;
+  generated_at: string;
+}
+
+export interface IntelReport {
+  kind: string;
+  title: string;
+  period: { from: string; to: string };
+  generated_at: string;
+  summary: string;
+  sections: Array<{ heading: string; lines: string[] }>;
+  rows: Array<Record<string, string | number>>;
+  columns: string[];
+}
+
+export interface IntelProviderConfig {
+  enabled: boolean;
+  provider: "openai" | "gemini" | "anthropic";
+  model: string;
+  api_key_last4: string;
+  monthly_request_limit: number;
+  cache_ttl_minutes: number;
+  has_key: boolean;
+}
