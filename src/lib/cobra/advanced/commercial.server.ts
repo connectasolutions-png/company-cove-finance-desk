@@ -238,6 +238,15 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
         .eq("id", row.id)
         .select("*")
         .single();
+      await admin.from("cf_domain_verification_logs").insert({
+        scope: "workspace",
+        domain: String(row.domain),
+        workspace_id: workspaceId,
+        check_type: "dns_txt",
+        success: verified,
+        detail: errorText || "Registro TXT confirmado.",
+        checked_by: auth.userId,
+      });
       return jsonResponse(req, { data: updated, error: null });
     }
     const domain = sanitizeDomain(body.domain);

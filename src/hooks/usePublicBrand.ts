@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 
 export interface PublicBrand {
-  partner_id: string;
+  /** Etapa 29 — origem da marca resolvida pelo Host: parceiro ou empresa cliente. */
+  scope?: "partner" | "workspace";
+  partner_id: string | null;
+  workspace_id?: string | null;
   commercial_name: string;
   logo_url: string;
   favicon_url: string;
@@ -48,6 +51,9 @@ export function usePublicBrand() {
         if (b.favicon_url) {
           const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
           if (link) link.href = b.favicon_url;
+        }
+        if (b.commercial_name) {
+          document.title = `${b.commercial_name} | ${document.title.split(" | ").slice(1).join(" | ") || "Gestão financeira"}`;
         }
       })
       .catch(() => undefined);

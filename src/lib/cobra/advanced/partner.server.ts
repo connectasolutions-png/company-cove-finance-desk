@@ -452,6 +452,15 @@ export async function handlePartner(req: Request): Promise<Response> {
         .eq("id", row.id)
         .select("*")
         .single();
+      await admin.from("cf_domain_verification_logs").insert({
+        scope: "partner",
+        domain: String(row.domain),
+        partner_id: row.partner_id,
+        check_type: "dns_txt",
+        success: verified,
+        detail: errorText || "Registro TXT confirmado.",
+        checked_by: userId,
+      });
       await audit(admin, userId, "partner.domain_verified", {
         partner_id: row.partner_id,
         domain: row.domain,
@@ -815,14 +824,24 @@ export async function handlePartner(req: Request): Promise<Response> {
   return jsonResponse(req, { data: null, error: "Recurso de parceiro não encontrado." }, 404);
 }
 
-/** Resolve a marca white label pelo domínio validado (Host da requisição, nunca query string). */
+/**
+ * Resolve a marca white label pelo domínio validado (Host da requisição, nunca query string).
+ * Etapa 29 — resolução unificada: parceiro/revendedor aprovado e ativo primeiro; se não houver,
+ * marca da empresa cliente ativa. Em ambos os casos exige domínio verificado, propriedade
+ * confirmada e SSL emitido. Mantém fallback para a função da Etapa 14/19.
+ */
 export async function resolveBrandForHost(host: string): Promise<Record<string, unknown> | null> {
   const cleanHost = sanitizeDomain(host.split(":")[0] ?? "");
   if (!cleanHost) return null;
   const admin = await createAdminClient();
+  const unified = await admin.rpc("cf_resolve_brand_for_host", { p_domain: cleanHost });
+  if (!unified.error && unified.data) {
+    const payload = unified.data as Record<string, unknown>;
+    return payload;
+  }
   const { data, error } = await admin.rpc("cf_resolve_partner_domain", { p_domain: cleanHost });
   if (error) return null;
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return null;
-  return row as Record<string, unknown>;
+  return { ...(row as Record<string, unknown>), scope: "partner" };
 }

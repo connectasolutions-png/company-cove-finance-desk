@@ -136,11 +136,25 @@ export interface CentralFinance {
   note: string;
 }
 
+export interface CentralDomainHealth {
+  partner_domains_total: number;
+  partner_domains_live: number;
+  partner_domains_pending_ssl: number;
+  partner_domains_pending_dns: number;
+  workspace_domains_total: number;
+  workspace_domains_live: number;
+  workspace_domains_pending_ssl: number;
+  workspace_domains_pending_dns: number;
+  checked_at: string;
+}
+
 export interface CentralWhiteLabel {
   workspace_brands: Array<Record<string, unknown>>;
   workspace_domains: Array<Record<string, unknown>>;
   partner_domains: Array<Record<string, unknown>>;
   partners: Array<Record<string, unknown>>;
+  domain_health: CentralDomainHealth | null;
+  verification_logs: Array<Record<string, unknown>>;
 }
 
 export interface CentralOpsHub {
@@ -185,6 +199,8 @@ export const centralApi = {
   }) => adminRequest<{ saved: boolean }>("central-subscription-update", { method: "POST", body }),
   finance: () => adminRequest<CentralFinance>("central-finance"),
   whiteLabel: () => adminRequest<CentralWhiteLabel>("central-whitelabel"),
+  setWorkspaceDomainSsl: (body: { domain_id: string; ssl_status: string }) =>
+    adminRequest<Record<string, unknown>>("central-workspace-domain-ssl", { method: "POST", body }),
   opsHub: () => adminRequest<CentralOpsHub>("central-ops-hub"),
   accessLogs: () =>
     adminRequest<Array<Record<string, unknown>>>("central-access-logs"),

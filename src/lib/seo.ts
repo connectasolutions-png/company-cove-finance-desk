@@ -12,10 +12,14 @@ export const SITE_LOCALE = "pt_BR";
 export const SITE_TWITTER = "@connectfinance";
 export const SITE_THEME_COLOR = "#0b0f14";
 
-/** URL pública canônica configurável por ambiente (sem credenciais fictícias). */
+/**
+ * URL pública canônica configurável por ambiente (sem credenciais fictícias).
+ * Etapa 29 — ordem: VITE_SITE_URL (navegador e servidor) → PUBLIC_APP_URL (servidor) → SITE_URL.
+ */
 export function getSiteUrl(): string {
   const raw =
     (typeof import.meta !== "undefined" && (import.meta.env?.["VITE_SITE_URL"] as string | undefined)) ||
+    (typeof process !== "undefined" ? process.env?.["PUBLIC_APP_URL"] : undefined) ||
     (typeof process !== "undefined" ? process.env?.["SITE_URL"] : undefined) ||
     "";
   return raw.replace(/\/+$/, "");

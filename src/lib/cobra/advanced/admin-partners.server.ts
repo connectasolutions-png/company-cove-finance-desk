@@ -485,6 +485,15 @@ export async function handleAdminPartners(
       .select("*")
       .single();
     if (error || !data) throw new ResponseError("Não foi possível atualizar o SSL.", 500);
+    await admin.from("cf_domain_verification_logs").insert({
+      scope: "partner",
+      domain: String(row.domain),
+      partner_id: row.partner_id,
+      check_type: "ssl",
+      success: sslStatus === "issued",
+      detail: `SSL marcado como ${sslStatus}.`,
+      checked_by: userId,
+    });
     await audit(admin, userId, "admin.partner_domain_ssl", {
       partner_id: row.partner_id,
       domain: row.domain,

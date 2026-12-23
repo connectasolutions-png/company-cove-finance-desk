@@ -340,7 +340,7 @@ async function loadFinance(admin: SupabaseClient) {
 }
 
 async function loadWhiteLabel(admin: SupabaseClient) {
-  const [brandRes, wsDomRes, partnerDomRes, partnerRes] = await Promise.all([
+  const [brandRes, wsDomRes, partnerDomRes, partnerRes, healthRes, logsRes] = await Promise.all([
     admin
       .from("cf_workspace_branding")
       .select("workspace_id, commercial_name, logo_url, primary_color, accent_color, portal_title, updated_at, cf_workspaces(name)")
@@ -356,12 +356,20 @@ async function loadWhiteLabel(admin: SupabaseClient) {
       .order("created_at", { ascending: false })
       .limit(500),
     admin.from("cf_partners").select("id, commercial_name, kind, status, approval_status, logo_url, primary_color, accent_color").limit(2000),
+    admin.rpc("cf_domain_health"),
+    admin
+      .from("cf_domain_verification_logs")
+      .select("id, scope, domain, check_type, success, detail, created_at")
+      .order("created_at", { ascending: false })
+      .limit(40),
   ]);
   return {
     workspace_brands: brandRes.data ?? [],
     workspace_domains: wsDomRes.data ?? [],
     partner_domains: partnerDomRes.data ?? [],
     partners: partnerRes.data ?? [],
+    domain_health: healthRes.error ? null : (healthRes.data ?? null),
+    verification_logs: logsRes.error ? [] : (logsRes.data ?? []),
   };
 }
 
@@ -573,6 +581,50 @@ export async function handleAdminCentral(
 
   if (req.method === "GET" && action === "central-whitelabel") {
     return jsonResponse(req, { data: await loadWhiteLabel(admin), error: null });
+  }
+
+  // Etapa 29 — situação de SSL de domínio próprio de empresa cliente (somente administrador global).
+  if (req.method === "POST" && action === "central-workspace-domain-ssl") {
+    const domainId = String(body.domain_id ?? "").trim();
+    const sslStatus = String(body.ssl_status ?? "");
+    const allowed = ["not_configured", "pending", "issued", "failed"];
+    if (!allowed.includes(sslStatus)) throw new ResponseError("Situação de SSL inválida.", 400);
+    const { data: row } = await admin
+      .from("cf_workspace_domains")
+      .select("id, workspace_id, domain, ownership_verified")
+      .eq("id", domainId)
+      .maybeSingle();
+    if (!row) throw new ResponseError("Domínio não encontrado.", 404);
+    if (sslStatus === "issued" && !row["ownership_verified"]) {
+      throw new ResponseError("Emita o SSL somente após a verificação de propriedade do domínio.", 409);
+    }
+    const { data, error } = await admin
+      .from("cf_workspace_domains")
+      .update({
+        ssl_status: sslStatus,
+        status: sslStatus === "issued" ? "verified" : sslStatus === "failed" ? "failed" : "pending",
+        last_checked_at: iso(new Date()),
+        updated_at: iso(new Date()),
+      })
+      .eq("id", domainId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível atualizar o SSL do domínio.", 500);
+    await admin.from("cf_domain_verification_logs").insert({
+      scope: "workspace",
+      domain: String(row["domain"]),
+      workspace_id: String(row["workspace_id"]),
+      check_type: "ssl",
+      success: sslStatus === "issued",
+      detail: `SSL marcado como ${sslStatus}.`,
+      checked_by: userId,
+    });
+    await audit(admin, userId, "admin.workspace_domain_ssl", {
+      workspace_id: row["workspace_id"],
+      domain: row["domain"],
+      ssl_status: sslStatus,
+    });
+    return jsonResponse(req, { data, error: null });
   }
 
   if (req.method === "GET" && action === "central-ops-hub") {
