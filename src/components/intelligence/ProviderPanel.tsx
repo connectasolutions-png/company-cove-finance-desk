@@ -10,6 +10,7 @@ export const ProviderPanel: React.FC = () => {
   const [apiKey, setApiKey] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,6 +40,19 @@ export const ProviderPanel: React.FC = () => {
       notify(err instanceof Error ? err.message : "Erro ao salvar configuração.", "bad");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function testConnection() {
+    setTesting(true);
+    try {
+      const res = await advancedApi.intelligence.testProvider();
+      setConfig(res.config);
+      notify(res.message, res.status === "ok" ? "good" : "warn");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao testar conexão com o provedor.", "bad");
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -82,7 +96,24 @@ export const ProviderPanel: React.FC = () => {
             <span style={{ color: "var(--ink-2)" }}>Limite mensal de requisições</span>
             <input type="number" min={0} max={100000} value={config.monthly_request_limit} onChange={(e) => setConfig({ ...config, monthly_request_limit: Number(e.target.value) })} className="cf-input px-2 py-1.5 block w-full" />
           </label>
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Cache de respostas (minutos)</span>
+            <input type="number" min={0} max={1440} value={config.cache_ttl_minutes} onChange={(e) => setConfig({ ...config, cache_ttl_minutes: Number(e.target.value) })} className="cf-input px-2 py-1.5 block w-full" />
+          </label>
         </div>
+        <label className="flex items-start gap-2 p-3 rounded-xl border" style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}>
+          <input
+            type="checkbox"
+            checked={config.generative_assistant_enabled}
+            onChange={(e) => setConfig({ ...config, generative_assistant_enabled: e.target.checked })}
+            className="mt-0.5"
+          />
+          <span style={{ color: "var(--ink-2)" }}>
+            <strong>Usar IA generativa no assistente financeiro.</strong> Quando desmarcado, o assistente responde
+            apenas por regras determinísticas (sem custo e sem envio a provedores externos). Quando marcado, a
+            pergunta do gestor e os números agregados da resposta são enviados ao provedor escolhido.
+          </span>
+        </label>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -100,6 +131,14 @@ export const ProviderPanel: React.FC = () => {
           >
             {config.enabled ? "Desativar IA" : "Ativar IA"}
           </button>
+          <button
+            type="button"
+            disabled={testing || !config.has_key}
+            onClick={() => void testConnection()}
+            className="cf-btn-secondary px-3 py-2 disabled:opacity-60"
+          >
+            {testing ? "Testando..." : "Testar conexão"}
+          </button>
           {config.has_key ? (
             <button
               type="button"
@@ -112,8 +151,19 @@ export const ProviderPanel: React.FC = () => {
           ) : null}
         </div>
         <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
-          Status: <strong>{config.enabled ? "IA ativada" : "IA desativada"}</strong> · Uso no mês: {used} de {config.monthly_request_limit} requisições.
+          Status: <strong>{config.enabled ? "IA ativada" : "IA desativada"}</strong> · Uso generativo:{" "}
+          <strong>{config.generative_assistant_enabled ? "habilitado" : "desabilitado (determinístico)"}</strong> · Uso no
+          mês: {used} de {config.monthly_request_limit} requisições.
         </p>
+        {config.last_verified_at ? (
+          <p className="text-[11px]" style={{ color: config.last_verified_status === "ok" ? "var(--good)" : "var(--warn)" }}>
+            Último teste em {new Date(config.last_verified_at).toLocaleString("pt-BR")}: {config.last_verified_message}
+          </p>
+        ) : (
+          <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+            Conexão ainda não verificada. Use "Testar conexão" para comprovar o funcionamento do provedor.
+          </p>
+        )}
         <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
           Ao ativar a IA, a empresa autoriza o envio ao provedor escolhido apenas de números agregados
           (totais, contagens e período) e da pergunta digitada pelo gestor. Nomes, telefones, CPF e

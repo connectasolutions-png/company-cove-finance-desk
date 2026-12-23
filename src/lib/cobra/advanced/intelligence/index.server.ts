@@ -9,10 +9,15 @@ import { computeClientRisks, DEFAULT_RISK_SETTINGS, type RiskSettings } from "./
 import { generateAlerts } from "./alerts";
 import { answerQuestion } from "./assistant";
 import { buildSmartReport } from "./reports.server";
+import { buildIndicators } from "./indicators";
+import { buildBehavior, type BehaviorMessage } from "./behavior";
+import { readIntelCache, writeIntelCache } from "./cache.server";
+import { tryGenerativeAnswer } from "./generative.server";
 import {
   loadProviderConfig,
   logUsage,
   monthlyUsageCount,
+  resolveApiKey,
   saveProviderConfig,
 } from "./provider.server";
 
@@ -92,11 +97,58 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     }
   }
 
+  // ── Etapa 38: teste explícito de conexão com o provedor (consome 1 requisição) ──
+  if (section === "provider-test") {
+    assertCan(ctx.access, "ai", "edit");
+    if (req.method !== "POST") throw new ResponseError("Método não permitido.", 405);
+    const config = await loadProviderConfig(ctx);
+    const apiKey = await resolveApiKey(ctx);
+    const now = new Date().toISOString();
+    let status = "not_configured";
+    let message = "Configure a chave do provedor antes de testar.";
+    if (config.has_key && apiKey) {
+      const used = await monthlyUsageCount(ctx);
+      if (config.monthly_request_limit > 0 && used >= config.monthly_request_limit) {
+        status = "blocked";
+        message = "Limite mensal de requisições atingido; teste não executado.";
+      } else {
+        try {
+          const { tryGenerativeAnswer: probe } = await import("./generative.server");
+          const probeRes = await probe(
+            ctx,
+            { ...config, enabled: true, generative_assistant_enabled: true },
+            {
+              question: "Teste de conexão. Responda apenas: OK",
+              facts: "Teste de conexão do provedor de IA. Nenhum dado financeiro é enviado.",
+              period: { from: todayIso(), to: todayIso() },
+            },
+          );
+          if (probeRes.used) {
+            status = "ok";
+            message = `Conexão validada com ${config.provider}/${config.model}.`;
+          } else {
+            status = "error";
+            message = probeRes.reason.slice(0, 200);
+          }
+        } catch (err) {
+          status = "error";
+          message = err instanceof Error ? err.message.slice(0, 200) : "Falha no teste de conexão.";
+        }
+      }
+    }
+    await admin
+      .from("cf_ai_provider_config")
+      .update({ last_verified_at: now, last_verified_status: status, last_verified_message: message })
+      .eq("workspace_id", auth.workspaceId);
+    const updated = await loadProviderConfig(ctx);
+    return jsonResponse(req, { data: { config: updated, status, message }, error: null });
+  }
+
   if (section === "usage") {
     assertCan(ctx.access, "ai", "view");
     const { data } = await admin
       .from("cf_ai_usage_logs")
-      .select("id, feature, provider, model, status, prompt_tokens, completion_tokens, latency_ms, error_message, created_at")
+      .select("id, feature, provider, model, status, prompt_tokens, completion_tokens, latency_ms, error_message, cache_key, data_sent_summary, created_at")
       .eq("workspace_id", auth.workspaceId)
       .order("created_at", { ascending: false })
       .limit(60);
@@ -185,6 +237,33 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     return jsonResponse(req, { data: buildForecast(data, today), error: null });
   }
 
+  // ── Etapa 38: indicadores inteligentes (determinísticos, com cache por empresa) ──
+  if (section === "indicators") {
+    const cacheKey = `indicators:${today}`;
+    const cached = await readIntelCache<ReturnType<typeof buildIndicators>>(ctx, cacheKey);
+    if (cached) return jsonResponse(req, { data: { ...cached, cached: true }, error: null });
+    const result = buildIndicators(data, today);
+    await writeIntelCache(ctx, cacheKey, result, 30);
+    return jsonResponse(req, { data: { ...result, cached: false }, error: null });
+  }
+
+  // ── Etapa 38: análise de comportamento (determinística, com cache por empresa) ──
+  if (section === "behavior") {
+    const cacheKey = `behavior:${today}`;
+    const cached = await readIntelCache<ReturnType<typeof buildBehavior>>(ctx, cacheKey);
+    if (cached) return jsonResponse(req, { data: { ...cached, cached: true }, error: null });
+    const { data: msgRows } = await admin
+      .from("cf_messages")
+      .select("id, charge_id, status, created_at")
+      .eq("workspace_id", auth.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(1500);
+    const messages = (msgRows ?? []) as BehaviorMessage[];
+    const result = buildBehavior(data, messages, today);
+    await writeIntelCache(ctx, cacheKey, result, 30);
+    return jsonResponse(req, { data: { ...result, cached: false }, error: null });
+  }
+
   if (section === "risk") {
     const settings = await loadRiskSettings(ctx);
     const risks = computeClientRisks(data, settings, today);
@@ -234,9 +313,11 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
         return jsonResponse(req, { data: cached.content, error: null });
       }
     }
-    // Etapa 32 — limite mensal de requisições aplicado de fato.
+    // Etapa 32/38 — limite mensal de requisições: bloqueia apenas o uso generativo pago.
+    // Respostas determinísticas (sem custo e sem envio a provedores) continuam disponíveis.
     const used = await monthlyUsageCount(ctx);
-    if (config.monthly_request_limit > 0 && used >= config.monthly_request_limit) {
+    const generativeActive = config.enabled && config.has_key && config.generative_assistant_enabled;
+    if (generativeActive && config.monthly_request_limit > 0 && used >= config.monthly_request_limit) {
       await logUsage(ctx, {
         feature: "assistant",
         provider: config.provider,
@@ -245,17 +326,38 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
         error_message: "Limite mensal de requisições de IA atingido.",
       });
       throw new ResponseError(
-        "Limite mensal de requisições de IA atingido. Ajuste o limite nas configurações ou aguarde o próximo mês.",
+        "Limite mensal de requisições de IA atingido. Ajuste o limite nas configurações, desative o uso generativo ou aguarde o próximo mês.",
         429,
       );
     }
     const answer = answerQuestion(data, question, today);
-    await logUsage(ctx, {
-      feature: "assistant",
-      provider: config.enabled && config.has_key ? config.provider : "deterministic",
-      model: config.enabled && config.has_key ? config.model : "deterministic",
-      status: config.enabled && config.has_key ? "ok" : "disabled",
+    // Etapa 38 — camada generativa OPCIONAL: só roda com provedor ativo + uso generativo habilitado.
+    // Envia apenas números agregados (sem dados pessoais) e cai para a resposta determinística em falha.
+    const gen = await tryGenerativeAnswer(ctx, config, {
+      question,
+      facts: `${answer.answer} Critério: ${answer.criteria}`,
+      period: answer.period,
     });
+    const finalAnswer = {
+      ...answer,
+      answer: gen.used ? gen.text : answer.answer,
+      generative: {
+        used: gen.used,
+        provider: gen.provider,
+        model: gen.model,
+        reason: gen.reason,
+        data_sent: gen.data_sent,
+      },
+    };
+    if (!gen.used) {
+      await logUsage(ctx, {
+        feature: "assistant",
+        provider: "deterministic",
+        model: "deterministic",
+        status: "disabled",
+        data_sent_summary: gen.data_sent,
+      });
+    }
     await admin.from("cf_ai_insights").insert({
       workspace_id: auth.workspaceId,
       kind: "assistant",
@@ -263,11 +365,11 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
       period_start: answer.period.from,
       period_end: answer.period.to,
       criteria: answer.criteria,
-      content: answer as unknown as Record<string, unknown>,
-      model: "deterministic",
+      content: finalAnswer as unknown as Record<string, unknown>,
+      model: gen.used ? gen.model : "deterministic",
       created_by: auth.userId,
     });
-    return jsonResponse(req, { data: answer, error: null });
+    return jsonResponse(req, { data: finalAnswer, error: null });
   }
 
   // ── Etapa 20: padrões financeiros (melhor horário de cobrança e variações incomuns) ──

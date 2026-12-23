@@ -13,10 +13,14 @@ import { AlertsPanel } from "@/components/intelligence/AlertsPanel";
 import { ReportsPanel } from "@/components/intelligence/ReportsPanel";
 import { ProviderPanel } from "@/components/intelligence/ProviderPanel";
 import { PatternsPanel } from "@/components/intelligence/PatternsPanel";
+import { IndicatorsPanel } from "@/components/intelligence/IndicatorsPanel";
+import { BehaviorPanel } from "@/components/intelligence/BehaviorPanel";
 
 const INTEL_TABS = [
+  { key: "indicators", label: "Indicadores inteligentes" },
+  { key: "behavior", label: "Comportamento" },
   { key: "analytics", label: "Dashboard analítico" },
-  { key: "assistant", label: "Assistente IA" },
+  { key: "assistant", label: "Assistente financeiro" },
   { key: "forecast", label: "Previsão de caixa" },
   { key: "risk", label: "Risco de inadimplência" },
   { key: "patterns", label: "Padrões e horários" },
@@ -46,7 +50,7 @@ function AiPage() {
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [tab, setTab] = useState<(typeof INTEL_TABS)[number]["key"]>("analytics");
+  const [tab, setTab] = useState<(typeof INTEL_TABS)[number]["key"]>("indicators");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,9 +88,9 @@ function AiPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Inteligência artificial consultiva"
+        eyebrow="Inteligência financeira e análises avançadas"
         title="Análises e recomendações"
-        description="As análises usam apenas dados reais da sua empresa e apresentam período, filtros e critérios. A IA é consultiva: não executa pagamentos, não aprova descontos, não fecha acordos e não envia mensagens autonomamente."
+        description="Indicadores, previsões e padrões calculados por regras determinísticas sobre dados reais da sua empresa, com período, dados utilizados e nível de confiança. A IA generativa é opcional e só é usada quando ativada em Provedor de IA. Nada aqui executa pagamentos, altera cobranças ou envia mensagens automaticamente."
         actions={
           <button
             type="button"
@@ -116,6 +120,8 @@ function AiPage() {
         ))}
       </div>
 
+      {tab === "indicators" ? <IndicatorsPanel /> : null}
+      {tab === "behavior" ? <BehaviorPanel /> : null}
       {tab === "analytics" ? <AnalyticsPanel /> : null}
       {tab === "assistant" ? <AssistantPanel /> : null}
       {tab === "forecast" ? <ForecastPanel /> : null}

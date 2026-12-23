@@ -35,7 +35,10 @@ function normalize(text: string): string {
 
 export function detectIntent(question: string): string {
   const q = normalize(question);
-  if (/(previsao|prever|proximos 30|proximos 60|proximos 90|fluxo de caixa futuro|saldo futuro)/.test(q)) return "cash_forecast";
+  if (/(taxa de recuperacao|recuperacao)/.test(q)) return "recovery_rate";
+  if (/(clientes).*(mais atrasad|atrasad|devendo|inadimplentes)/.test(q)) return "most_late_clients";
+  if (/(previsao de recebimento|previsao de recebimentos|recebimentos previstos|quanto vou receber|previsao de receita)/.test(q)) return "receivables_forecast";
+  if (/(fluxo de caixa|previsao|prever|proximos 30|proximos 60|proximos 90|saldo futuro)/.test(q)) return "cash_forecast";
   if (/(risco|inadimplencia.*cliente|clientes.*risco|atraso.*cliente)/.test(q)) return "client_risk";
   if (/(despesa).*(cresceram|cresceu|maior|aument)/.test(q) || /quais despesas/.test(q)) return "expense_growth";
   if (/(receita recorrente|mrr|recorrente)/.test(q)) return "recurring_revenue";
@@ -154,6 +157,96 @@ export function answerQuestion(data: IntelData, question: string, today = todayI
           rows: points.map((p) => [p.label, brl(p.value)]),
         },
       ],
+    };
+  }
+
+  if (intent === "recovery_rate") {
+    const due = data.charges.filter((c) => c.due_date <= today);
+    const recovered = due.filter((c) => c.status === "paid");
+    const rate = due.length > 0 ? Math.round((recovered.length / due.length) * 100) : 0;
+    const recoveredCents = recovered.reduce((s, c) => s + c.amount_cents, 0);
+    const dueCents = due.reduce((s, c) => s + c.amount_cents, 0);
+    return {
+      ...base,
+      kind: "realized",
+      period: { from: addDaysIso(today, -365), to: today },
+      answer:
+        due.length === 0
+          ? "Não há cobranças vencidas até hoje para calcular a taxa de recuperação."
+          : `Sua taxa de recuperação é de ${rate}%: ${recovered.length} de ${due.length} cobrança(s) já vencidas foram quitadas (${brl(recoveredCents)} de ${brl(dueCents)}).`,
+      criteria: "Cobranças com vencimento até a data atual; recuperadas = status 'paid'.",
+      insufficient_data: due.length === 0,
+      tables: [
+        {
+          title: "Cobranças vencidas em aberto",
+          columns: ["Cliente", "Cobrança", "Vencimento", "Em aberto"],
+          rows: due
+            .filter((c) => c.status !== "paid")
+            .slice(0, 20)
+            .map((c) => [c.client_name, c.charge_code, c.due_date, brl(openAmount(c))]),
+        },
+      ],
+    };
+  }
+
+  if (intent === "most_late_clients") {
+    const overdue = data.charges.filter((c) => isOverdueCharge(c, today));
+    const byClient = new Map<string, { name: string; count: number; cents: number; maxDays: number }>();
+    for (const c of overdue) {
+      const e = byClient.get(c.client_id) ?? { name: c.client_name, count: 0, cents: 0, maxDays: 0 };
+      e.count += 1;
+      e.cents += openAmount(c);
+      const d = Math.max(
+        0,
+        Math.round(
+          (new Date(`${today}T12:00:00Z`).getTime() - new Date(`${c.due_date.slice(0, 10)}T12:00:00Z`).getTime()) / 86400000,
+        ),
+      );
+      e.maxDays = Math.max(e.maxDays, d);
+      byClient.set(c.client_id, e);
+    }
+    const ranked = [...byClient.entries()]
+      .map(([id, v]) => ({ id, ...v }))
+      .sort((a, b) => b.cents - a.cents || b.maxDays - a.maxDays)
+      .slice(0, 10);
+    return {
+      ...base,
+      kind: "realized",
+      period: { from: addDaysIso(today, -365), to: today },
+      answer:
+        ranked.length === 0
+          ? "Não há clientes com cobranças vencidas em aberto."
+          : `Os clientes com mais valores atrasados são: ${ranked.slice(0, 3).map((r) => `${r.name} (${brl(r.cents)} em ${r.count} cobrança(s), até ${r.maxDays} dias de atraso)`).join("; ")}.`,
+      criteria: "Cobranças vencidas em aberto agrupadas por cliente, ordenadas por valor em atraso.",
+      insufficient_data: ranked.length === 0,
+      tables: [
+        {
+          title: "Clientes com maior atraso",
+          columns: ["Cliente", "Cobranças vencidas", "Valor em aberto", "Maior atraso (dias)"],
+          rows: ranked.map((r) => [r.name, r.count, brl(r.cents), r.maxDays]),
+        },
+      ],
+    };
+  }
+
+  if (intent === "receivables_forecast") {
+    const f = buildForecast(data, today);
+    return {
+      ...base,
+      kind: "forecast",
+      period: { from: today, to: addDaysIso(today, 90) },
+      answer: `Previsão de recebimentos (estimativa, não garantida): ${brl(f.horizons[0]?.scenarios.probable.inflow_cents ?? 0)} em 30 dias; ${brl(f.horizons[1]?.scenarios.probable.inflow_cents ?? 0)} em 60 dias; ${brl(f.horizons[2]?.scenarios.probable.inflow_cents ?? 0)} em 90 dias.`,
+      criteria: `Cobranças abertas, contratos ativos e taxa histórica de atraso (${f.historical_late_rate_pct}%). Confiança: ${f.confidence}.`,
+      insufficient_data: data.charges.length === 0 && data.contracts.length === 0,
+      tables: f.horizons.map((h) => ({
+        title: `Recebimentos previstos — ${h.days} dias (até ${h.to})`,
+        columns: ["Cenário", "Entradas previstas", "Em risco"],
+        rows: (["conservative", "probable", "optimistic"] as const).map((k) => [
+          h.scenarios[k].label,
+          brl(h.scenarios[k].inflow_cents),
+          brl(h.at_risk_cents),
+        ]),
+      })),
     };
   }
 

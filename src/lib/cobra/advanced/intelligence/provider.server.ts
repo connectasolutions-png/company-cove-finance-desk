@@ -9,6 +9,10 @@ export interface AiProviderConfig {
   monthly_request_limit: number;
   cache_ttl_minutes: number;
   has_key: boolean;
+  generative_assistant_enabled: boolean;
+  last_verified_at: string | null;
+  last_verified_status: string;
+  last_verified_message: string;
 }
 
 const DEFAULT_CONFIG: AiProviderConfig = {
@@ -19,6 +23,10 @@ const DEFAULT_CONFIG: AiProviderConfig = {
   monthly_request_limit: 300,
   cache_ttl_minutes: 30,
   has_key: false,
+  generative_assistant_enabled: false,
+  last_verified_at: null,
+  last_verified_status: "",
+  last_verified_message: "",
 };
 
 const SECRET_DOMAIN = "cf_ai_provider";
@@ -38,6 +46,10 @@ export async function loadProviderConfig(ctx: AdvCtx): Promise<AiProviderConfig>
     monthly_request_limit: Number(data.monthly_request_limit ?? 300),
     cache_ttl_minutes: Number(data.cache_ttl_minutes ?? 30),
     has_key: Boolean(data.api_key_ciphertext),
+    generative_assistant_enabled: data.generative_assistant_enabled === true,
+    last_verified_at: data.last_verified_at ? String(data.last_verified_at) : null,
+    last_verified_status: String(data.last_verified_status ?? ""),
+    last_verified_message: String(data.last_verified_message ?? ""),
   };
 }
 
@@ -61,6 +73,10 @@ export async function saveProviderConfig(
     model,
     monthly_request_limit: limit,
     cache_ttl_minutes: ttl,
+    generative_assistant_enabled:
+      input.generative_assistant_enabled === undefined
+        ? current.generative_assistant_enabled
+        : input.generative_assistant_enabled === true,
     updated_by: ctx.auth.userId,
     updated_at: new Date().toISOString(),
   };
@@ -105,6 +121,7 @@ export async function logUsage(
     latency_ms?: number;
     cache_key?: string;
     error_message?: string;
+    data_sent_summary?: Record<string, unknown>;
   },
 ): Promise<void> {
   await ctx.admin.from("cf_ai_usage_logs").insert({
@@ -118,6 +135,7 @@ export async function logUsage(
     latency_ms: entry.latency_ms ?? 0,
     cache_key: entry.cache_key ?? "",
     error_message: entry.error_message ?? "",
+    data_sent_summary: entry.data_sent_summary ?? {},
     created_by: ctx.auth.userId,
   });
   if (entry.status === "error") {

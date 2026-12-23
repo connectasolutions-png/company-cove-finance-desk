@@ -882,6 +882,16 @@ export const advancedApi = {
       }),
     usage: () =>
       request<Array<Record<string, unknown>>>("intelligence", { query: { section: "usage" } }),
+    indicators: () =>
+      request<IntelIndicators>("intelligence", { query: { section: "indicators" } }),
+    behavior: () =>
+      request<IntelBehavior>("intelligence", { query: { section: "behavior" } }),
+    testProvider: () =>
+      request<{ config: IntelProviderConfig; status: string; message: string }>("intelligence", {
+        method: "POST",
+        query: { section: "provider-test" },
+        body: {},
+      }),
   },
 
   planning: {
@@ -1890,6 +1900,81 @@ export interface IntelAnswer {
   chart: { type: "bar" | "line"; label: string; points: Array<{ label: string; value: number }> } | null;
   insufficient_data: boolean;
   generated_at: string;
+  generative?: {
+    used: boolean;
+    provider: string;
+    model: string;
+    reason: string;
+    data_sent: Record<string, unknown>;
+  };
+}
+
+export interface IntelIndicatorCard {
+  key: string;
+  label: string;
+  value_cents?: number;
+  value_pct?: number;
+  value_text?: string;
+  confidence: "low" | "medium" | "high";
+  explanation: string;
+  data_used: string[];
+  period: { from: string; to: string };
+  insufficient_data: boolean;
+}
+
+export interface IntelIndicators {
+  generated_at: string;
+  today: string;
+  period: { from: string; to: string };
+  confidence: "low" | "medium" | "high";
+  confidence_reason: string;
+  cards: IntelIndicatorCard[];
+  receivables_forecast: Array<{ horizon_days: number; expected_cents: number; at_risk_cents: number; confidence: "low" | "medium" | "high" }>;
+  delinquency_forecast: { expected_rate_pct: number; expected_overdue_cents: number; confidence: "low" | "medium" | "high"; basis: string };
+  recovery: { rate_pct: number; recovered_cents: number; due_cents: number; sample: number };
+  revenue_evolution: Array<{ month: string; label: string; received_cents: number; variation_pct: number | null }>;
+  charge_performance: { paid_rate_pct: number; overdue_rate_pct: number; open_rate_pct: number; total: number };
+  cash_projection: Array<{ horizon_days: number; conservative_cents: number; probable_cents: number; optimistic_cents: number }>;
+  notes: string[];
+  disclaimer: string;
+  cached?: boolean;
+}
+
+export interface IntelBehavior {
+  generated_at: string;
+  today: string;
+  period: { from: string; to: string };
+  data_used: string[];
+  sufficient_data: boolean;
+  notes: string[];
+  frequent_late_clients: Array<{
+    client_id: string;
+    client_name: string;
+    charges_total: number;
+    late_count: number;
+    late_rate_pct: number;
+    avg_delay_days: number;
+    overdue_cents: number;
+    pattern: string;
+  }>;
+  payment_weekdays: Array<{ weekday: number; label: string; paid_count: number; paid_cents: number; share_pct: number }>;
+  best_payment_weekday: { weekday: number; label: string; paid_count: number; paid_cents: number; share_pct: number } | null;
+  response_hours: Array<{ hour: number; sent: number; paid_within_7d: number; conversion_pct: number }>;
+  best_response_hour: { hour: number; sent: number; paid_within_7d: number; conversion_pct: number } | null;
+  charge_performance: Array<{ group: string; total: number; paid: number; overdue: number; open_cents: number; conversion_pct: number; avg_ticket_cents: number }>;
+  cancellation_risk: Array<{
+    client_id: string;
+    client_name: string;
+    score: number;
+    level: "low" | "attention" | "high";
+    reasons: string[];
+    active_contracts: number;
+    ending_contracts: number;
+    last_payment_days: number | null;
+    overdue_cents: number;
+  }>;
+  disclaimer: string;
+  cached?: boolean;
 }
 
 export interface IntelPatterns {
@@ -1936,6 +2021,10 @@ export interface IntelProviderConfig {
   monthly_request_limit: number;
   cache_ttl_minutes: number;
   has_key: boolean;
+  generative_assistant_enabled: boolean;
+  last_verified_at: string | null;
+  last_verified_status: string;
+  last_verified_message: string;
 }
 
 // ── Tipos da Fase 7 (Planejamento e Gestão Financeira Avançada) ──────────────

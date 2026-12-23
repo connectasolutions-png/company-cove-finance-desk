@@ -6,10 +6,12 @@ import { formatCurrencyBRL } from "@/utils/validators";
 
 const SUGGESTIONS = [
   "Quanto recebi neste mês?",
-  "Quanto ainda tenho para receber?",
-  "Quanto tenho em cobranças vencidas?",
+  "Qual o valor em aberto?",
+  "Quais clientes estão mais atrasados?",
+  "Qual minha previsão de recebimento?",
+  "Como está meu fluxo de caixa?",
+  "Qual foi minha taxa de recuperação?",
   "Qual foi meu faturamento nos últimos seis meses?",
-  "Qual é minha previsão de caixa para os próximos 30, 60 e 90 dias?",
   "Quais clientes apresentam maior risco de inadimplência?",
   "Quais despesas mais cresceram?",
   "Qual é minha receita recorrente?",
@@ -116,6 +118,13 @@ export const AssistantPanel: React.FC = () => {
           <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
             Critério: {answer.criteria}
           </p>
+          {answer.generative ? (
+            <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+              {answer.generative.used
+                ? `Resposta complementada por IA generativa (${answer.generative.provider}/${answer.generative.model}). Enviados apenas números agregados, sem dados pessoais.`
+                : `Resposta calculada por regras determinísticas. ${answer.generative.reason}`}
+            </p>
+          ) : null}
           {answer.insufficient_data ? (
             <p className="text-xs" style={{ color: "var(--warn)" }}>
               Não há dados suficientes para uma resposta completa neste momento.
