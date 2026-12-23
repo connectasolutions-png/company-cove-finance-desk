@@ -46,7 +46,8 @@ export interface Divergence {
     | "amount_mismatch"
     | "duplicate_transaction"
     | "duplicate_payment"
-    | "partial_payment";
+    | "partial_payment"
+    | "refunded_charge";
   severity: "info" | "warn" | "critical";
   charge_id?: string;
   transaction_id?: string;
@@ -150,6 +151,24 @@ export function computeDivergences(
     const linked = txByCharge.get(charge.id) ?? [];
     const paidTotal = linked.reduce((s, t) => s + Number(t.amount_cents), 0);
     const expected = Number(charge.amount_cents);
+
+    // Etapa 20 — estorno/chargeback: cobrança estornada ainda com entrada confirmada no caixa.
+    if (charge.status === "refunded") {
+      if (linked.length > 0) {
+        out.push({
+          kind: "refunded_charge",
+          severity: "critical",
+          charge_id: charge.id,
+          charge_code: charge.charge_code,
+          client_name: charge.cf_clients?.name,
+          expected_cents: 0,
+          actual_cents: paidTotal,
+          difference_cents: paidTotal,
+          message: `Cobrança ${charge.charge_code} foi estornada, mas ainda há ${linked.length} entrada(s) de caixa vinculada(s). Avalie o estorno da transação.`,
+        });
+      }
+      continue;
+    }
 
     if (linked.length > 1) {
       out.push({

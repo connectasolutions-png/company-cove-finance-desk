@@ -70,8 +70,9 @@ export function buildCashflowAndDre(params: {
   const forecastIncome = openCharges
     .filter((c) => inRange(c.due_date, from, to))
     .reduce((s, c) => s + Math.max(0, Number(c.amount_cents) - Number(c.paid_amount_cents ?? 0)), 0);
+  // Etapa 20 — despesa prevista inclui contas a pagar pendentes E vencidas ainda não pagas.
   const forecastExpense = payables
-    .filter((p) => p.status === "pending" && inRange(p.due_date, from, to))
+    .filter((p) => (p.status === "pending" || p.status === "overdue") && inRange(p.due_date, from, to))
     .reduce((s, p) => s + Number(p.amount_cents), 0);
 
   const allIncome = active.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount_cents), 0);
@@ -83,11 +84,21 @@ export function buildCashflowAndDre(params: {
     const monthTx = active.filter((t) => monthKey(String(t.occurred_at)) === key);
     const income = monthTx.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount_cents), 0);
     const expense = monthTx.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount_cents), 0);
-    const prevIncome = charges
-      .filter((c) => c.status === "paid" && inRange(c.paid_at, `${key}-01`, `${key}-31`))
-      .reduce((s, c) => s + Number(c.amount_cents), 0);
-    const prevExpense = payables
-      .filter((p) => p.status === "paid" && inRange(p.paid_at, `${key}-01`, `${key}-31`))
+    // Etapa 20 — projeção do mês = saldo em aberto com vencimento naquele mês
+    // (nunca confundir cobrança emitida com dinheiro recebido).
+    const forecastIncomeMonth = charges
+      .filter(
+        (c) =>
+          (c.status === "pending" || c.status === "overdue") &&
+          inRange(c.due_date, `${key}-01`, `${key}-31`),
+      )
+      .reduce((s, c) => s + Math.max(0, Number(c.amount_cents) - Number(c.paid_amount_cents ?? 0)), 0);
+    const forecastExpenseMonth = payables
+      .filter(
+        (p) =>
+          (p.status === "pending" || p.status === "overdue") &&
+          inRange(p.due_date, `${key}-01`, `${key}-31`),
+      )
       .reduce((s, p) => s + Number(p.amount_cents), 0);
     return {
       month: key,
@@ -95,8 +106,8 @@ export function buildCashflowAndDre(params: {
       income_cents: income,
       expense_cents: expense,
       net_cents: income - expense,
-      forecast_income_cents: prevIncome,
-      forecast_expense_cents: prevExpense,
+      forecast_income_cents: forecastIncomeMonth,
+      forecast_expense_cents: forecastExpenseMonth,
     };
   });
 
@@ -137,6 +148,9 @@ export function buildCashflowAndDre(params: {
     expense_lines: [...expenseByCategory.entries()]
       .map(([category, amount_cents]) => ({ category, amount_cents }))
       .sort((a, b) => b.amount_cents - a.amount_cents),
+    // Etapa 20 — natureza do relatório (não é demonstração contábil/fiscal oficial).
+    management_note:
+      "DRE gerencial por regime de caixa, calculada a partir dos lançamentos da empresa. Não substitui demonstrações contábeis ou apuração fiscal.",
   };
 
   return {

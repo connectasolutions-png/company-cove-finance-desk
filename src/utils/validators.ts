@@ -87,6 +87,33 @@ export function isValidCpf(input: string): boolean {
   return rev === Number(digits[10]);
 }
 
+/** Validação de CNPJ (14 dígitos, módulo 11) — Etapa 20. */
+export function isValidCnpj(input: string): boolean {
+  const digits = (input ?? "").replace(/\D/g, "");
+  if (digits.length !== 14 || /^(\d)\1{13}$/.test(digits)) return false;
+  const calc = (len: number): number => {
+    let weight = len - 7;
+    let sum = 0;
+    for (let i = 0; i < len; i++) {
+      sum += Number(digits[i]) * weight;
+      weight -= 1;
+      if (weight < 2) weight = 9;
+    }
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  return calc(12) === Number(digits[12]) && calc(13) === Number(digits[13]);
+}
+
+export function formatCnpjInput(input: string): string {
+  const d = (input ?? "").replace(/\D/g, "").slice(0, 14);
+  if (d.length <= 2) return d;
+  if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
+  if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
+  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`;
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+
 export function formatCpfInput(input: string): string {
   const d = input.replace(/\D/g, "").slice(0, 11);
   if (d.length <= 3) return d;

@@ -9,9 +9,11 @@ import { ClientHistoryModal } from "../components/ClientHistoryModal";
 import { Pagination } from "../components/Pagination";
 import type { Client } from "../types";
 import {
+  formatCnpjInput,
   formatCpfInput,
   formatCurrencyBRL,
   formatPhoneBR,
+  isValidCnpj,
   isValidCpf,
   sanitizePhoneNumber,
 } from "../utils/validators";
@@ -90,6 +92,11 @@ const ClientsPage: React.FC = () => {
   const editingHasCpf = Boolean(editing?.has_cpf || editing?.cpf_masked);
   const cpfRequiredMissing = !editingHasCpf && cpfDigits.length === 0;
   const cpfError = cpfDigits.length > 0 && !isValidCpf(cpfDigits);
+  // Etapa 20 — validação de CNPJ (dígitos verificadores) e obrigatoriedade para pessoa jurídica.
+  const cnpjDigits = cnpj.replace(/\D/g, "");
+  const editingHasCnpj = Boolean(editing?.has_cnpj || editing?.cnpj_masked);
+  const cnpjError = cnpjDigits.length > 0 && !isValidCnpj(cnpjDigits);
+  const cnpjRequiredMissing = personType === "pj" && !editingHasCnpj && cnpjDigits.length === 0;
 
   function openNew() {
     setEditing(null);
@@ -205,6 +212,10 @@ const ClientsPage: React.FC = () => {
         "Informe um CPF válido (11 dígitos) — obrigatório para gerar cobranças PIX no Mercado Pago.",
         "warn",
       );
+      return;
+    }
+    if (cnpjRequiredMissing || cnpjError) {
+      notify("Informe um CNPJ válido (14 dígitos) para pessoa jurídica.", "warn");
       return;
     }
 
@@ -630,10 +641,23 @@ const ClientsPage: React.FC = () => {
                 type="text"
                 inputMode="numeric"
                 value={cnpj}
-                onChange={(e) => setCnpj(e.target.value.replace(/\D/g, "").slice(0, 14))}
-                placeholder="00.000.000/0000-00"
+                onChange={(e) => setCnpj(formatCnpjInput(e.target.value))}
+                placeholder={editingHasCnpj ? "Deixe em branco para manter o CNPJ salvo" : "00.000.000/0000-00"}
                 className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
               />
+              {cnpjError ? (
+                <p className="text-[11px] mt-1" style={{ color: "var(--bad)" }}>
+                  CNPJ inválido. Confira os 14 dígitos.
+                </p>
+              ) : cnpjDigits.length === 14 ? (
+                <p className="text-[11px] mt-1 font-medium" style={{ color: "var(--good)" }}>
+                  CNPJ válido
+                </p>
+              ) : editingHasCnpj ? (
+                <p className="text-[11px] mt-1" style={{ color: "var(--ink-3)" }}>
+                  CNPJ protegido com criptografia AES-256-GCM.
+                </p>
+              ) : null}
             </div>
 
             <div>

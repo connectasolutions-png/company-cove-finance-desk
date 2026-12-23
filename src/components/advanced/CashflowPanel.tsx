@@ -112,8 +112,8 @@ export const CashflowPanel: React.FC<{ data: CashflowPayload }> = ({ data }) => 
           <div>
             <h2 className="font-display text-base font-bold">DRE gerencial simplificada</h2>
             <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
-              Demonstrativo gerencial para acompanhamento interno. Não substitui as demonstrações
-              contábeis oficiais elaboradas por contador.
+              {dre.management_note ??
+                "Demonstrativo gerencial para acompanhamento interno. Não substitui as demonstrações contábeis oficiais elaboradas por contador."}
             </p>
           </div>
           <span

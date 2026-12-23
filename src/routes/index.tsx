@@ -245,6 +245,17 @@ const DashboardPage: React.FC = () => {
 
   const secondaryKpis = [
     { label: "Inadimplência", value: `${metrics.delinquencyRate}%`, hint: "Vencido / (recebido + vencido)" },
+    { label: "Taxa de recebimento", value: `${metrics.receiptRatePct}%`, hint: "Recebido / (recebido + vencido)" },
+    {
+      label: "Clientes inadimplentes",
+      value: String(metrics.delinquentClientsCount),
+      hint: "Com cobrança vencida no período",
+    },
+    {
+      label: "Próximos 7 dias",
+      value: formatCurrencyBRL(metrics.upcomingDueCents),
+      hint: `${metrics.upcomingDueCount} vencimento(s) a vencer`,
+    },
     { label: "Clientes ativos", value: String(metrics.activeClients), hint: `${clients.length} cadastrados` },
     { label: "Contratos ativos", value: String(metrics.activeContracts), hint: `${contracts.length} no total` },
     { label: "Cobranças do mês", value: String(metrics.monthChargesCount), hint: `${metrics.chargesCount} no período` },

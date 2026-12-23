@@ -289,9 +289,28 @@ export async function handleRequest(req: Request): Promise<Response> {
           if (rawCnpj.length !== 14) {
             return jsonResponse(req, { data: null, error: "CNPJ deve conter 14 dígitos." }, 400);
           }
+          // Etapa 20 — validação de dígitos verificadores do CNPJ.
+          const { isValidCnpj } = await import("@/utils/validators");
+          if (!isValidCnpj(rawCnpj)) {
+            return jsonResponse(req, { data: null, error: "CNPJ informado é inválido." }, 400);
+          }
           cnpjMasked = `${rawCnpj.slice(0, 2)}.${rawCnpj.slice(2, 5)}.${rawCnpj.slice(5, 8)}/${rawCnpj.slice(8, 12)}-${rawCnpj.slice(12)}`;
           cnpjHash = await sha256Hex(`${auth.workspaceId}:cnpj:${rawCnpj}`);
           cnpjCiphertext = await encryptSecret(rawCnpj, "client_cnpj");
+          // Etapa 20 — impede cadastro duplicado do mesmo CNPJ na empresa.
+          const { data: dupCnpj } = await admin
+            .from("cf_clients")
+            .select("id")
+            .eq("workspace_id", auth.workspaceId)
+            .eq("cnpj_digits_hash", cnpjHash)
+            .maybeSingle();
+          if (dupCnpj) {
+            return jsonResponse(
+              req,
+              { data: null, error: "Já existe um cliente cadastrado com este CNPJ." },
+              409,
+            );
+          }
         }
 
         const upsertPayload: Record<string, unknown> = {
@@ -391,8 +410,27 @@ export async function handleRequest(req: Request): Promise<Response> {
           if (digits.length !== 14) {
             return jsonResponse(req, { data: null, error: "CNPJ deve conter 14 dígitos." }, 400);
           }
+          const { isValidCnpj } = await import("@/utils/validators");
+          if (!isValidCnpj(digits)) {
+            return jsonResponse(req, { data: null, error: "CNPJ informado é inválido." }, 400);
+          }
+          const cnpjHashPatch = await sha256Hex(`${auth.workspaceId}:cnpj:${digits}`);
+          const { data: dupCnpjPatch } = await admin
+            .from("cf_clients")
+            .select("id")
+            .eq("workspace_id", auth.workspaceId)
+            .eq("cnpj_digits_hash", cnpjHashPatch)
+            .neq("id", id)
+            .maybeSingle();
+          if (dupCnpjPatch) {
+            return jsonResponse(
+              req,
+              { data: null, error: "Já existe outro cliente cadastrado com este CNPJ." },
+              409,
+            );
+          }
           patch.cnpj_masked = `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
-          patch.cnpj_digits_hash = await sha256Hex(`${auth.workspaceId}:cnpj:${digits}`);
+          patch.cnpj_digits_hash = cnpjHashPatch;
           patch.cnpj_ciphertext = await encryptSecret(digits, "client_cnpj");
         }
         if (typeof body.notes === "string") patch.notes = body.notes.trim().slice(0, 600);

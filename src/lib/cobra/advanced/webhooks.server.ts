@@ -122,3 +122,82 @@ export async function dispatchWorkspaceWebhook(params: {
   }
   return { queued: targets.length, delivered, failed };
 }
+
+/**
+ * Etapa 20 — Retentativa das entregas pendentes cujo next_attempt_at já venceu.
+ * Mantém o mesmo payload, assinatura e contador de tentativas (máx. MAX_ATTEMPTS).
+ */
+export async function retryDueWebhookDeliveries(params: {
+  admin: SupabaseClient;
+  workspaceId: string;
+  limit?: number;
+}): Promise<{ retried: number; delivered: number; failed: number }> {
+  const { admin, workspaceId } = params;
+  const nowIso = new Date().toISOString();
+  const { data: due } = await admin
+    .from("cf_webhook_deliveries")
+    .select("id, webhook_id, event, payload, attempts")
+    .eq("workspace_id", workspaceId)
+    .eq("status", "pending")
+    .lte("next_attempt_at", nowIso)
+    .order("next_attempt_at", { ascending: true })
+    .limit(params.limit ?? 25);
+
+  let retried = 0;
+  let delivered = 0;
+  let failed = 0;
+  for (const delivery of due ?? []) {
+    const attempts = Number(delivery.attempts ?? 0);
+    if (attempts >= MAX_ATTEMPTS) continue;
+    const { data: hook } = await admin
+      .from("cf_webhooks")
+      .select("id, url, secret_ciphertext, is_active")
+      .eq("id", delivery.webhook_id)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
+    if (!hook || !hook.is_active) continue;
+    const raw = JSON.stringify(delivery.payload ?? {});
+    const secret = await decryptSecret(String(hook.secret_ciphertext ?? ""), "webhook-secret");
+    const signature = await sha256Hex(`${secret}.${raw}`);
+    let statusCode = 0;
+    let errorText = "";
+    try {
+      const resp = await fetch(String(hook.url), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CF-Event": String(delivery.event ?? ""),
+          "X-CF-Signature": signature,
+          "X-CF-Delivery": String(delivery.id),
+        },
+        body: raw,
+        signal: AbortSignal.timeout(10_000),
+      });
+      statusCode = resp.status;
+      if (!resp.ok) errorText = `HTTP ${resp.status}`;
+    } catch (err) {
+      errorText = err instanceof Error ? err.message : "Falha de rede";
+    }
+    const ok = !errorText;
+    const nextAttempts = attempts + 1;
+    retried += 1;
+    if (ok) delivered += 1;
+    else failed += 1;
+    await admin
+      .from("cf_webhook_deliveries")
+      .update({
+        status: ok ? "delivered" : nextAttempts >= MAX_ATTEMPTS ? "failed" : "pending",
+        attempts: nextAttempts,
+        last_status_code: statusCode || null,
+        last_error: errorText,
+        next_attempt_at:
+          !ok && nextAttempts < MAX_ATTEMPTS
+            ? new Date(Date.now() + nextAttempts * 5 * 60_000).toISOString()
+            : null,
+        delivered_at: ok ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", delivery.id);
+  }
+  return { retried, delivered, failed };
+}

@@ -65,6 +65,11 @@ export interface PeriodMetrics {
   chargesCount: number;
   paidCount: number;
   cancelledCount: number;
+  // Etapa 20 — indicadores adicionais do dashboard financeiro
+  receiptRatePct: number;
+  delinquentClientsCount: number;
+  upcomingDueCents: number;
+  upcomingDueCount: number;
 }
 
 export function computePeriodMetrics(params: {
@@ -86,13 +91,21 @@ export function computePeriodMetrics(params: {
   let paidCount = 0;
   let cancelledCount = 0;
   let chargesCount = 0;
+  // Etapa 20 — valores em centavos considerando pagamento parcial e próximos vencimentos.
+  const delinquentClients = new Set<string>();
+  let upcomingDueCents = 0;
+  let upcomingDueCount = 0;
+  const todayDate = new Date(`${todayIso.slice(0, 10)}T12:00:00Z`).getTime();
+  const upcomingLimit = new Date(todayDate + 7 * 86400000).toISOString().slice(0, 10);
 
   for (const ch of params.charges) {
     const dueInRange = inRange(ch.due_date, params.range);
     const paidInRange = inRange(ch.paid_at ?? ch.due_date, params.range);
+    const paidAmount = Math.max(0, Number(ch.paid_amount_cents ?? 0));
+    const openAmount = Math.max(0, Number(ch.amount_cents) - paidAmount);
     if (ch.status === "paid") {
       if (paidInRange) {
-        receivedCents += ch.amount_cents;
+        receivedCents += paidAmount > 0 ? paidAmount : Number(ch.amount_cents);
         paidCount += 1;
       }
       continue;
@@ -103,15 +116,21 @@ export function computePeriodMetrics(params: {
     }
     if (isChargeOverdue(ch, todayIso)) {
       if (dueInRange) {
-        overdueCents += ch.amount_cents;
+        overdueCents += openAmount;
         overdueCount += 1;
+        if (ch.client_id) delinquentClients.add(ch.client_id);
       }
       continue;
     }
     if (ch.status === "pending") {
       if (dueInRange) {
-        openCents += ch.amount_cents;
+        openCents += openAmount;
         pendingPaymentsCount += 1;
+      }
+      const dueDay = String(ch.due_date ?? "").slice(0, 10);
+      if (dueDay >= todayIso.slice(0, 10) && dueDay <= upcomingLimit) {
+        upcomingDueCents += openAmount;
+        upcomingDueCount += 1;
       }
     }
   }
@@ -134,6 +153,7 @@ export function computePeriodMetrics(params: {
 
   const base = receivedCents + overdueCents;
   const delinquencyRate = base > 0 ? Math.round((overdueCents / base) * 100) : 0;
+  const receiptRatePct = base > 0 ? Math.round((receivedCents / base) * 100) : 0;
 
   return {
     receivedCents,
@@ -151,6 +171,10 @@ export function computePeriodMetrics(params: {
     chargesCount,
     paidCount,
     cancelledCount,
+    receiptRatePct,
+    delinquentClientsCount: delinquentClients.size,
+    upcomingDueCents,
+    upcomingDueCount,
   };
 }
 

@@ -39,6 +39,7 @@ function DeveloperPage() {
   const [deliveries, setDeliveries] = useState<DeliveryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const [keyModal, setKeyModal] = useState(false);
   const [keyName, setKeyName] = useState("");
@@ -152,6 +153,25 @@ function DeveloperPage() {
       notify(err instanceof Error ? err.message : "Erro ao testar webhook.", "bad");
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Etapa 20 — reenvio manual de uma entrega de webhook pendente/falha.
+  async function retryDelivery(deliveryId: string) {
+    setRetryingId(deliveryId);
+    try {
+      const res = await advancedApi.developer.retryDelivery(deliveryId);
+      notify(
+        res.delivered
+          ? `Entrega reenviada com sucesso (HTTP ${res.status_code}).`
+          : `Nova tentativa falhou: ${res.error ?? "sem resposta"}`,
+        res.delivered ? "good" : "bad",
+      );
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao reenviar entrega.", "bad");
+    } finally {
+      setRetryingId(null);
     }
   }
 
@@ -341,6 +361,7 @@ function DeveloperPage() {
                         <th className="py-2 text-right">HTTP</th>
                         <th className="py-2">Erro</th>
                         <th className="py-2">Quando</th>
+                        <th className="py-2 text-right">Ação</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -354,6 +375,20 @@ function DeveloperPage() {
                           <td className="py-2 text-right font-mono-num">{d.last_status_code ?? "—"}</td>
                           <td className="py-2">{d.last_error || "—"}</td>
                           <td className="py-2">{new Date(d.created_at).toLocaleString("pt-BR")}</td>
+                          <td className="py-2 text-right">
+                            {d.status !== "delivered" ? (
+                              <button
+                                type="button"
+                                disabled={retryingId === d.id}
+                                onClick={() => void retryDelivery(d.id)}
+                                className="cf-btn-secondary px-2 py-1 text-[11px] disabled:opacity-60"
+                              >
+                                {retryingId === d.id ? "Reenviando..." : "Reenviar"}
+                              </button>
+                            ) : (
+                              <span style={{ color: "var(--ink-3)" }}>—</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

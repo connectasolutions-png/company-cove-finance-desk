@@ -315,6 +315,14 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
       for (const inst of schedule) {
         if (inst.amount_cents < 100) continue;
         const code = `${charge.charge_code}-AC${inst.number}`;
+        // Etapa 20 — evita parcelas duplicadas em caso de reprocessamento da aprovação.
+        const { data: existingParcel } = await admin
+          .from("cf_charges")
+          .select("id")
+          .eq("workspace_id", auth.workspaceId)
+          .eq("charge_code", code)
+          .maybeSingle();
+        if (existingParcel) continue;
         const { error: insErr } = await admin.from("cf_charges").insert({
           workspace_id: auth.workspaceId,
           client_id: charge.client_id,

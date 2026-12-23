@@ -28,8 +28,25 @@ export const ChargeActionsModal: React.FC<{
   const [receipt, setReceipt] = useState<{ path: string; public_url: string; name: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [history, setHistory] = useState<ChargeHistoryPayload | null>(null);
-  const [secondCopy, setSecondCopy] = useState<{ portal_url: string; pix_code: string; ticket_url: string } | null>(null);
+  const [secondCopy, setSecondCopy] = useState<{
+    portal_url: string;
+    pix_code: string;
+    ticket_url: string;
+    amounts?: {
+      open_base_cents: number;
+      days_late: number;
+      fine_cents: number;
+      interest_cents: number;
+      discount_cents: number;
+      total_due_cents: number;
+    };
+  } | null>(null);
   const [copied, setCopied] = useState(false);
+  // Etapa 20 — encargos e desconto da cobrança
+  const [finePct, setFinePct] = useState("0");
+  const [interestPct, setInterestPct] = useState("0");
+  const [discountPct, setDiscountPct] = useState("0");
+  const [discountUntil, setDiscountUntil] = useState("");
 
   const loadHistory = useCallback(async () => {
     if (!charge) return;
@@ -55,6 +72,11 @@ export const ChargeActionsModal: React.FC<{
     setReceipt(null);
     setSecondCopy(null);
     setHistory(null);
+    const raw = charge as unknown as Record<string, unknown>;
+    setFinePct(String(Number(raw["fine_pct"] ?? 0)));
+    setInterestPct(String(Number(raw["interest_pct_month"] ?? 0)));
+    setDiscountPct(String(Number(raw["discount_pct"] ?? 0)));
+    setDiscountUntil(raw["discount_until"] ? String(raw["discount_until"]).slice(0, 10) : "");
   }, [open, charge]);
 
   useEffect(() => {
@@ -90,6 +112,10 @@ export const ChargeActionsModal: React.FC<{
         due_date: dueDate,
         amount_cents: cents,
         title: title.trim(),
+        fine_pct: Number(finePct) || 0,
+        interest_pct_month: Number(interestPct) || 0,
+        discount_pct: Number(discountPct) || 0,
+        discount_until: discountUntil,
       });
       onUpdated({ ...charge!, ...res.charge });
       onNotify("Cobrança atualizada e agendamentos recalculados.", "good");
@@ -175,7 +201,12 @@ export const ChargeActionsModal: React.FC<{
     setBusy(true);
     try {
       const res = await collectionApi.secondCopy(charge!.id);
-      setSecondCopy({ portal_url: res.portal_url, pix_code: res.pix_code, ticket_url: res.ticket_url });
+      setSecondCopy({
+        portal_url: res.portal_url,
+        pix_code: res.pix_code,
+        ticket_url: res.ticket_url,
+        amounts: res.amounts,
+      });
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Erro ao gerar segunda via.", "bad");
     } finally {
@@ -243,6 +274,30 @@ export const ChargeActionsModal: React.FC<{
                 <span>Vencimento</span>
                 <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="cf-input w-full px-3 py-2 font-mono-num" />
               </label>
+            </div>
+            <div className="rounded-lg p-3 space-y-2" style={{ backgroundColor: "var(--card-3)" }}>
+              <p className="cf-eyebrow">Encargos e desconto (opcional)</p>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="block text-xs space-y-1">
+                  <span>Multa (%)</span>
+                  <input value={finePct} onChange={(e) => setFinePct(e.target.value)} inputMode="decimal" className="cf-input w-full px-2 py-1.5 font-mono-num" />
+                </label>
+                <label className="block text-xs space-y-1">
+                  <span>Juros ao mês (%)</span>
+                  <input value={interestPct} onChange={(e) => setInterestPct(e.target.value)} inputMode="decimal" className="cf-input w-full px-2 py-1.5 font-mono-num" />
+                </label>
+                <label className="block text-xs space-y-1">
+                  <span>Desconto (%)</span>
+                  <input value={discountPct} onChange={(e) => setDiscountPct(e.target.value)} inputMode="decimal" className="cf-input w-full px-2 py-1.5 font-mono-num" />
+                </label>
+              </div>
+              <label className="block text-xs space-y-1">
+                <span>Desconto válido até</span>
+                <input type="date" value={discountUntil} onChange={(e) => setDiscountUntil(e.target.value)} className="cf-input w-full px-2 py-1.5 font-mono-num" />
+              </label>
+              <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                Multa e juros são calculados no servidor sobre o saldo em aberto e aparecem na segunda via.
+              </p>
             </div>
             <p className="text-xs" style={{ color: "var(--ink-3)" }}>
               Ao alterar o vencimento, os agendamentos futuros ainda não enviados são recalculados sem
@@ -345,6 +400,37 @@ export const ChargeActionsModal: React.FC<{
             </button>
             {secondCopy && (
               <div className="space-y-2">
+                {secondCopy.amounts && (
+                  <div className="rounded-lg p-3 text-xs space-y-1" style={{ backgroundColor: "var(--card-3)" }}>
+                    <p className="cf-eyebrow mb-1">Valores atualizados</p>
+                    <div className="flex justify-between">
+                      <span>Saldo em aberto</span>
+                      <span className="font-mono-num">{formatCurrencyBRL(secondCopy.amounts.open_base_cents)}</span>
+                    </div>
+                    {secondCopy.amounts.fine_cents > 0 && (
+                      <div className="flex justify-between">
+                        <span>Multa</span>
+                        <span className="font-mono-num">{formatCurrencyBRL(secondCopy.amounts.fine_cents)}</span>
+                      </div>
+                    )}
+                    {secondCopy.amounts.interest_cents > 0 && (
+                      <div className="flex justify-between">
+                        <span>Juros ({secondCopy.amounts.days_late} dia(s) de atraso)</span>
+                        <span className="font-mono-num">{formatCurrencyBRL(secondCopy.amounts.interest_cents)}</span>
+                      </div>
+                    )}
+                    {secondCopy.amounts.discount_cents > 0 && (
+                      <div className="flex justify-between" style={{ color: "var(--good)" }}>
+                        <span>Desconto</span>
+                        <span className="font-mono-num">- {formatCurrencyBRL(secondCopy.amounts.discount_cents)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between font-semibold pt-1 border-t" style={{ borderColor: "var(--line)" }}>
+                      <span>Total a pagar</span>
+                      <span className="font-mono-num">{formatCurrencyBRL(secondCopy.amounts.total_due_cents)}</span>
+                    </div>
+                  </div>
+                )}
                 <div className="rounded-lg p-3" style={{ backgroundColor: "var(--card-3)" }}>
                   <p className="cf-eyebrow mb-1">Link do portal</p>
                   <p className="text-xs font-mono-num break-all">{secondCopy.portal_url}</p>

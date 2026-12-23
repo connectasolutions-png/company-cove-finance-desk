@@ -246,6 +246,52 @@ export const ClientHistoryModal: React.FC<{
             )}
           </section>
 
+          {/* Acordos / negociações — Etapa 20 */}
+          <section>
+            <p className="cf-eyebrow mb-2">Acordos ({history?.negotiations?.length ?? 0})</p>
+            {(history?.negotiations?.length ?? 0) === 0 ? (
+              <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                Nenhum acordo registrado.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {history?.negotiations?.map((n) => (
+                  <li key={String(n["id"])} className="rounded-lg p-2.5 text-xs flex justify-between gap-2" style={{ backgroundColor: "var(--card-3)" }}>
+                    <span>
+                      {String(n["status"])} · {Number(n["installments"] ?? 1)}x · desconto {Number(n["discount_pct"] ?? 0)}%
+                      {n["first_due_date"] ? ` · 1º venc. ${formatDateBR(String(n["first_due_date"]))}` : ""}
+                    </span>
+                    <span className="font-mono-num font-semibold">
+                      {formatCurrencyBRL(Number(n["negotiated_total_cents"] ?? 0))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Observações e anexo privado — Etapa 20 */}
+          {(history?.client?.notes || history?.client?.document_url) ? (
+            <section className="rounded-xl p-3.5 space-y-2" style={{ backgroundColor: "var(--card-2)", border: "1px solid var(--line)" }}>
+              <p className="cf-eyebrow">Observações e anexo</p>
+              {history?.client?.notes ? (
+                <p className="text-xs whitespace-pre-wrap" style={{ color: "var(--ink-2)" }}>
+                  {history.client.notes}
+                </p>
+              ) : null}
+              {history?.client?.document_url ? (
+                <a
+                  href={history.client.document_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+                >
+                  Abrir anexo privado
+                </a>
+              ) : null}
+            </section>
+          ) : null}
+
           {/* Mensagens */}
           <section>
             <p className="cf-eyebrow mb-2">Mensagens ({history?.messages.length ?? 0})</p>

@@ -41,6 +41,7 @@ function ContractsPage() {
   const [historyOpen, setHistoryOpen] = useState<Contract | null>(null);
   const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
   const [historyCharges, setHistoryCharges] = useState<Array<Record<string, unknown>>>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [clientId, setClientId] = useState("");
   const [name, setName] = useState("");
@@ -167,6 +168,27 @@ function ContractsPage() {
     }
   }
 
+  // Etapa 20 — geração recorrente idempotente das competências vencidas do contrato.
+  async function handleGenerateDue(c: Contract) {
+    setBusyId(c.id);
+    try {
+      const res = await collectionApi.generateDueContractCharges(c.id);
+      notify(
+        res.charges_created > 0
+          ? `${res.charges_created} cobrança(s) recorrente(s) gerada(s) para ${c.name}.`
+          : res.skipped_existing > 0
+            ? "As competências vencidas já possuem cobrança gerada."
+            : "Nenhuma competência vencida para gerar.",
+        res.charges_created > 0 ? "good" : "info",
+      );
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao gerar recorrência.", "bad");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function openHistory(c: Contract) {
     setHistoryOpen(c);
     try {
@@ -248,6 +270,18 @@ function ContractsPage() {
                   <RefreshCw className="w-3.5 h-3.5" />
                   Gerar cobrança
                 </button>
+                {c.status === "active" && c.auto_generate && c.next_billing_date ? (
+                  <button
+                    type="button"
+                    disabled={busyId === c.id}
+                    onClick={() => void handleGenerateDue(c)}
+                    className="cf-btn-secondary px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
+                    title="Gera as competências vencidas sem duplicar cobranças já criadas"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${busyId === c.id ? "animate-spin" : ""}`} />
+                    Gerar vencidas
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => void openHistory(c)}

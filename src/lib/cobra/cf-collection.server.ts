@@ -187,6 +187,20 @@ export async function handleRequest(req: Request): Promise<Response> {
     // CONTRATOS DE SERVIÇOS DOS CLIENTES
     // =========================================================================
     if (resource === "contracts") {
+      // Etapa 20 — geração recorrente de cobranças dos contratos ativos (idempotente).
+      if (req.method === "POST" && action === "generate-due") {
+        const { loadMemberAccess, assertCan } = await import("./access.server");
+        assertCan(await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role), "charges", "edit");
+        const { generateDueContractCharges } = await import("./advanced/contract-billing.server");
+        const genBody = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        const contractId = String(genBody.contract_id ?? url.searchParams.get("contract_id") ?? "").trim();
+        const result = await generateDueContractCharges({
+          admin,
+          workspaceId: auth.workspaceId,
+          contractId: contractId || undefined,
+        });
+        return jsonResponse(req, { data: result, error: null });
+      }
       if (req.method === "GET" && id) {
         const { data: contract } = await admin
           .from("cf_contracts")
@@ -464,6 +478,29 @@ export async function handleRequest(req: Request): Promise<Response> {
           changes.title = { from: charge.title, to: patch.title };
         }
         if (typeof body.notes === "string") patch.notes = body.notes.trim().slice(0, 400);
+        // Etapa 20 — encargos e desconto por cobrança (percentuais 0-100, valores em centavos).
+        const pctField = (key: string): number | null => {
+          if (body[key] === undefined) return null;
+          const n = Number(body[key]);
+          if (!Number.isFinite(n)) return null;
+          return Math.round(Math.min(100, Math.max(0, n)) * 100) / 100;
+        };
+        for (const key of ["fine_pct", "interest_pct_month", "discount_pct"]) {
+          const val = pctField(key);
+          if (val === null) continue;
+          patch[key] = val;
+          changes[key] = { from: (charge as unknown as Record<string, unknown>)[key] ?? 0, to: val };
+        }
+        if (body.discount_until !== undefined) {
+          const raw = String(body.discount_until ?? "").trim();
+          if (raw === "") {
+            patch.discount_until = null;
+            changes.discount_until = { from: charge.discount_until ?? null, to: null };
+          } else if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            patch.discount_until = raw;
+            changes.discount_until = { from: charge.discount_until ?? null, to: raw };
+          }
+        }
         if (Object.keys(changes).length === 0)
           return jsonResponse(req, { data: null, error: "Nenhuma alteração informada." }, 400);
 
@@ -689,8 +726,24 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (!portalClientId)
           return jsonResponse(req, { data: null, error: "Cobrança sem cliente vinculado." }, 400);
         const portal = await ensurePortalLink(admin, auth.workspaceId, portalClientId, origin);
+        // Etapa 20 — segunda via com encargos (multa/juros) e desconto vigente calculados no servidor.
+        const { computeChargeAmounts } = await import("@/utils/chargeCalc");
+        const amounts = computeChargeAmounts({
+          amount_cents: Number(charge.amount_cents ?? 0),
+          paid_amount_cents: Number(charge.paid_amount_cents ?? 0),
+          due_date: String(charge.due_date ?? ""),
+          status: String(charge.status ?? "pending"),
+          fine_pct: Number(charge.fine_pct ?? 0),
+          interest_pct_month: Number(charge.interest_pct_month ?? 0),
+          discount_pct: Number(charge.discount_pct ?? 0),
+          discount_until: charge.discount_until ? String(charge.discount_until) : null,
+        });
         await logChargeHistory(admin, auth.workspaceId, chargeId, auth.userId, "second_copy", {
           portal_url: portal.url,
+          total_due_cents: amounts.total_due_cents,
+          fine_cents: amounts.fine_cents,
+          interest_cents: amounts.interest_cents,
+          discount_cents: amounts.discount_cents,
         });
         return jsonResponse(req, {
           data: {
@@ -700,6 +753,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             ticket_url: charge.pix_ticket_url ?? "",
             amount_cents: charge.amount_cents,
             due_date: charge.due_date,
+            amounts,
           },
           error: null,
         });
@@ -996,7 +1050,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const clientId = url.searchParams.get("client_id") ?? "";
       if (!clientId)
         return jsonResponse(req, { data: null, error: "Informe o cliente." }, 400);
-      const [contracts, charges, payments, messages] = await Promise.all([
+      const [contracts, charges, payments, messages, negotiations, clientRes] = await Promise.all([
         admin
           .from("cf_contracts")
           .select("*")
@@ -1024,6 +1078,21 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("client_id", clientId)
           .order("created_at", { ascending: false })
           .limit(60),
+        // Etapa 20 — acordos/negociações do cliente no histórico financeiro.
+        admin
+          .from("cf_negotiations")
+          .select("id, charge_id, status, discount_pct, open_amount_cents, negotiated_total_cents, installments, first_due_date, created_at, approved_at")
+          .eq("workspace_id", auth.workspaceId)
+          .eq("client_id", clientId)
+          .order("created_at", { ascending: false })
+          .limit(50),
+        // Etapa 20 — dados cadastrais e anexo privado (document_url) do cliente.
+        admin
+          .from("cf_clients")
+          .select("id, name, status, notes, document_url, person_type, cpf_masked, cnpj_masked")
+          .eq("workspace_id", auth.workspaceId)
+          .eq("id", clientId)
+          .maybeSingle(),
       ]);
       return jsonResponse(req, {
         data: {
@@ -1031,6 +1100,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           charges: charges.data ?? [],
           payments: payments.data ?? [],
           messages: messages.data ?? [],
+          negotiations: negotiations.data ?? [],
+          client: clientRes.data ?? null,
         },
         error: null,
       });

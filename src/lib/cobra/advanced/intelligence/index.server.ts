@@ -232,6 +232,49 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     return jsonResponse(req, { data: answer, error: null });
   }
 
+  // ── Etapa 20: padrões financeiros (melhor horário de cobrança e variações incomuns) ──
+  if (section === "patterns") {
+    const { bestCollectionHours, unusualReceipts } = await import("./patterns");
+    const [messagesRes, chargesRes] = await Promise.all([
+      admin
+        .from("cf_messages")
+        .select("id, charge_id, status, created_at")
+        .eq("workspace_id", auth.workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(1500),
+      admin
+        .from("cf_charges")
+        .select("id, status, paid_at, amount_cents, due_date")
+        .eq("workspace_id", auth.workspaceId)
+        .order("due_date", { ascending: false })
+        .limit(1500),
+    ]);
+    const messages = (messagesRes.data ?? []) as Array<{
+      id: string;
+      charge_id: string | null;
+      status: string;
+      created_at: string;
+    }>;
+    const charges = (chargesRes.data ?? []) as Array<{
+      id: string;
+      status: string;
+      paid_at: string | null;
+      amount_cents: number;
+      due_date: string;
+    }>;
+    return jsonResponse(req, {
+      data: {
+        generated_at: new Date().toISOString(),
+        today,
+        best_hours: bestCollectionHours(messages, charges),
+        unusual_receipts: unusualReceipts(charges, today),
+        disclaimer:
+          "Padrões calculados apenas com dados históricos da empresa. São recomendações: nenhuma cobrança, desconto ou mensagem é alterada automaticamente.",
+      },
+      error: null,
+    });
+  }
+
   if (section === "reports") {
     const kind = String(url.searchParams.get("kind") ?? body.kind ?? "monthly_summary");
     const from = isIsoDate(url.searchParams.get("from")) ? String(url.searchParams.get("from")) : addDaysIso(today, -29);

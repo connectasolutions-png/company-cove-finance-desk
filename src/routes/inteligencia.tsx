@@ -11,12 +11,14 @@ import { RiskPanel } from "@/components/intelligence/RiskPanel";
 import { AlertsPanel } from "@/components/intelligence/AlertsPanel";
 import { ReportsPanel } from "@/components/intelligence/ReportsPanel";
 import { ProviderPanel } from "@/components/intelligence/ProviderPanel";
+import { PatternsPanel } from "@/components/intelligence/PatternsPanel";
 
 const INTEL_TABS = [
   { key: "analytics", label: "Dashboard analítico" },
   { key: "assistant", label: "Assistente IA" },
   { key: "forecast", label: "Previsão de caixa" },
   { key: "risk", label: "Risco de inadimplência" },
+  { key: "patterns", label: "Padrões e horários" },
   { key: "alerts", label: "Alertas" },
   { key: "reports", label: "Relatórios inteligentes" },
   { key: "provider", label: "Provedor de IA" },
@@ -117,6 +119,7 @@ function AiPage() {
       {tab === "assistant" ? <AssistantPanel /> : null}
       {tab === "forecast" ? <ForecastPanel /> : null}
       {tab === "risk" ? <RiskPanel /> : null}
+      {tab === "patterns" ? <PatternsPanel /> : null}
       {tab === "alerts" ? <AlertsPanel /> : null}
       {tab === "reports" ? <ReportsPanel /> : null}
       {tab === "provider" ? <ProviderPanel /> : null}

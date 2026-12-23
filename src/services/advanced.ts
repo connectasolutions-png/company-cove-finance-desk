@@ -284,6 +284,7 @@ export interface CashflowPayload {
     margin_pct: number;
     income_lines: Array<{ category: string; amount_cents: number }>;
     expense_lines: Array<{ category: string; amount_cents: number }>;
+    management_note?: string;
   };
 }
 
@@ -791,6 +792,15 @@ export const advancedApi = {
         query: { section: "webhooks", action: "test" },
         body: { webhook_id },
       }),
+    retryDelivery: (delivery_id: string) =>
+      request<{ delivered: boolean; status_code: number; error: string | null; attempts: number }>(
+        "developer",
+        {
+          method: "POST",
+          query: { section: "webhooks", action: "retry" },
+          body: { delivery_id },
+        },
+      ),
     openapi: () => request<Record<string, unknown>>("developer", { query: { action: "openapi" } }),
   },
 
@@ -840,6 +850,7 @@ export const advancedApi = {
       request<Array<Record<string, unknown>>>("intelligence", { query: { section: "assistant" } }),
     report: (kind: string, from: string, to: string) =>
       request<IntelReport>("intelligence", { query: { section: "reports", kind, from, to } }),
+    patterns: () => request<IntelPatterns>("intelligence", { query: { section: "patterns" } }),
     provider: () =>
       request<{ config: IntelProviderConfig; monthly_used: number }>("intelligence", {
         query: { section: "provider" },
@@ -1673,6 +1684,31 @@ export interface IntelAnswer {
   chart: { type: "bar" | "line"; label: string; points: Array<{ label: string; value: number }> } | null;
   insufficient_data: boolean;
   generated_at: string;
+}
+
+export interface IntelPatterns {
+  generated_at: string;
+  today: string;
+  best_hours: {
+    sample_size: number;
+    sufficient_data: boolean;
+    best_hour: number | null;
+    best_conversion_pct: number;
+    hours: Array<{ hour: number; sent: number; paid_within_7d: number; conversion_pct: number }>;
+    note: string;
+  };
+  unusual_receipts: {
+    months_analyzed: number;
+    sufficient_data: boolean;
+    items: Array<{
+      month: string;
+      received_cents: number;
+      average_cents: number;
+      deviation_pct: number;
+      direction: "above" | "below";
+    }>;
+  };
+  disclaimer: string;
 }
 
 export interface IntelReport {

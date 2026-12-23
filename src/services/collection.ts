@@ -68,6 +68,17 @@ export interface ClientHistoryPayload {
   charges: Array<Record<string, unknown>>;
   payments: ChargePayment[];
   messages: Array<Record<string, unknown>>;
+  negotiations?: Array<Record<string, unknown>>;
+  client?: {
+    id: string;
+    name: string;
+    status: string;
+    notes: string;
+    document_url: string;
+    person_type?: string;
+    cpf_masked?: string;
+    cnpj_masked?: string;
+  } | null;
 }
 
 export interface RulesPayload {
@@ -118,6 +129,19 @@ export const collectionApi = {
       query: { resource: "contracts", id },
     });
   },
+  generateDueContractCharges(contractId?: string): Promise<{
+    contracts_checked: number;
+    charges_created: number;
+    contracts_advanced: number;
+    skipped_existing: number;
+    errors: number;
+  }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "contracts", action: "generate-due" },
+      body: contractId ? { contract_id: contractId } : {},
+    });
+  },
 
   // ── Ações de cobrança ──────────────────────────────────────────────────────
   chargeHistory(chargeId: string): Promise<ChargeHistoryPayload> {
@@ -160,6 +184,14 @@ export const collectionApi = {
     ticket_url: string;
     amount_cents: number;
     due_date: string;
+    amounts?: {
+      open_base_cents: number;
+      days_late: number;
+      fine_cents: number;
+      interest_cents: number;
+      discount_cents: number;
+      total_due_cents: number;
+    };
   }> {
     return request("/api/cf-collection", {
       method: "POST",

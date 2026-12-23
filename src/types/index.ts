@@ -45,6 +45,7 @@ export interface Client {
   created_at: string;
   person_type?: "pf" | "pj";
   cnpj_masked?: string;
+  has_cnpj?: boolean;
   state?: string;
   postal_code?: string;
   neighborhood?: string;
@@ -197,6 +198,10 @@ export interface Charge {
   confirmation_source?: string;
   confirmation_date?: string | null;
   confirmation_method?: string;
+  fine_pct?: number;
+  interest_pct_month?: number;
+  discount_pct?: number;
+  discount_until?: string | null;
   cf_clients?: {
     id?: string;
     name: string;

@@ -294,6 +294,68 @@ export async function handleDeveloper(ctx: AdvCtx): Promise<Response> {
       if (error) throw new ResponseError("Erro ao excluir webhook.", 500);
       return jsonResponse(req, { data: { deleted: true }, error: null });
     }
+    // Etapa 20 — retentativa manual de uma entrega pendente/falha (mantém histórico e contador).
+    if (req.method === "POST" && action === "retry") {
+      const deliveryId = String(body.delivery_id ?? id ?? "").trim();
+      if (!deliveryId) throw new ResponseError("Informe a entrega.", 400);
+      const { data: delivery } = await admin
+        .from("cf_webhook_deliveries")
+        .select("id, webhook_id, event, payload, attempts, status")
+        .eq("id", deliveryId)
+        .eq("workspace_id", auth.workspaceId)
+        .maybeSingle();
+      if (!delivery) throw new ResponseError("Entrega não encontrada.", 404);
+      if (delivery.status === "delivered")
+        throw new ResponseError("Esta entrega já foi concluída.", 409);
+      const { data: hook } = await admin
+        .from("cf_webhooks")
+        .select("id, url, secret_ciphertext, is_active")
+        .eq("id", delivery.webhook_id)
+        .eq("workspace_id", auth.workspaceId)
+        .maybeSingle();
+      if (!hook) throw new ResponseError("Webhook não encontrado.", 404);
+      if (!hook.is_active) throw new ResponseError("Webhook inativo.", 409);
+      const raw = JSON.stringify(delivery.payload ?? {});
+      const secret = await decryptSecret(String(hook.secret_ciphertext ?? ""), "webhook-secret");
+      const signature = await sha256Hex(`${secret}.${raw}`);
+      let statusCode = 0;
+      let errorText = "";
+      try {
+        const resp = await fetch(String(hook.url), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CF-Event": String(delivery.event ?? ""),
+            "X-CF-Signature": signature,
+            "X-CF-Delivery": String(delivery.id),
+          },
+          body: raw,
+          signal: AbortSignal.timeout(10_000),
+        });
+        statusCode = resp.status;
+        if (!resp.ok) errorText = `HTTP ${resp.status}`;
+      } catch (err) {
+        errorText = err instanceof Error ? err.message : "Falha de rede";
+      }
+      const attempts = Number(delivery.attempts ?? 0) + 1;
+      const ok = !errorText;
+      await admin
+        .from("cf_webhook_deliveries")
+        .update({
+          status: ok ? "delivered" : "pending",
+          attempts,
+          last_status_code: statusCode || null,
+          last_error: errorText,
+          next_attempt_at: ok ? null : new Date(Date.now() + 5 * 60_000).toISOString(),
+          delivered_at: ok ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", delivery.id);
+      return jsonResponse(req, {
+        data: { delivered: ok, status_code: statusCode, error: errorText || null, attempts },
+        error: null,
+      });
+    }
     if (req.method === "POST" && action === "test") {
       const webhookId = String(body.webhook_id ?? id ?? "").trim();
       const { data: hook } = await admin
