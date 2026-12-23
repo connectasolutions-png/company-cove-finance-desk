@@ -123,6 +123,22 @@ export async function verifyAndSyncChargePayment(params: {
   if (mpAmountCents !== expectedAmountCents) {
     throw new Error("Valor confirmado no Mercado Pago diverge do valor registrado na cobrança.");
   }
+  const currency = String(mpData.currency_id ?? "BRL");
+  if (currency !== "BRL") {
+    throw new Error("Moeda do pagamento divergente (esperado BRL).");
+  }
+  const collectorId = String(mpData.collector_id ?? "");
+  if (collectorId) {
+    const { data: mpCred } = await params.admin
+      .from("cf_mp_credentials")
+      .select("mp_user_id")
+      .eq("workspace_id", params.workspaceId)
+      .maybeSingle();
+    const expectedCollector = String(mpCred?.mp_user_id ?? "");
+    if (expectedCollector && collectorId !== expectedCollector) {
+      throw new Error("Recebedor do pagamento divergente da conta Mercado Pago da empresa.");
+    }
+  }
 
   const mpStatus = String(mpData.status ?? "pending");
   const mpStatusDetail = String(mpData.status_detail ?? "");

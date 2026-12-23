@@ -240,12 +240,10 @@ export async function processDueScheduledMessages(params: {
       continue;
     }
 
-    const portal = await ensurePortalLink(
-      admin,
-      workspaceId,
-      String(charge.client_id),
-      params.origin,
-    ).catch(() => null);
+    const portalClientId = String(charge.client_id ?? "").trim();
+    const portal = portalClientId
+      ? await ensurePortalLink(admin, workspaceId, portalClientId, params.origin).catch(() => null)
+      : null;
     // Auditoria Etapa 5: nenhuma mensagem de cobrança pode sair sem o link individual do portal.
     if (!portal?.url) {
       await admin

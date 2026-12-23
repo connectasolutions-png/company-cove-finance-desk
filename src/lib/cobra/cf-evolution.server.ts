@@ -277,11 +277,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           .maybeSingle();
         portalClientId = String(ch?.client_id ?? "");
       }
-      if (body.charge_id && portalClientId) {
+      if (body.charge_id) {
+        if (!portalClientId) {
+          return jsonResponse(
+            req,
+            { data: null, error: "Cobrança não encontrada para gerar o link do portal do cliente." },
+            400,
+          );
+        }
         const portal = await ensurePortalLink(
           admin,
           auth.workspaceId,
           portalClientId,
+          new URL(req.url).origin,
         ).catch(() => null);
         const portalUrl = portal?.url ?? "";
         if (!portalUrl) {
@@ -367,6 +375,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           admin,
           auth.workspaceId,
           String(ch.client_id ?? ""),
+          new URL(req.url).origin,
         ).catch(() => null);
         const portalUrl = portal?.url ?? "";
         if (!portalUrl) {

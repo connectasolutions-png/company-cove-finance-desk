@@ -645,7 +645,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST" && action === "second-copy") {
-        const portal = await ensurePortalLink(admin, auth.workspaceId, String(charge.client_id), origin);
+        const portalClientId = String(charge.client_id ?? "").trim();
+        if (!portalClientId)
+          return jsonResponse(req, { data: null, error: "Cobrança sem cliente vinculado." }, 400);
+        const portal = await ensurePortalLink(admin, auth.workspaceId, portalClientId, origin);
         await logChargeHistory(admin, auth.workspaceId, chargeId, auth.userId, "second_copy", {
           portal_url: portal.url,
         });
