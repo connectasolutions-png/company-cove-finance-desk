@@ -35,9 +35,16 @@ Migração `supabase/migrations/20260916120000_etapa17_estabilizacao_tecnica.sql
 
 ## 5. Backup e recuperação
 
-Ver `docs/operacao-backup-recuperacao.md`. Nenhum backup é declarado habilitado sem confirmação no painel.
+Ver `docs/backup-e-recuperacao.md` (checklist do painel, frequência, retenção, PITR, restauração em ambiente separado e responsabilidades). Nenhum backup é declarado aprovado sem evidência no painel do provedor.
 
-## 6. Testes
+## 6. Endurecimento complementar (Etapa 17)
 
-- `src/test/campaign-processing.test.ts` — campanhas, idempotência, tentativas, opt-out, limite do plano, link obrigatório do portal, pausa, falha de envio, allowlist de upload e verificação estática da migração.
+- `supabase/migrations/20260917120000_etapa17_rls_membros_ativos.sql` — `cf_user_workspace_ids()` passa a considerar apenas vínculos com `status` ativo (`inactive`/`disabled` não herdam acesso via RLS); reafirma o bucket privado `cf-media` e a policy de leitura por pasta da própria empresa. O `global_admin` continua pelas policies com `has_role(..., 'global_admin')`.
+- `src/lib/cobra/campaign-processing.server.ts` — libera reivindicações abandonadas (`claimed_at` com mais de 10 min), encerra como `skipped` itens com cliente inválido ou sem WhatsApp (defeito permanente, não reenvia indefinidamente) e mantém backoff quando a Evolution API não está configurada.
+- `src/lib/cobra/cf-upload.server.ts` + `cf-support.server.ts` — `isWorkspaceScopedPath` valida que o anexo de atendimento pertence à pasta da própria empresa; o link assinado (3600 s) é gerado no servidor. O frontend envia anexos de atendimento para a pasta `support`.
+- `src/routes/api.public.cf-cron-collection.ts` — falha inesperada responde `500` em JSON sem expor detalhes internos.
+
+## 7. Testes
+
+- `src/test/campaign-processing.test.ts` — campanhas, idempotência, concorrência (reivindicação), tentativas, opt-out, limite do plano, link obrigatório do portal, pausa, falha de envio, cliente inválido, cliente sem WhatsApp, Evolution não configurada, allowlist de upload, isolamento de caminho por empresa e verificação estática das migrações.
 - Execução: o ambiente Lovable não disponibiliza terminal/runner nesta sessão; os testes foram escritos, mas **não executados** aqui. Rodar localmente com `bunx vitest run` (ou `npm run test`).

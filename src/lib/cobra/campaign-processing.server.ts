@@ -25,6 +25,8 @@ export interface CampaignProcessResult {
 
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 15 * 60 * 1000;
+// Reivindicação considerada abandonada (processo interrompido) após 10 minutos.
+const STALE_CLAIM_MS = 10 * 60 * 1000;
 
 function emptyResult(): CampaignProcessResult {
   return { processed: 0, sent: 0, failed: 0, skipped: 0 };
@@ -86,6 +88,21 @@ export async function processDueCampaignItems(params: {
     activeCampaigns.set(String(raw["id"]), raw);
   }
   if (activeCampaigns.size === 0) return emptyResult();
+
+  // Libera reivindicações abandonadas (ex.: execução interrompida) para que o item
+  // não fique preso em `queued` com claimed_at antigo. Itens já enviados/skipados
+  // não são tocados porque o filtro exige status = queued.
+  const staleIso = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
+  try {
+    await admin
+      .from("cf_collection_campaign_items")
+      .update({ claimed_at: null, updated_at: nowIso })
+      .eq("workspace_id", workspaceId)
+      .eq("status", "queued")
+      .lt("claimed_at", staleIso);
+  } catch {
+    // Falha ao liberar reivindicações antigas não interrompe o ciclo.
+  }
 
   const { data: itemsData } = await admin
     .from("cf_collection_campaign_items")
@@ -190,6 +207,19 @@ export async function processDueCampaignItems(params: {
     }
 
     const client = (charge["cf_clients"] ?? {}) as Record<string, unknown>;
+    const clientId = String(charge["client_id"] ?? item["client_id"] ?? "").trim();
+    // Cliente válido é obrigatório: item sem cliente vinculado não é reenviado indefinidamente.
+    if (!clientId || !client["id"]) {
+      await updateItem(admin, workspaceId, itemId, {
+        status: "skipped",
+        skip_reason: "Cliente inválido ou não encontrado.",
+        last_error: "Cliente inválido ou não encontrado.",
+        claimed_at: null,
+        updated_at: nowIso,
+      });
+      skipped += 1;
+      continue;
+    }
 
     // Proteções da Etapa 8: opt-out, consentimento, janela de envio, intervalo e limites.
     const guard = await evaluateScheduledSendGuard({
@@ -223,7 +253,20 @@ export async function processDueCampaignItems(params: {
     }
 
     const phone = String(client["phone_sanitized"] ?? "");
-    if (!phone || !evoCreds) {
+    // Sem telefone é defeito permanente do cadastro: encerra como skipped (não reenvia).
+    if (!phone) {
+      await updateItem(admin, workspaceId, itemId, {
+        status: "skipped",
+        skip_reason: "Cliente sem WhatsApp cadastrado.",
+        last_error: "Cliente sem WhatsApp cadastrado.",
+        claimed_at: null,
+        updated_at: nowIso,
+      });
+      skipped += 1;
+      continue;
+    }
+    // Integração indisponível é falha transitória: mantém tentativa com backoff.
+    if (!evoCreds) {
       const nextAttempts = attempts + 1;
       const exhausted = nextAttempts >= MAX_ATTEMPTS;
       await updateItem(admin, workspaceId, itemId, {
@@ -231,7 +274,7 @@ export async function processDueCampaignItems(params: {
         attempts: nextAttempts,
         claimed_at: null,
         scheduled_for: exhausted ? (item["scheduled_for"] ?? nowIso) : retryIso(now),
-        last_error: !phone ? "Cliente sem WhatsApp." : "Evolution API não configurada.",
+        last_error: "Evolution API não configurada.",
         updated_at: nowIso,
       });
       failed += 1;
@@ -252,10 +295,9 @@ export async function processDueCampaignItems(params: {
       continue;
     }
 
-    const clientId = String(charge["client_id"] ?? item["client_id"] ?? "").trim();
-    const portal = clientId
-      ? await ensurePortalLink(admin, workspaceId, clientId, params.origin).catch(() => null)
-      : null;
+    const portal = await ensurePortalLink(admin, workspaceId, clientId, params.origin).catch(
+      () => null,
+    );
     // Link individual do Portal do Cliente é obrigatório em toda mensagem de campanha.
     if (!portal?.url) {
       const nextAttempts = attempts + 1;

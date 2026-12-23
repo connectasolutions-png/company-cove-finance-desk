@@ -1252,7 +1252,7 @@ export const api = {
   // ── Media Upload (Supabase Storage Bucket cf-media) ────────────────────────
   async uploadMedia(
     file: File,
-    folder: "logos" | "clients" | "charges" | "receipts",
+    folder: "logos" | "clients" | "charges" | "receipts" | "support" | "portal-requests",
   ): Promise<{
     path: string;
     public_url: string;

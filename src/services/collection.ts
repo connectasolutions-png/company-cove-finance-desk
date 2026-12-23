@@ -279,7 +279,8 @@ export const collectionApi = {
   uploadAttachment(file: File): Promise<{ path: string; public_url: string }> {
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("folder", "receipts");
+    // Etapa 17 — anexos de atendimento vão para a pasta privada `support`.
+    formData.append("folder", "support");
     return request("/api/cf-upload", { method: "POST", formData });
   },
 };

@@ -28,7 +28,7 @@ vi.mock("@/lib/cobra/plan-limits.server", () => ({
 }));
 
 import { processDueCampaignItems } from "@/lib/cobra/campaign-processing.server";
-import { ALLOWED_FOLDERS, resolveUploadFolder } from "@/lib/cobra/cf-upload.server";
+import { ALLOWED_FOLDERS, isWorkspaceScopedPath, resolveUploadFolder } from "@/lib/cobra/cf-upload.server";
 
 type Op = { method: string; args: unknown[] };
 type Result = { data?: unknown; error?: unknown; count?: number | null };
@@ -261,6 +261,60 @@ describe("Etapa 17 — processamento de campanhas pelo cron existente", () => {
     expect(res.skipped).toBe(1);
     expect(mocks.dispatch).not.toHaveBeenCalled();
   });
+
+  it("libera reivindicação abandonada (claimed_at antigo) antes de buscar itens", async () => {
+    const db = fakeDb(baseResolver());
+    await processDueCampaignItems({ admin: db.client, workspaceId: "ws" });
+    const releaseCall = db.calls.find(
+      (c) =>
+        c.table === "cf_collection_campaign_items" &&
+        c.ops.some(
+          (o) =>
+            o.method === "update" &&
+            (o.args[0] as Record<string, unknown>)["claimed_at"] === null,
+        ) &&
+        c.ops.some((o) => o.method === "lt" && o.args[0] === "claimed_at"),
+    );
+    expect(releaseCall).toBeTruthy();
+  });
+
+  it("marca como skipped item cujo cliente não existe mais (não reenvia indefinidamente)", async () => {
+    const db = fakeDb(
+      baseResolver({
+        item: { ...ITEM, client_id: "", charge_id: "ch-1" },
+        charge: { ...CHARGE, client_id: "", cf_clients: {} },
+      }),
+    );
+    const res = await processDueCampaignItems({ admin: db.client, workspaceId: "ws" });
+    expect(res.skipped).toBe(1);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    const skipped = itemUpdates(db).find((u) => u["status"] === "skipped");
+    expect(String(skipped?.["last_error"])).toContain("Cliente inválido");
+  });
+
+  it("marca como skipped cliente sem WhatsApp cadastrado (defeito permanente)", async () => {
+    const db = fakeDb(
+      baseResolver({
+        charge: { ...CHARGE, cf_clients: { ...CHARGE.cf_clients, phone_sanitized: "" } },
+      }),
+    );
+    const res = await processDueCampaignItems({ admin: db.client, workspaceId: "ws" });
+    expect(res.skipped).toBe(1);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    const skipped = itemUpdates(db).find((u) => u["status"] === "skipped");
+    expect(String(skipped?.["last_error"])).toContain("sem WhatsApp");
+  });
+
+  it("mantém em queued com backoff quando a Evolution API não está configurada", async () => {
+    mocks.creds.mockResolvedValue(null);
+    const db = fakeDb(baseResolver());
+    const res = await processDueCampaignItems({ admin: db.client, workspaceId: "ws" });
+    expect(res.failed).toBe(1);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    const retry = itemUpdates(db).find((u) => u["attempts"] === 1);
+    expect(retry?.["status"]).toBe("queued");
+    expect(String(retry?.["last_error"])).toContain("Evolution API");
+  });
 });
 
 describe("Etapa 17 — upload privado e allowlist de pastas", () => {
@@ -270,6 +324,25 @@ describe("Etapa 17 — upload privado e allowlist de pastas", () => {
     expect(ALLOWED_FOLDERS.has("logos")).toBe(true);
     expect(resolveUploadFolder("support")).toBe("support");
     expect(resolveUploadFolder("../../etc")).toBe("receipts");
+  });
+
+  it("isola caminhos do bucket privado por empresa e pasta permitida", () => {
+    expect(isWorkspaceScopedPath("ws-a/support/arquivo.pdf", "ws-a")).toBe(true);
+    expect(isWorkspaceScopedPath("ws-b/support/arquivo.pdf", "ws-a")).toBe(false);
+    expect(isWorkspaceScopedPath("ws-a/../ws-b/support/x.pdf", "ws-a")).toBe(false);
+    expect(isWorkspaceScopedPath("ws-a/desconhecida/x.pdf", "ws-a")).toBe(false);
+    expect(isWorkspaceScopedPath("", "ws-a")).toBe(false);
+  });
+
+  it("migração de RLS ignora vínculos inativos e mantém global_admin", () => {
+    const sql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20260917120000_etapa17_rls_membros_ativos.sql"),
+      "utf8",
+    );
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.cf_user_workspace_ids()");
+    expect(sql).toContain("NOT IN ('inactive', 'disabled')");
+    expect(sql).toContain("ON CONFLICT (id) DO UPDATE SET public = false");
+    expect(sql).toContain("cf_media_member_select");
   });
 
   it("migração da Etapa 17 mantém bucket privado e RLS com global_admin", () => {

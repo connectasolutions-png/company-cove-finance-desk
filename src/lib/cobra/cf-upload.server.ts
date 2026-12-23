@@ -25,6 +25,21 @@ export function resolveUploadFolder(raw: unknown): string {
   return ALLOWED_FOLDERS.has(folder) ? folder : "receipts";
 }
 
+/**
+ * Etapa 17 — valida que um caminho do bucket privado `cf-media` pertence à pasta
+ * da própria empresa e a uma pasta permitida (`<workspaceId>/<pasta>/<arquivo>`).
+ * Impede que um anexo aponte para objetos de outra empresa ou use `..`.
+ */
+export function isWorkspaceScopedPath(rawPath: unknown, workspaceId: string): boolean {
+  const path = String(rawPath ?? "").trim();
+  if (!path || !workspaceId) return false;
+  if (path.startsWith("/") || path.includes("\\") || path.includes("..")) return false;
+  const parts = path.split("/");
+  if (parts.length < 3) return false;
+  if (parts[0] !== workspaceId) return false;
+  return ALLOWED_FOLDERS.has(String(parts[1] ?? "").toLowerCase());
+}
+
 export async function handleRequest(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);
   if (preflight) return preflight;

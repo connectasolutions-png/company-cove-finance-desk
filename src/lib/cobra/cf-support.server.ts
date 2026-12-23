@@ -1,6 +1,7 @@
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
 import { requireAuthContext, ResponseError } from "./supabase.server";
 import { generateProtocol, sendSupportEmail, SUPPORT_ADMIN_EMAIL } from "./support.server";
+import { isWorkspaceScopedPath } from "./cf-upload.server";
 
 const ALLOWED_TYPES = ["duvida", "sugestao", "melhoria", "problema", "elogio"];
 const TYPE_LABELS: Record<string, string> = {
@@ -71,6 +72,20 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data: null, error: "E-mail de retorno inválido." }, 400);
       }
 
+      // Etapa 17 — anexo de atendimento: só aceita caminho da pasta da própria empresa
+      // (preferencialmente `support`) e gera o link assinado no servidor.
+      const rawAttachmentPath = String(body.attachment_path ?? "").trim().slice(0, 500);
+      const attachmentPath = isWorkspaceScopedPath(rawAttachmentPath, auth.workspaceId)
+        ? rawAttachmentPath
+        : "";
+      let attachmentUrl = "";
+      if (attachmentPath) {
+        const { data: signed } = await admin.storage
+          .from("cf-media")
+          .createSignedUrl(attachmentPath, 3600);
+        attachmentUrl = signed?.signedUrl ?? "";
+      }
+
       const protocol = generateProtocol();
       const { data: created, error } = await admin
         .from("cf_support_requests")
@@ -83,8 +98,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           description,
           requester_name: requesterName || auth.displayName,
           requester_email: requesterEmail || auth.email,
-          attachment_path: String(body.attachment_path ?? "").slice(0, 500),
-          attachment_url: String(body.attachment_url ?? "").slice(0, 500),
+          attachment_path: attachmentPath,
+          attachment_url: attachmentUrl,
           status: "received",
         })
         .select("*")

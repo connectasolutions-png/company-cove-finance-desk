@@ -10,18 +10,35 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AcordosRouteImport } from './routes/acordos'
 import { Route as AdministracaoRouteImport } from './routes/administracao'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AssinaturaRouteImport } from './routes/assinatura'
+import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as AutomacaoRouteImport } from './routes/automacao'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CobrancasRouteImport } from './routes/cobrancas'
+import { Route as ComercialRouteImport } from './routes/comercial'
+import { Route as ConciliacaoRouteImport } from './routes/conciliacao'
 import { Route as ContratosRouteImport } from './routes/contratos'
+import { Route as ConviteRouteImport } from './routes/convite'
+import { Route as ConviteParceiroRouteImport } from './routes/convite-parceiro'
 import { Route as CrmRouteImport } from './routes/crm'
+import { Route as DesenvolvedorRouteImport } from './routes/desenvolvedor'
+import { Route as DespesasRouteImport } from './routes/despesas'
+import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
+import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as MensagensRouteImport } from './routes/mensagens'
+import { Route as ParceiroRouteImport } from './routes/parceiro'
+import { Route as PlanejamentoRouteImport } from './routes/planejamento'
+import { Route as RecuperacaoRouteImport } from './routes/recuperacao'
+import { Route as RelacionamentoRouteImport } from './routes/relacionamento'
+import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SolicitacoesPortalRouteImport } from './routes/solicitacoes-portal'
 import { Route as SugestoesRouteImport } from './routes/sugestoes'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
 import { Route as ApiCfAdminRouteImport } from './routes/api.cf-admin'
@@ -29,20 +46,36 @@ import { Route as ApiCfApiRouteImport } from './routes/api.cf-api'
 import { Route as ApiCfAuthRouteImport } from './routes/api.cf-auth'
 import { Route as ApiCfCollectionRouteImport } from './routes/api.cf-collection'
 import { Route as ApiCfEvolutionRouteImport } from './routes/api.cf-evolution'
+import { Route as ApiCfPartnerRouteImport } from './routes/api.cf-partner'
+import { Route as ApiCfPartnerInviteRouteImport } from './routes/api.cf-partner-invite'
 import { Route as ApiCfPixRouteImport } from './routes/api.cf-pix'
 import { Route as ApiCfSubscriptionRouteImport } from './routes/api.cf-subscription'
 import { Route as ApiCfSupportRouteImport } from './routes/api.cf-support'
 import { Route as ApiCfUploadRouteImport } from './routes/api.cf-upload'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
+import { Route as SolucoesIndexRouteImport } from './routes/solucoes.index'
+import { Route as SolucoesSlugRouteImport } from './routes/solucoes.$slug'
 import { Route as AdministracaoIntegracoesEvolutionRouteImport } from './routes/administracao.integracoes.evolution'
+import { Route as ApiPublicCfAnalyticsRouteImport } from './routes/api.public.cf-analytics'
+import { Route as ApiPublicCfBrandRouteImport } from './routes/api.public.cf-brand'
 import { Route as ApiPublicCfCronCollectionRouteImport } from './routes/api.public.cf-cron-collection'
+import { Route as ApiPublicCfPlanCheckoutRouteImport } from './routes/api.public.cf-plan-checkout'
 import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
+import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
+import { Route as BlogCategoriaSlugRouteImport } from './routes/blog.categoria.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcordosRoute = AcordosRouteImport.update({
+  id: '/acordos',
+  path: '/acordos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoRoute = AdministracaoRouteImport.update({
@@ -60,6 +93,11 @@ const AssinaturaRoute = AssinaturaRouteImport.update({
   path: '/assinatura',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuditoriaRoute = AuditoriaRouteImport.update({
+  id: '/auditoria',
+  path: '/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AutomacaoRoute = AutomacaoRouteImport.update({
   id: '/automacao',
   path: '/automacao',
@@ -75,14 +113,49 @@ const CobrancasRoute = CobrancasRouteImport.update({
   path: '/cobrancas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComercialRoute = ComercialRouteImport.update({
+  id: '/comercial',
+  path: '/comercial',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConciliacaoRoute = ConciliacaoRouteImport.update({
+  id: '/conciliacao',
+  path: '/conciliacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContratosRoute = ContratosRouteImport.update({
   id: '/contratos',
   path: '/contratos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConviteRoute = ConviteRouteImport.update({
+  id: '/convite',
+  path: '/convite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConviteParceiroRoute = ConviteParceiroRouteImport.update({
+  id: '/convite-parceiro',
+  path: '/convite-parceiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CrmRoute = CrmRouteImport.update({
   id: '/crm',
   path: '/crm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesenvolvedorRoute = DesenvolvedorRouteImport.update({
+  id: '/desenvolvedor',
+  path: '/desenvolvedor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DespesasRoute = DespesasRouteImport.update({
+  id: '/despesas',
+  path: '/despesas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EquipeRoute = EquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinanceiroRoute = FinanceiroRouteImport.update({
@@ -95,14 +168,54 @@ const IntegracoesRoute = IntegracoesRouteImport.update({
   path: '/integracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InteligenciaRoute = InteligenciaRouteImport.update({
+  id: '/inteligencia',
+  path: '/inteligencia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MensagensRoute = MensagensRouteImport.update({
   id: '/mensagens',
   path: '/mensagens',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ParceiroRoute = ParceiroRouteImport.update({
+  id: '/parceiro',
+  path: '/parceiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanejamentoRoute = PlanejamentoRouteImport.update({
+  id: '/planejamento',
+  path: '/planejamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecuperacaoRoute = RecuperacaoRouteImport.update({
+  id: '/recuperacao',
+  path: '/recuperacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelacionamentoRoute = RelacionamentoRouteImport.update({
+  id: '/relacionamento',
+  path: '/relacionamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelatoriosRoute = RelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolicitacoesPortalRoute = SolicitacoesPortalRouteImport.update({
+  id: '/solicitacoes-portal',
+  path: '/solicitacoes-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SugestoesRoute = SugestoesRouteImport.update({
@@ -140,6 +253,16 @@ const ApiCfEvolutionRoute = ApiCfEvolutionRouteImport.update({
   path: '/api/cf-evolution',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCfPartnerRoute = ApiCfPartnerRouteImport.update({
+  id: '/api/cf-partner',
+  path: '/api/cf-partner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfPartnerInviteRoute = ApiCfPartnerInviteRouteImport.update({
+  id: '/api/cf-partner-invite',
+  path: '/api/cf-partner-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCfPixRoute = ApiCfPixRouteImport.update({
   id: '/api/cf-pix',
   path: '/api/cf-pix',
@@ -160,9 +283,29 @@ const ApiCfUploadRoute = ApiCfUploadRouteImport.update({
   path: '/api/cf-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalTokenRoute = PortalTokenRouteImport.update({
   id: '/portal/$token',
   path: '/portal/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolucoesIndexRoute = SolucoesIndexRouteImport.update({
+  id: '/solucoes/',
+  path: '/solucoes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolucoesSlugRoute = SolucoesSlugRouteImport.update({
+  id: '/solucoes/$slug',
+  path: '/solucoes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoIntegracoesEvolutionRoute =
@@ -171,12 +314,27 @@ const AdministracaoIntegracoesEvolutionRoute =
     path: '/integracoes/evolution',
     getParentRoute: () => AdministracaoRoute,
   } as any)
+const ApiPublicCfAnalyticsRoute = ApiPublicCfAnalyticsRouteImport.update({
+  id: '/api/public/cf-analytics',
+  path: '/api/public/cf-analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCfBrandRoute = ApiPublicCfBrandRouteImport.update({
+  id: '/api/public/cf-brand',
+  path: '/api/public/cf-brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfCronCollectionRoute =
   ApiPublicCfCronCollectionRouteImport.update({
     id: '/api/public/cf-cron-collection',
     path: '/api/public/cf-cron-collection',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCfPlanCheckoutRoute = ApiPublicCfPlanCheckoutRouteImport.update({
+  id: '/api/public/cf-plan-checkout',
+  path: '/api/public/cf-plan-checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfPortalRoute = ApiPublicCfPortalRouteImport.update({
   id: '/api/public/cf-portal',
   path: '/api/public/cf-portal',
@@ -192,230 +350,436 @@ const ApiPublicCfWebhookMpRoute = ApiPublicCfWebhookMpRouteImport.update({
   path: '/api/public/cf-webhook-mp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogCategoriaSlugRoute = BlogCategoriaSlugRouteImport.update({
+  id: '/blog/categoria/$slug',
+  path: '/blog/categoria/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acordos': typeof AcordosRoute
   '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
   '/assinatura': typeof AssinaturaRoute
+  '/auditoria': typeof AuditoriaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
+  '/comercial': typeof ComercialRoute
+  '/conciliacao': typeof ConciliacaoRoute
   '/contratos': typeof ContratosRoute
+  '/convite': typeof ConviteRoute
+  '/convite-parceiro': typeof ConviteParceiroRoute
   '/crm': typeof CrmRoute
+  '/desenvolvedor': typeof DesenvolvedorRoute
+  '/despesas': typeof DespesasRoute
+  '/equipe': typeof EquipeRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
+  '/inteligencia': typeof InteligenciaRoute
   '/mensagens': typeof MensagensRoute
+  '/parceiro': typeof ParceiroRoute
+  '/planejamento': typeof PlanejamentoRoute
+  '/recuperacao': typeof RecuperacaoRoute
+  '/relacionamento': typeof RelacionamentoRoute
+  '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
   '/api/cf-collection': typeof ApiCfCollectionRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
+  '/api/cf-partner': typeof ApiCfPartnerRoute
+  '/api/cf-partner-invite': typeof ApiCfPartnerInviteRoute
   '/api/cf-pix': typeof ApiCfPixRoute
   '/api/cf-subscription': typeof ApiCfSubscriptionRoute
   '/api/cf-support': typeof ApiCfSupportRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/solucoes/$slug': typeof SolucoesSlugRoute
   '/administracao/': typeof AdministracaoIndexRoute
+  '/blog/': typeof BlogIndexRoute
+  '/solucoes/': typeof SolucoesIndexRoute
   '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
+  '/api/public/cf-analytics': typeof ApiPublicCfAnalyticsRoute
+  '/api/public/cf-brand': typeof ApiPublicCfBrandRoute
   '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
+  '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
+  '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acordos': typeof AcordosRoute
   '/agenda': typeof AgendaRoute
   '/assinatura': typeof AssinaturaRoute
+  '/auditoria': typeof AuditoriaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
+  '/comercial': typeof ComercialRoute
+  '/conciliacao': typeof ConciliacaoRoute
   '/contratos': typeof ContratosRoute
+  '/convite': typeof ConviteRoute
+  '/convite-parceiro': typeof ConviteParceiroRoute
   '/crm': typeof CrmRoute
+  '/desenvolvedor': typeof DesenvolvedorRoute
+  '/despesas': typeof DespesasRoute
+  '/equipe': typeof EquipeRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
+  '/inteligencia': typeof InteligenciaRoute
   '/mensagens': typeof MensagensRoute
+  '/parceiro': typeof ParceiroRoute
+  '/planejamento': typeof PlanejamentoRoute
+  '/recuperacao': typeof RecuperacaoRoute
+  '/relacionamento': typeof RelacionamentoRoute
+  '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
   '/api/cf-collection': typeof ApiCfCollectionRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
+  '/api/cf-partner': typeof ApiCfPartnerRoute
+  '/api/cf-partner-invite': typeof ApiCfPartnerInviteRoute
   '/api/cf-pix': typeof ApiCfPixRoute
   '/api/cf-subscription': typeof ApiCfSubscriptionRoute
   '/api/cf-support': typeof ApiCfSupportRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/solucoes/$slug': typeof SolucoesSlugRoute
   '/administracao': typeof AdministracaoIndexRoute
+  '/blog': typeof BlogIndexRoute
+  '/solucoes': typeof SolucoesIndexRoute
   '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
+  '/api/public/cf-analytics': typeof ApiPublicCfAnalyticsRoute
+  '/api/public/cf-brand': typeof ApiPublicCfBrandRoute
   '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
+  '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
+  '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/acordos': typeof AcordosRoute
   '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
   '/assinatura': typeof AssinaturaRoute
+  '/auditoria': typeof AuditoriaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
+  '/comercial': typeof ComercialRoute
+  '/conciliacao': typeof ConciliacaoRoute
   '/contratos': typeof ContratosRoute
+  '/convite': typeof ConviteRoute
+  '/convite-parceiro': typeof ConviteParceiroRoute
   '/crm': typeof CrmRoute
+  '/desenvolvedor': typeof DesenvolvedorRoute
+  '/despesas': typeof DespesasRoute
+  '/equipe': typeof EquipeRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
+  '/inteligencia': typeof InteligenciaRoute
   '/mensagens': typeof MensagensRoute
+  '/parceiro': typeof ParceiroRoute
+  '/planejamento': typeof PlanejamentoRoute
+  '/recuperacao': typeof RecuperacaoRoute
+  '/relacionamento': typeof RelacionamentoRoute
+  '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
   '/api/cf-collection': typeof ApiCfCollectionRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
+  '/api/cf-partner': typeof ApiCfPartnerRoute
+  '/api/cf-partner-invite': typeof ApiCfPartnerInviteRoute
   '/api/cf-pix': typeof ApiCfPixRoute
   '/api/cf-subscription': typeof ApiCfSubscriptionRoute
   '/api/cf-support': typeof ApiCfSupportRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/portal/$token': typeof PortalTokenRoute
+  '/solucoes/$slug': typeof SolucoesSlugRoute
   '/administracao/': typeof AdministracaoIndexRoute
+  '/blog/': typeof BlogIndexRoute
+  '/solucoes/': typeof SolucoesIndexRoute
   '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
+  '/api/public/cf-analytics': typeof ApiPublicCfAnalyticsRoute
+  '/api/public/cf-brand': typeof ApiPublicCfBrandRoute
   '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
+  '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
+  '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/acordos'
     | '/administracao'
     | '/agenda'
     | '/assinatura'
+    | '/auditoria'
     | '/automacao'
     | '/clientes'
     | '/cobrancas'
+    | '/comercial'
+    | '/conciliacao'
     | '/contratos'
+    | '/convite'
+    | '/convite-parceiro'
     | '/crm'
+    | '/desenvolvedor'
+    | '/despesas'
+    | '/equipe'
     | '/financeiro'
     | '/integracoes'
+    | '/inteligencia'
     | '/mensagens'
+    | '/parceiro'
+    | '/planejamento'
+    | '/recuperacao'
+    | '/relacionamento'
+    | '/relatorios'
     | '/reset-password'
+    | '/sitemap.xml'
+    | '/solicitacoes-portal'
     | '/sugestoes'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
     | '/api/cf-collection'
     | '/api/cf-evolution'
+    | '/api/cf-partner'
+    | '/api/cf-partner-invite'
     | '/api/cf-pix'
     | '/api/cf-subscription'
     | '/api/cf-support'
     | '/api/cf-upload'
+    | '/blog/$slug'
     | '/portal/$token'
+    | '/solucoes/$slug'
     | '/administracao/'
+    | '/blog/'
+    | '/solucoes/'
     | '/administracao/integracoes/evolution'
+    | '/api/public/cf-analytics'
+    | '/api/public/cf-brand'
     | '/api/public/cf-cron-collection'
+    | '/api/public/cf-plan-checkout'
     | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
+    | '/api/v1/$'
+    | '/blog/categoria/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/acordos'
     | '/agenda'
     | '/assinatura'
+    | '/auditoria'
     | '/automacao'
     | '/clientes'
     | '/cobrancas'
+    | '/comercial'
+    | '/conciliacao'
     | '/contratos'
+    | '/convite'
+    | '/convite-parceiro'
     | '/crm'
+    | '/desenvolvedor'
+    | '/despesas'
+    | '/equipe'
     | '/financeiro'
     | '/integracoes'
+    | '/inteligencia'
     | '/mensagens'
+    | '/parceiro'
+    | '/planejamento'
+    | '/recuperacao'
+    | '/relacionamento'
+    | '/relatorios'
     | '/reset-password'
+    | '/sitemap.xml'
+    | '/solicitacoes-portal'
     | '/sugestoes'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
     | '/api/cf-collection'
     | '/api/cf-evolution'
+    | '/api/cf-partner'
+    | '/api/cf-partner-invite'
     | '/api/cf-pix'
     | '/api/cf-subscription'
     | '/api/cf-support'
     | '/api/cf-upload'
+    | '/blog/$slug'
     | '/portal/$token'
+    | '/solucoes/$slug'
     | '/administracao'
+    | '/blog'
+    | '/solucoes'
     | '/administracao/integracoes/evolution'
+    | '/api/public/cf-analytics'
+    | '/api/public/cf-brand'
     | '/api/public/cf-cron-collection'
+    | '/api/public/cf-plan-checkout'
     | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
+    | '/api/v1/$'
+    | '/blog/categoria/$slug'
   id:
     | '__root__'
     | '/'
+    | '/acordos'
     | '/administracao'
     | '/agenda'
     | '/assinatura'
+    | '/auditoria'
     | '/automacao'
     | '/clientes'
     | '/cobrancas'
+    | '/comercial'
+    | '/conciliacao'
     | '/contratos'
+    | '/convite'
+    | '/convite-parceiro'
     | '/crm'
+    | '/desenvolvedor'
+    | '/despesas'
+    | '/equipe'
     | '/financeiro'
     | '/integracoes'
+    | '/inteligencia'
     | '/mensagens'
+    | '/parceiro'
+    | '/planejamento'
+    | '/recuperacao'
+    | '/relacionamento'
+    | '/relatorios'
     | '/reset-password'
+    | '/sitemap.xml'
+    | '/solicitacoes-portal'
     | '/sugestoes'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
     | '/api/cf-collection'
     | '/api/cf-evolution'
+    | '/api/cf-partner'
+    | '/api/cf-partner-invite'
     | '/api/cf-pix'
     | '/api/cf-subscription'
     | '/api/cf-support'
     | '/api/cf-upload'
+    | '/blog/$slug'
     | '/portal/$token'
+    | '/solucoes/$slug'
     | '/administracao/'
+    | '/blog/'
+    | '/solucoes/'
     | '/administracao/integracoes/evolution'
+    | '/api/public/cf-analytics'
+    | '/api/public/cf-brand'
     | '/api/public/cf-cron-collection'
+    | '/api/public/cf-plan-checkout'
     | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
+    | '/api/v1/$'
+    | '/blog/categoria/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AcordosRoute: typeof AcordosRoute
   AdministracaoRoute: typeof AdministracaoRouteWithChildren
   AgendaRoute: typeof AgendaRoute
   AssinaturaRoute: typeof AssinaturaRoute
+  AuditoriaRoute: typeof AuditoriaRoute
   AutomacaoRoute: typeof AutomacaoRoute
   ClientesRoute: typeof ClientesRoute
   CobrancasRoute: typeof CobrancasRoute
+  ComercialRoute: typeof ComercialRoute
+  ConciliacaoRoute: typeof ConciliacaoRoute
   ContratosRoute: typeof ContratosRoute
+  ConviteRoute: typeof ConviteRoute
+  ConviteParceiroRoute: typeof ConviteParceiroRoute
   CrmRoute: typeof CrmRoute
+  DesenvolvedorRoute: typeof DesenvolvedorRoute
+  DespesasRoute: typeof DespesasRoute
+  EquipeRoute: typeof EquipeRoute
   FinanceiroRoute: typeof FinanceiroRoute
   IntegracoesRoute: typeof IntegracoesRoute
+  InteligenciaRoute: typeof InteligenciaRoute
   MensagensRoute: typeof MensagensRoute
+  ParceiroRoute: typeof ParceiroRoute
+  PlanejamentoRoute: typeof PlanejamentoRoute
+  RecuperacaoRoute: typeof RecuperacaoRoute
+  RelacionamentoRoute: typeof RelacionamentoRoute
+  RelatoriosRoute: typeof RelatoriosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SolicitacoesPortalRoute: typeof SolicitacoesPortalRoute
   SugestoesRoute: typeof SugestoesRoute
   ApiCfAdminRoute: typeof ApiCfAdminRoute
   ApiCfApiRoute: typeof ApiCfApiRoute
   ApiCfAuthRoute: typeof ApiCfAuthRoute
   ApiCfCollectionRoute: typeof ApiCfCollectionRoute
   ApiCfEvolutionRoute: typeof ApiCfEvolutionRoute
+  ApiCfPartnerRoute: typeof ApiCfPartnerRoute
+  ApiCfPartnerInviteRoute: typeof ApiCfPartnerInviteRoute
   ApiCfPixRoute: typeof ApiCfPixRoute
   ApiCfSubscriptionRoute: typeof ApiCfSubscriptionRoute
   ApiCfSupportRoute: typeof ApiCfSupportRoute
   ApiCfUploadRoute: typeof ApiCfUploadRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   PortalTokenRoute: typeof PortalTokenRoute
+  SolucoesSlugRoute: typeof SolucoesSlugRoute
+  BlogIndexRoute: typeof BlogIndexRoute
+  SolucoesIndexRoute: typeof SolucoesIndexRoute
+  ApiPublicCfAnalyticsRoute: typeof ApiPublicCfAnalyticsRoute
+  ApiPublicCfBrandRoute: typeof ApiPublicCfBrandRoute
   ApiPublicCfCronCollectionRoute: typeof ApiPublicCfCronCollectionRoute
+  ApiPublicCfPlanCheckoutRoute: typeof ApiPublicCfPlanCheckoutRoute
   ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
   ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
+  BlogCategoriaSlugRoute: typeof BlogCategoriaSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -425,6 +789,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acordos': {
+      id: '/acordos'
+      path: '/acordos'
+      fullPath: '/acordos'
+      preLoaderRoute: typeof AcordosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao': {
@@ -448,6 +819,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AssinaturaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auditoria': {
+      id: '/auditoria'
+      path: '/auditoria'
+      fullPath: '/auditoria'
+      preLoaderRoute: typeof AuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/automacao': {
       id: '/automacao'
       path: '/automacao'
@@ -469,6 +847,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CobrancasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/comercial': {
+      id: '/comercial'
+      path: '/comercial'
+      fullPath: '/comercial'
+      preLoaderRoute: typeof ComercialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conciliacao': {
+      id: '/conciliacao'
+      path: '/conciliacao'
+      fullPath: '/conciliacao'
+      preLoaderRoute: typeof ConciliacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contratos': {
       id: '/contratos'
       path: '/contratos'
@@ -476,11 +868,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContratosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convite': {
+      id: '/convite'
+      path: '/convite'
+      fullPath: '/convite'
+      preLoaderRoute: typeof ConviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/convite-parceiro': {
+      id: '/convite-parceiro'
+      path: '/convite-parceiro'
+      fullPath: '/convite-parceiro'
+      preLoaderRoute: typeof ConviteParceiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/crm': {
       id: '/crm'
       path: '/crm'
       fullPath: '/crm'
       preLoaderRoute: typeof CrmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desenvolvedor': {
+      id: '/desenvolvedor'
+      path: '/desenvolvedor'
+      fullPath: '/desenvolvedor'
+      preLoaderRoute: typeof DesenvolvedorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/despesas': {
+      id: '/despesas'
+      path: '/despesas'
+      fullPath: '/despesas'
+      preLoaderRoute: typeof DespesasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/equipe': {
+      id: '/equipe'
+      path: '/equipe'
+      fullPath: '/equipe'
+      preLoaderRoute: typeof EquipeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/financeiro': {
@@ -497,6 +924,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IntegracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inteligencia': {
+      id: '/inteligencia'
+      path: '/inteligencia'
+      fullPath: '/inteligencia'
+      preLoaderRoute: typeof InteligenciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mensagens': {
       id: '/mensagens'
       path: '/mensagens'
@@ -504,11 +938,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MensagensRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parceiro': {
+      id: '/parceiro'
+      path: '/parceiro'
+      fullPath: '/parceiro'
+      preLoaderRoute: typeof ParceiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planejamento': {
+      id: '/planejamento'
+      path: '/planejamento'
+      fullPath: '/planejamento'
+      preLoaderRoute: typeof PlanejamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recuperacao': {
+      id: '/recuperacao'
+      path: '/recuperacao'
+      fullPath: '/recuperacao'
+      preLoaderRoute: typeof RecuperacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relacionamento': {
+      id: '/relacionamento'
+      path: '/relacionamento'
+      fullPath: '/relacionamento'
+      preLoaderRoute: typeof RelacionamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relatorios': {
+      id: '/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solicitacoes-portal': {
+      id: '/solicitacoes-portal'
+      path: '/solicitacoes-portal'
+      fullPath: '/solicitacoes-portal'
+      preLoaderRoute: typeof SolicitacoesPortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sugestoes': {
@@ -560,6 +1043,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCfEvolutionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cf-partner': {
+      id: '/api/cf-partner'
+      path: '/api/cf-partner'
+      fullPath: '/api/cf-partner'
+      preLoaderRoute: typeof ApiCfPartnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-partner-invite': {
+      id: '/api/cf-partner-invite'
+      path: '/api/cf-partner-invite'
+      fullPath: '/api/cf-partner-invite'
+      preLoaderRoute: typeof ApiCfPartnerInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cf-pix': {
       id: '/api/cf-pix'
       path: '/api/cf-pix'
@@ -588,11 +1085,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCfUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/$token': {
       id: '/portal/$token'
       path: '/portal/$token'
       fullPath: '/portal/$token'
       preLoaderRoute: typeof PortalTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solucoes/': {
+      id: '/solucoes/'
+      path: '/solucoes'
+      fullPath: '/solucoes/'
+      preLoaderRoute: typeof SolucoesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solucoes/$slug': {
+      id: '/solucoes/$slug'
+      path: '/solucoes/$slug'
+      fullPath: '/solucoes/$slug'
+      preLoaderRoute: typeof SolucoesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/integracoes/evolution': {
@@ -602,11 +1127,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdministracaoIntegracoesEvolutionRouteImport
       parentRoute: typeof AdministracaoRoute
     }
+    '/api/public/cf-analytics': {
+      id: '/api/public/cf-analytics'
+      path: '/api/public/cf-analytics'
+      fullPath: '/api/public/cf-analytics'
+      preLoaderRoute: typeof ApiPublicCfAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cf-brand': {
+      id: '/api/public/cf-brand'
+      path: '/api/public/cf-brand'
+      fullPath: '/api/public/cf-brand'
+      preLoaderRoute: typeof ApiPublicCfBrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-cron-collection': {
       id: '/api/public/cf-cron-collection'
       path: '/api/public/cf-cron-collection'
       fullPath: '/api/public/cf-cron-collection'
       preLoaderRoute: typeof ApiPublicCfCronCollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cf-plan-checkout': {
+      id: '/api/public/cf-plan-checkout'
+      path: '/api/public/cf-plan-checkout'
+      fullPath: '/api/public/cf-plan-checkout'
+      preLoaderRoute: typeof ApiPublicCfPlanCheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/cf-portal': {
@@ -630,6 +1176,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfWebhookMpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/categoria/$slug': {
+      id: '/blog/categoria/$slug'
+      path: '/blog/categoria/$slug'
+      fullPath: '/blog/categoria/$slug'
+      preLoaderRoute: typeof BlogCategoriaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -650,33 +1210,61 @@ const AdministracaoRouteWithChildren = AdministracaoRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AcordosRoute: AcordosRoute,
   AdministracaoRoute: AdministracaoRouteWithChildren,
   AgendaRoute: AgendaRoute,
   AssinaturaRoute: AssinaturaRoute,
+  AuditoriaRoute: AuditoriaRoute,
   AutomacaoRoute: AutomacaoRoute,
   ClientesRoute: ClientesRoute,
   CobrancasRoute: CobrancasRoute,
+  ComercialRoute: ComercialRoute,
+  ConciliacaoRoute: ConciliacaoRoute,
   ContratosRoute: ContratosRoute,
+  ConviteRoute: ConviteRoute,
+  ConviteParceiroRoute: ConviteParceiroRoute,
   CrmRoute: CrmRoute,
+  DesenvolvedorRoute: DesenvolvedorRoute,
+  DespesasRoute: DespesasRoute,
+  EquipeRoute: EquipeRoute,
   FinanceiroRoute: FinanceiroRoute,
   IntegracoesRoute: IntegracoesRoute,
+  InteligenciaRoute: InteligenciaRoute,
   MensagensRoute: MensagensRoute,
+  ParceiroRoute: ParceiroRoute,
+  PlanejamentoRoute: PlanejamentoRoute,
+  RecuperacaoRoute: RecuperacaoRoute,
+  RelacionamentoRoute: RelacionamentoRoute,
+  RelatoriosRoute: RelatoriosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SolicitacoesPortalRoute: SolicitacoesPortalRoute,
   SugestoesRoute: SugestoesRoute,
   ApiCfAdminRoute: ApiCfAdminRoute,
   ApiCfApiRoute: ApiCfApiRoute,
   ApiCfAuthRoute: ApiCfAuthRoute,
   ApiCfCollectionRoute: ApiCfCollectionRoute,
   ApiCfEvolutionRoute: ApiCfEvolutionRoute,
+  ApiCfPartnerRoute: ApiCfPartnerRoute,
+  ApiCfPartnerInviteRoute: ApiCfPartnerInviteRoute,
   ApiCfPixRoute: ApiCfPixRoute,
   ApiCfSubscriptionRoute: ApiCfSubscriptionRoute,
   ApiCfSupportRoute: ApiCfSupportRoute,
   ApiCfUploadRoute: ApiCfUploadRoute,
+  BlogSlugRoute: BlogSlugRoute,
   PortalTokenRoute: PortalTokenRoute,
+  SolucoesSlugRoute: SolucoesSlugRoute,
+  BlogIndexRoute: BlogIndexRoute,
+  SolucoesIndexRoute: SolucoesIndexRoute,
+  ApiPublicCfAnalyticsRoute: ApiPublicCfAnalyticsRoute,
+  ApiPublicCfBrandRoute: ApiPublicCfBrandRoute,
   ApiPublicCfCronCollectionRoute: ApiPublicCfCronCollectionRoute,
+  ApiPublicCfPlanCheckoutRoute: ApiPublicCfPlanCheckoutRoute,
   ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
   ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
+  BlogCategoriaSlugRoute: BlogCategoriaSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
