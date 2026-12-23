@@ -918,6 +918,8 @@ export async function handleRequest(req: Request): Promise<Response> {
               company_name: lead.company || "",
               notes: lead.notes || "",
               tags: ["Convertido CRM"],
+              lifecycle_stage: "em_negociacao",
+              relationship_started_at: new Date().toISOString().slice(0, 10),
               updated_at: new Date().toISOString(),
             },
             { onConflict: "workspace_id,phone_sanitized" },
@@ -938,6 +940,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           .update({ stage: "ganho", client_id: client.id, updated_at: new Date().toISOString() })
           .eq("id", id)
           .eq("workspace_id", auth.workspaceId);
+
+        // Fase 9: registra a movimentação de jornada sem duplicar o cadastro do cliente.
+        await admin.from("cf_client_journey_history").insert({
+          workspace_id: auth.workspaceId,
+          client_id: client.id,
+          from_stage: "lead",
+          to_stage: "em_negociacao",
+          note: `Convertido a partir do lead ${String(lead.name ?? "").slice(0, 120)}.`,
+          moved_by: auth.userId,
+        });
 
         return jsonResponse(req, { data: { client, lead_id: id }, error: null }, 201);
       }

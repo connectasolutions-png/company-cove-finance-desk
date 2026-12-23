@@ -988,7 +988,249 @@ export const advancedApi = {
         body: { charge_id },
       }),
   },
+
+  crm: {
+    overview: () => request<CrmOverview>("crm", { query: { section: "overview" } }),
+    updateClient: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("crm", { method: "POST", query: { section: "client" }, body: payload }),
+    contacts: (client_id?: string) =>
+      request<CrmContact[]>("crm", { query: { section: "contacts", client_id } }),
+    addContact: (payload: Record<string, unknown>) =>
+      request<CrmContact>("crm", { method: "POST", query: { section: "contacts" }, body: payload }),
+    deleteContact: (id: string) =>
+      request<{ deleted: boolean }>("crm", { method: "DELETE", query: { section: "contacts", id } }),
+    journey: (client_id?: string) =>
+      request<CrmJourneyRow[]>("crm", { query: { section: "journey", client_id } }),
+    moveStage: (payload: { client_id: string; to_stage: string; note?: string }) =>
+      request<{ client_id: string; lifecycle_stage: string }>("crm", {
+        method: "POST",
+        query: { section: "journey" },
+        body: payload,
+      }),
+    stages: () =>
+      request<{ stages: CrmStage[] }>("crm", { query: { section: "stages" } }),
+    saveStage: (payload: Record<string, unknown>) =>
+      request<{ stages: CrmStage[] }>("crm", { method: "POST", query: { section: "stages" }, body: payload }),
+    tags: () => request<CrmTag[]>("crm", { query: { section: "tags" } }),
+    saveTag: (payload: { name: string; color?: string }) =>
+      request<CrmTag>("crm", { method: "POST", query: { section: "tags" }, body: payload }),
+    deleteTag: (id: string) =>
+      request<{ deleted: boolean }>("crm", { method: "DELETE", query: { section: "tags", id } }),
+    timeline: (client_id: string) =>
+      request<CrmTimeline>("crm", { query: { section: "timeline", client_id } }),
+    convertLead: (lead_id: string) =>
+      request<{ client_id: string; linked_existing: boolean; created: boolean }>("crm", {
+        method: "POST",
+        query: { section: "convert-lead" },
+        body: { lead_id },
+      }),
+  },
+
+  contracts: {
+    templates: () => request<ContractTemplate[]>("contracts", { query: { section: "templates" } }),
+    saveTemplate: (payload: Record<string, unknown>, id?: string) =>
+      request<ContractTemplate>("contracts", {
+        method: id ? "PATCH" : "POST",
+        query: { section: "templates", id },
+        body: payload,
+      }),
+    deleteTemplate: (id: string) =>
+      request<{ deleted: boolean }>("contracts", { method: "DELETE", query: { section: "templates", id } }),
+    document: (contract_id: string) =>
+      request<{ contract_id: string; template_name: string; rendered: string; vars: Record<string, string> }>(
+        "contracts",
+        { query: { section: "document", contract_id } },
+      ),
+    versions: (contract_id: string) =>
+      request<ContractVersion[]>("contracts", { query: { section: "versions", contract_id } }),
+    snapshotVersion: (contract_id: string, change_note?: string) =>
+      request<ContractVersion>("contracts", {
+        method: "POST",
+        query: { section: "versions" },
+        body: { contract_id, change_note },
+      }),
+    signatures: (contract_id: string) =>
+      request<{ signatures: ContractSignature[]; providers: Array<{ key: string; label: string }>; configured: boolean; note: string }>(
+        "contracts",
+        { query: { section: "signature", contract_id } },
+      ),
+    registerSignature: (payload: Record<string, unknown>) =>
+      request<ContractSignature>("contracts", { method: "POST", query: { section: "signature" }, body: payload }),
+    lifecycle: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("contracts", { method: "POST", query: { section: "lifecycle" }, body: payload }),
+  },
+
+  service: {
+    list: (client_id?: string) =>
+      request<ServicePayload>("service", { query: { section: "list", client_id } }),
+    update: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("service", { method: "POST", query: { section: "update" }, body: payload }),
+    reply: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("service", { method: "POST", query: { section: "reply" }, body: payload }),
+    attachments: (request_id: string) =>
+      request<Array<Record<string, unknown>>>("service", { query: { section: "attachments", request_id } }),
+    addAttachment: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("service", { method: "POST", query: { section: "attachments" }, body: payload }),
+    deleteAttachment: (id: string) =>
+      request<{ deleted: boolean }>("service", { method: "DELETE", query: { section: "attachments", id } }),
+  },
 };
+
+// ── Tipos da Fase 9 (CRM avançado, contratos e relacionamento) ───────────────
+export interface CrmStage {
+  stage_key: string;
+  label: string;
+  color: string;
+  sort_order: number;
+  is_active: boolean;
+}
+export interface CrmTag {
+  id: string;
+  name: string;
+  color: string;
+}
+export interface CrmRelationship {
+  client_id: string;
+  relationship_months: number;
+  charges_total: number;
+  paid_count: number;
+  overdue_count: number;
+  overdue_cents: number;
+  late_rate_pct: number;
+  avg_delay_days: number;
+  last_payment_at: string | null;
+  days_since_last_payment: number | null;
+  contacts_count: number;
+  last_contact_at: string | null;
+  days_since_last_contact: number | null;
+  open_tickets: number;
+  active_contracts: number;
+  mrr_cents: number;
+  health_score: number;
+  health_label: "saudavel" | "atencao" | "risco";
+  churn_risk: "low" | "medium" | "high";
+  churn_reasons: string[];
+  next_action: string;
+  next_action_reason: string;
+}
+export interface CrmRecommendation {
+  client_id: string;
+  client_name: string;
+  priority: "alta" | "media" | "baixa";
+  action: string;
+  reason: string;
+  factors: string[];
+  risk: "low" | "medium" | "high";
+  health_score: number;
+}
+export interface CrmRetention {
+  total_clients: number;
+  active_clients: number;
+  inactive_clients: number;
+  at_risk_clients: number;
+  renewals_next_60d: number;
+  renewals_value_cents: number;
+  cancelled_contracts: number;
+  cancellation_reasons: Array<{ reason: string; count: number }>;
+  avg_relationship_months: number;
+  churn_rate_pct: number;
+  retention_rate_pct: number;
+  mrr_cents: number;
+  by_stage: Array<{ stage: string; label: string; count: number }>;
+}
+export interface CrmOverview {
+  today: string;
+  stages: CrmStage[];
+  retention: CrmRetention;
+  relationships: CrmRelationship[];
+  recommendations: CrmRecommendation[];
+  clients: Array<{
+    id: string;
+    name: string;
+    company_name: string;
+    email: string;
+    phone_sanitized: string;
+    lifecycle_stage: string;
+    owner_user_id: string | null;
+    tags: string[];
+    internal_notes: string;
+    churn_reason: string;
+    relationship_started_at: string | null;
+  }>;
+  tags: CrmTag[];
+  owners: Array<{ id: string; name: string; email: string }>;
+  disclaimer: string;
+}
+export interface CrmContact {
+  id: string;
+  client_id: string;
+  kind: string;
+  title: string;
+  description: string;
+  occurred_at: string;
+  follow_up_at: string | null;
+  owner_user_id: string | null;
+  created_at: string;
+}
+export interface CrmJourneyRow {
+  id: string;
+  client_id: string;
+  from_stage: string;
+  to_stage: string;
+  note: string;
+  created_at: string;
+}
+export interface CrmTimeline {
+  contacts: CrmContact[];
+  journey: CrmJourneyRow[];
+  charges: Array<Record<string, unknown>>;
+  contracts: Array<Record<string, unknown>>;
+  support: Array<Record<string, unknown>>;
+  messages: Array<Record<string, unknown>>;
+}
+export interface ContractTemplate {
+  id: string;
+  name: string;
+  description: string;
+  body: string;
+  is_default: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+export interface ContractVersion {
+  id: string;
+  contract_id: string;
+  version: number;
+  snapshot: Record<string, unknown>;
+  change_note: string;
+  created_at: string;
+}
+export interface ContractSignature {
+  id: string;
+  contract_id: string;
+  provider: string;
+  external_id: string;
+  status: string;
+  evidence: Record<string, unknown>;
+  note: string;
+  created_at: string;
+}
+export interface ServicePayload {
+  requests: Array<Record<string, unknown>>;
+  replies: Array<Record<string, unknown>>;
+  attachments: Array<Record<string, unknown>>;
+  indicators: {
+    total: number;
+    open: number;
+    overdue: number;
+    resolved: number;
+    resolution_rate_pct: number;
+    avg_first_response_hours: number;
+    avg_resolution_hours: number;
+    by_priority: Array<{ priority: string; count: number }>;
+  };
+}
 
 // ── Tipos da Fase 8 (Automação inteligente e recuperação) ────────────────────
 export type AutomationSegmentKey =

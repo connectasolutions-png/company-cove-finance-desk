@@ -32,6 +32,7 @@ import {
   Sparkles,
   Target,
   Megaphone,
+  HeartHandshake,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
@@ -64,6 +65,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: CreditCard,
   },
   { to: "/clientes", id: "clientes", label: "Clientes", shortLabel: "Clientes", icon: Users },
+  {
+    to: "/relacionamento",
+    id: "relacionamento",
+    label: "CRM e Relacionamento",
+    shortLabel: "CRM",
+    icon: HeartHandshake,
+  },
   {
     to: "/contratos",
     id: "contratos",
@@ -222,6 +230,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     dashboard: "dashboard",
     cobrancas: "charges",
     clientes: "clients",
+    relacionamento: "clients",
     contratos: "contracts",
     mensagens: "charges",
     financeiro: "finance",
