@@ -1,0 +1,160 @@
+import React, { useState } from "react";
+import { Check, ChevronDown, Minus, ShieldCheck } from "lucide-react";
+import { OFFICIAL_PLANS } from "@/lib/plans";
+import {
+  COMPARISON_GROUPS,
+  planFeatureState,
+  type PlanFeatureMatrix,
+} from "@/lib/planComparison";
+
+interface PlanComparisonTableProps {
+  matrix: PlanFeatureMatrix;
+}
+
+function StateCell({ state }: { state: "included" | "blocked" | "admin_only" }) {
+  if (state === "included") {
+    return (
+      <span className="cf-plan-cell cf-plan-cell-yes" title="Incluído no plano">
+        <Check className="size-4" aria-hidden="true" />
+        <span className="sr-only">Incluído</span>
+      </span>
+    );
+  }
+  if (state === "admin_only") {
+    return (
+      <span className="cf-plan-cell cf-plan-cell-cond" title="Mediante liberação administrativa">
+        <ShieldCheck className="size-4" aria-hidden="true" />
+        <span className="sr-only">Mediante liberação administrativa</span>
+      </span>
+    );
+  }
+  return (
+    <span className="cf-plan-cell cf-plan-cell-no" title="Não incluído">
+      <Minus className="size-4" aria-hidden="true" />
+      <span className="sr-only">Não incluído</span>
+    </span>
+  );
+}
+
+export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix }) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="mt-10">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="cf-plan-comparison"
+        className="cf-plan-compare-toggle w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
+      >
+        <span className="min-w-0">
+          <span className="block font-display text-lg font-semibold">Compare todos os recursos</span>
+          <span className="block text-xs mt-0.5" style={{ color: "var(--ink-2)" }}>
+            Veja recurso por recurso o que está incluído em cada plano.
+          </span>
+        </span>
+        <ChevronDown
+          className={`size-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div id="cf-plan-comparison" className="mt-4">
+          <div className="cf-plan-legend flex flex-wrap gap-4 text-[11px] mb-3" style={{ color: "var(--ink-2)" }}>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="size-3.5" style={{ color: "var(--good)" }} /> Incluído no plano
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="size-3.5" style={{ color: "var(--warn)" }} /> Mediante liberação administrativa
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Minus className="size-3.5" style={{ color: "var(--ink-3)" }} /> Não incluído
+            </span>
+          </div>
+
+          {/* Desktop / tablet: tabela comparativa */}
+          <div className="hidden md:block cf-plan-table-wrap">
+            <table className="cf-plan-table w-full text-sm">
+              <caption className="sr-only">Comparativo de recursos por plano</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="text-left">Recurso</th>
+                  {OFFICIAL_PLANS.map((plan) => (
+                    <th key={plan.slug} scope="col" className="text-center">
+                      <span className="block font-display font-semibold">{plan.name}</span>
+                      <span className="block text-[11px] font-normal font-mono-num" style={{ color: "var(--ink-3)" }}>
+                        {plan.priceLabel}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON_GROUPS.map((group) => (
+                  <React.Fragment key={group.category}>
+                    <tr className="cf-plan-group-row">
+                      <th colSpan={OFFICIAL_PLANS.length + 1} scope="colgroup">
+                        {group.category}
+                      </th>
+                    </tr>
+                    {group.features.map((feature) => (
+                      <tr key={feature.key}>
+                        <th scope="row" className="text-left font-medium">
+                          <span className="inline-flex items-center gap-1.5">
+                            {feature.label}
+                            {feature.special && (
+                              <span className="cf-plan-special-dot" title="Recurso especial" aria-label="Recurso especial" />
+                            )}
+                          </span>
+                          <span className="block text-[11px] font-normal mt-0.5" style={{ color: "var(--ink-3)" }}>
+                            {feature.description}
+                          </span>
+                        </th>
+                        {OFFICIAL_PLANS.map((plan) => (
+                          <td key={plan.slug} className="text-center">
+                            <StateCell state={planFeatureState(matrix, plan.slug, feature.key)} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile: um bloco por categoria, sem rolagem horizontal */}
+          <div className="md:hidden space-y-4">
+            {COMPARISON_GROUPS.map((group) => (
+              <section key={group.category} className="cf-card p-4">
+                <h4 className="font-display font-semibold text-sm mb-3">{group.category}</h4>
+                <div className="space-y-3">
+                  {group.features.map((feature) => (
+                    <div key={feature.key} className="cf-plan-mobile-feature">
+                      <p className="text-xs font-medium flex items-center gap-1.5">
+                        {feature.label}
+                        {feature.special && <span className="cf-plan-special-dot" aria-label="Recurso especial" />}
+                      </p>
+                      <div className="mt-1.5 grid grid-cols-5 gap-1">
+                        {OFFICIAL_PLANS.map((plan) => (
+                          <div key={plan.slug} className="flex flex-col items-center gap-1 text-center">
+                            <span className="text-[9px] uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>
+                              {plan.name}
+                            </span>
+                            <StateCell state={planFeatureState(matrix, plan.slug, feature.key)} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

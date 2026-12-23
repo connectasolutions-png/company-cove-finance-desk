@@ -1039,6 +1039,129 @@ body {
     inset 0 0 0 2px var(--accent),
     var(--shadow-md);
 }
+
+/* Etapa 34 — Cartões comparativos de planos e quadro de recursos */
+.cf-plan-card {
+  transition: transform 0.2s var(--ease-editorial), box-shadow 0.2s ease;
+}
+.cf-plan-card:hover {
+  transform: translateY(-2px);
+}
+.cf-plan-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+.cf-plan-limit {
+  border-radius: 12px;
+  padding: 8px 10px;
+  background-color: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+}
+.cf-plan-compare-toggle {
+  border-radius: var(--r-lg);
+  background-color: var(--card);
+  box-shadow: inset 0 1px 0 var(--top-light), inset 0 0 0 1px var(--line), var(--shadow-sm);
+  transition: box-shadow 0.18s ease;
+}
+.cf-plan-compare-toggle:hover {
+  box-shadow: inset 0 1px 0 var(--top-light), inset 0 0 0 1px var(--line-2), var(--shadow-md);
+}
+.cf-plan-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--r-lg);
+  background-color: var(--card);
+  box-shadow: inset 0 1px 0 var(--top-light), inset 0 0 0 1px var(--line), var(--shadow-sm);
+}
+.cf-plan-table {
+  border-collapse: collapse;
+  min-width: 760px;
+}
+.cf-plan-table thead th {
+  padding: 14px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  background-color: var(--card-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.cf-plan-table tbody th,
+.cf-plan-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.cf-plan-table tbody tr:last-child th,
+.cf-plan-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.cf-plan-group-row th {
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent-soft) 60%, transparent);
+}
+.cf-plan-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+.cf-plan-cell-yes {
+  color: var(--good);
+  background-color: var(--good-soft);
+}
+.cf-plan-cell-cond {
+  color: var(--warn);
+  background-color: var(--warn-soft);
+}
+.cf-plan-cell-no {
+  color: var(--ink-3);
+  background-color: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.cf-plan-special-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  flex-shrink: 0;
+}
+.cf-plan-mobile-feature {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.cf-plan-mobile-feature:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.cf-plan-cta {
+  border-radius: var(--r-lg);
+  background-color: var(--card);
+  box-shadow: inset 0 1px 0 var(--top-light), inset 0 0 0 1px var(--line), var(--shadow-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-plan-card,
+  .cf-plan-compare-toggle {
+    transition: none;
+  }
+  .cf-plan-card:hover {
+    transform: none;
+  }
+}
 .cf-landing-footer {
   padding: 56px 0 32px;
   border-top: 1px solid var(--line);
