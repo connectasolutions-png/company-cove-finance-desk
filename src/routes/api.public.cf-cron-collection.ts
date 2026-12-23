@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
+// Etapa 27 — trava por empresa: tempo máximo de uma execução antes de expirar sozinha.
+const LOCK_TTL_SECONDS = 300;
+
 async function handle({ request }: { request: Request }) {
   const unauthorized = await authenticateCronRequest(request);
   if (unauthorized) return unauthorized;
@@ -9,62 +12,139 @@ async function handle({ request }: { request: Request }) {
     const { processDueScheduledMessages } = await import("@/lib/cobra/collection.server");
     const { generateDueContractCharges } = await import("@/lib/cobra/advanced/contract-billing.server");
     const { retryDueWebhookDeliveries } = await import("@/lib/cobra/advanced/webhooks.server");
+    const { recordOpsEvent } = await import("@/lib/cobra/advanced/ops.server");
+    const { recordAutomationRun } = await import("@/lib/cobra/advanced/automation/guard.server");
     const admin = await createAdminClient();
     const { data: workspaces } = await admin
       .from("cf_workspaces")
       .select("id, auto_send_enabled")
+      .order("id", { ascending: true })
       .limit(200);
     const origin = new URL(request.url).origin;
-    const { recordOpsEvent } = await import("@/lib/cobra/advanced/ops.server");
+    const runOwner = `cron:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
     const results: Array<Record<string, unknown>> = [];
     for (const ws of workspaces ?? []) {
+      const workspaceId = String(ws.id);
       const startedAt = Date.now();
-      // Etapa 20 — a régua só é processada em empresas com envio automático habilitado;
-      // recorrência de contratos e retentativa de webhooks valem para todas.
-      const res = ws.auto_send_enabled
-        ? await processDueScheduledMessages({
-            admin,
-            workspaceId: String(ws.id),
-            origin,
-            force: true,
-          }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }))
-        : { skipped: true, reason: "auto_send_disabled" };
-      const durationMs = Date.now() - startedAt;
-      if ("error" in res) {
+      // Etapa 27 — evita execuções concorrentes do mesmo workspace (duplicidade de envios).
+      const lock = await admin
+        .rpc("cf_cron_try_lock", {
+          p_workspace_id: workspaceId,
+          p_owner: runOwner,
+          p_ttl_seconds: LOCK_TTL_SECONDS,
+        })
+        .then(
+          (r) => ({
+            available: !r.error,
+            locked: r.error ? true : r.data === true,
+            error: r.error?.message ?? "",
+          }),
+          (err: unknown) => ({
+            available: false,
+            locked: true,
+            error: err instanceof Error ? err.message : "erro",
+          }),
+        );
+      if (!lock.available) {
         await recordOpsEvent(admin, {
-          workspaceId: String(ws.id),
+          workspaceId,
           category: "schedule",
-          severity: "error",
-          source: "cron.collection",
-          message: `Falha ao processar a régua: ${String((res as { error?: unknown }).error ?? "erro")}`,
-          durationMs,
-          dedupeKey: `cron_fail_${ws.id}_${new Date().toISOString().slice(0, 13)}`,
-        });
-      } else if (durationMs >= 1500) {
-        await recordOpsEvent(admin, {
-          workspaceId: String(ws.id),
-          category: "performance",
           severity: "warn",
-          source: "cron.collection",
-          message: "Processamento da régua acima de 1,5s.",
-          durationMs,
-          dedupeKey: `cron_slow_${ws.id}_${new Date().toISOString().slice(0, 13)}`,
+          source: "cron.lock",
+          message: `Trava de execução indisponível: ${lock.error || "erro desconhecido"}`,
+          dedupeKey: `cron_lock_err_${workspaceId}_${new Date().toISOString().slice(0, 13)}`,
         });
       }
-      // Etapa 20 — gera cobranças recorrentes dos contratos ativos (idempotente, não envia mensagens).
-      const billing = await generateDueContractCharges({
-        admin,
-        workspaceId: String(ws.id),
-      }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
-      // Etapa 20 — retenta entregas de webhook pendentes cujo prazo de nova tentativa venceu.
-      const webhookRetry = await retryDueWebhookDeliveries({
-        admin,
-        workspaceId: String(ws.id),
-      }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
-      results.push({ workspace_id: ws.id, ...res, contract_billing: billing, webhook_retry: webhookRetry });
+      if (!lock.locked) {
+        results.push({ workspace_id: workspaceId, skipped: true, reason: "lock_busy" });
+        continue;
+      }
+      try {
+        // Etapa 20/27 — recorrência de contratos e retentativa de webhooks valem para todas as empresas.
+        const billing = await generateDueContractCharges({ admin, workspaceId }).catch((err) => ({
+          error: err instanceof Error ? err.message : "erro",
+        }));
+        const webhookRetry = await retryDueWebhookDeliveries({ admin, workspaceId }).catch((err) => ({
+          error: err instanceof Error ? err.message : "erro",
+        }));
+        let res: Record<string, unknown>;
+        if (ws.auto_send_enabled === true) {
+          // A régua só é processada em empresas com envio automático habilitado.
+          res = {
+            ...(await processDueScheduledMessages({
+              admin,
+              workspaceId,
+              origin,
+              force: true,
+              runDetails: { contract_billing: billing, webhook_retry: webhookRetry },
+            }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }))),
+          };
+        } else {
+          res = { skipped: true, reason: "auto_send_disabled" };
+          // Registra a execução mesmo quando a empresa está com o envio automático desligado.
+          await recordAutomationRun(admin, {
+            workspaceId,
+            trigger: "cron",
+            processed: 0,
+            sent: 0,
+            failed: 0,
+            skipped: 0,
+            durationMs: Date.now() - startedAt,
+            details: {
+              skipped: true,
+              reason: "auto_send_disabled",
+              contract_billing: billing,
+              webhook_retry: webhookRetry,
+            },
+          });
+        }
+        const durationMs = Date.now() - startedAt;
+        if ("error" in res) {
+          await recordOpsEvent(admin, {
+            workspaceId,
+            category: "schedule",
+            severity: "error",
+            source: "cron.collection",
+            message: `Falha ao processar a régua: ${String(res["error"] ?? "erro")}`,
+            durationMs,
+            dedupeKey: `cron_fail_${workspaceId}_${new Date().toISOString().slice(0, 13)}`,
+          });
+        } else if (durationMs >= 1500) {
+          await recordOpsEvent(admin, {
+            workspaceId,
+            category: "performance",
+            severity: "warn",
+            source: "cron.collection",
+            message: "Processamento da régua acima de 1,5s.",
+            durationMs,
+            dedupeKey: `cron_slow_${workspaceId}_${new Date().toISOString().slice(0, 13)}`,
+          });
+        }
+        results.push({
+          workspace_id: workspaceId,
+          ...res,
+          contract_billing: billing,
+          webhook_retry: webhookRetry,
+          duration_ms: durationMs,
+        });
+      } finally {
+        await admin
+          .rpc("cf_cron_unlock", { p_workspace_id: workspaceId, p_owner: runOwner })
+          .then(
+            () => undefined,
+            () => undefined,
+          );
+      }
     }
     return new Response(
-      JSON.stringify({ data: { processed_workspaces: results.length, results }, error: null }),
+      JSON.stringify({
+        data: {
+          processed_workspaces: results.length,
+          executed_at: new Date().toISOString(),
+          results,
+        },
+        error: null,
+      }),
       {
         status: 200,
         headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },

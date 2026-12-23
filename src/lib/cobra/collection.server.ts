@@ -166,6 +166,8 @@ export async function processDueScheduledMessages(params: {
   origin?: string;
   force?: boolean;
   limit?: number;
+  /** Etapa 27 — dados extras da execução agendada (ex.: recorrência de contratos e retentativa de webhooks). */
+  runDetails?: Record<string, unknown>;
 }): Promise<ProcessResult> {
   const { admin, workspaceId } = params;
   const startedAt = Date.now();
@@ -267,16 +269,35 @@ export async function processDueScheduledMessages(params: {
     }
 
     const phone = String(client.phone_sanitized ?? "");
-    if (!phone || !evoCreds) {
+    if (!phone) {
+      // Defeito permanente do cadastro: não há como enviar por WhatsApp.
       await admin
         .from("cf_scheduled_messages")
         .update({
           status: "failed",
           attempts: attempts + 1,
-          last_error: !phone ? "Cliente sem WhatsApp." : "Evolution API não configurada.",
+          last_error: "Cliente sem WhatsApp.",
           updated_at: nowIso,
         })
         .eq("id", item.id);
+      failed += 1;
+      continue;
+    }
+    if (!evoCreds) {
+      // Etapa 27 — integração indisponível é falha transitória: mantém a mensagem na fila
+      // com backoff de 15 min (até 3 tentativas) em vez de descartá-la no primeiro ciclo.
+      const nextAttempts = attempts + 1;
+      const exhausted = nextAttempts >= 3;
+      const patch: Record<string, unknown> = {
+        status: exhausted ? "failed" : "pending",
+        attempts: nextAttempts,
+        last_error: "Evolution API não configurada.",
+        updated_at: nowIso,
+      };
+      if (!exhausted) {
+        patch["scheduled_for"] = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      }
+      await admin.from("cf_scheduled_messages").update(patch).eq("id", item.id);
       failed += 1;
       continue;
     }
@@ -427,7 +448,7 @@ export async function processDueScheduledMessages(params: {
       failed,
       skipped,
       duration_ms: Math.max(0, Date.now() - startedAt),
-      details: { auto_send_enabled: autoSendEnabled, campaigns },
+      details: { auto_send_enabled: autoSendEnabled, campaigns, ...(params.runDetails ?? {}) },
     })
     .then(
       () => undefined,
