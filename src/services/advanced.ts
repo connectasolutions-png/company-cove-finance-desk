@@ -703,6 +703,140 @@ export const advancedApi = {
     usage: () =>
       request<Array<Record<string, unknown>>>("intelligence", { query: { section: "usage" } }),
   },
+
+  planning: {
+    budgets: (budget_id?: string) =>
+      request<PlanningBudgetsPayload>("planning", { query: { section: "budgets", budget_id } }),
+    createBudget: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "budgets" },
+        body: payload,
+      }),
+    updateBudget: (id: string, payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "PATCH",
+        query: { section: "budgets", id },
+        body: payload,
+      }),
+    duplicateBudget: (budget_id: string, payload: Record<string, unknown> = {}) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "budgets", action: "duplicate" },
+        body: { budget_id, ...payload },
+      }),
+    closeBudget: (budget_id: string) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "budgets", action: "close" },
+        body: { budget_id },
+      }),
+    deleteBudget: (id: string) =>
+      request<{ deleted: boolean }>("planning", {
+        method: "DELETE",
+        query: { section: "budgets", id },
+      }),
+    costCenterResults: (from: string, to: string) =>
+      request<PlanningCostCenterPayload>("planning", {
+        query: { section: "cost-centers", action: "results", from, to },
+      }),
+    allocations: (transaction_id: string) =>
+      request<Array<Record<string, unknown>>>("planning", {
+        query: { section: "cost-centers", action: "allocations", transaction_id },
+      }),
+    allocate: (transaction_id: string, allocations: Array<{ cost_center_id: string; share_pct: number }>) =>
+      request<{ saved: boolean; count: number }>("planning", {
+        method: "POST",
+        query: { section: "cost-centers", action: "allocate" },
+        body: { transaction_id, allocations },
+      }),
+    categories: () =>
+      request<Array<Record<string, unknown>>>("planning", { query: { section: "categories" } }),
+    createCategory: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "categories" },
+        body: payload,
+      }),
+    updateCategory: (id: string, payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "PATCH",
+        query: { section: "categories", id },
+        body: payload,
+      }),
+    deleteCategory: (id: string) =>
+      request<{ deleted: boolean }>("planning", {
+        method: "DELETE",
+        query: { section: "categories", id },
+      }),
+    rules: () =>
+      request<Array<Record<string, unknown>>>("planning", {
+        query: { section: "categories", action: "rules" },
+      }),
+    createRule: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "categories", action: "rules" },
+        body: payload,
+      }),
+    deleteRule: (id: string) =>
+      request<{ deleted: boolean }>("planning", {
+        method: "DELETE",
+        query: { section: "categories", action: "rules", id },
+      }),
+    applyRules: (dry_run: boolean) =>
+      request<{ dry_run: boolean; matched: number; changes: Array<Record<string, unknown>> }>(
+        "planning",
+        { method: "POST", query: { section: "categories", action: "apply-rules" }, body: { dry_run } },
+      ),
+    classificationHistory: () =>
+      request<Array<Record<string, unknown>>>("planning", {
+        query: { section: "categories", action: "history" },
+      }),
+    goals: () => request<PlanningGoalsPayload>("planning", { query: { section: "goals" } }),
+    createGoal: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "goals" },
+        body: payload,
+      }),
+    updateGoal: (id: string, payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("planning", {
+        method: "PATCH",
+        query: { section: "goals", id },
+        body: payload,
+      }),
+    deleteGoal: (id: string) =>
+      request<{ deleted: boolean }>("planning", {
+        method: "DELETE",
+        query: { section: "goals", id },
+      }),
+    profitability: (from: string, to: string) =>
+      request<PlanningProfitability>("planning", {
+        query: { section: "profitability", from, to },
+      }),
+    scenarios: () =>
+      request<Array<Record<string, unknown>>>("planning", { query: { section: "scenarios" } }),
+    simulateScenario: (params: Record<string, unknown>, horizon_months: number) =>
+      request<PlanningScenarioResult>("planning", {
+        method: "POST",
+        query: { section: "scenarios", action: "simulate" },
+        body: { params, horizon_months },
+      }),
+    saveScenario: (name: string, params: Record<string, unknown>, horizon_months: number) =>
+      request<Record<string, unknown>>("planning", {
+        method: "POST",
+        query: { section: "scenarios" },
+        body: { name, params, horizon_months },
+      }),
+    deleteScenario: (id: string) =>
+      request<{ deleted: boolean }>("planning", {
+        method: "DELETE",
+        query: { section: "scenarios", id },
+      }),
+    report: (kind: string, from: string, to: string) =>
+      request<IntelReport>("planning", { query: { section: "reports", kind, from, to } }),
+  },
 };
 
 // ── Tipos da Fase 6 (Inteligência Financeira) ────────────────────────────────
@@ -829,4 +963,181 @@ export interface IntelProviderConfig {
   monthly_request_limit: number;
   cache_ttl_minutes: number;
   has_key: boolean;
+}
+
+// ── Tipos da Fase 7 (Planejamento e Gestão Financeira Avançada) ──────────────
+export interface PlanningBudgetRow {
+  id: string;
+  name: string;
+  period_type: string;
+  period_start: string;
+  period_end: string;
+  status: string;
+  version: number;
+  parent_budget_id: string | null;
+  notes: string;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface PlanningBudgetLineRow {
+  id: string;
+  budget_id: string;
+  kind: string;
+  category: string;
+  cost_center_id: string | null;
+  planned_cents: number;
+  alert_pct: number;
+}
+
+export interface PlanningBudgetComparisonLine {
+  kind: string;
+  category: string;
+  cost_center_id: string | null;
+  cost_center_name: string;
+  planned_cents: number;
+  actual_cents: number;
+  variance_cents: number;
+  variance_pct: number | null;
+  usage_pct: number | null;
+  alert_pct: number;
+  status: "ok" | "warning" | "over";
+}
+
+export interface PlanningBudgetsPayload {
+  budgets: PlanningBudgetRow[];
+  selected_budget_id: string | null;
+  lines: PlanningBudgetLineRow[];
+  comparison: {
+    lines: PlanningBudgetComparisonLine[];
+    totals: {
+      planned_income_cents: number;
+      actual_income_cents: number;
+      planned_expense_cents: number;
+      actual_expense_cents: number;
+      planned_result_cents: number;
+      actual_result_cents: number;
+      over_budget_count: number;
+      warning_count: number;
+    };
+    alerts: Array<{
+      kind: string;
+      category: string;
+      cost_center_name: string;
+      usage_pct: number;
+      over_cents: number;
+    }>;
+  } | null;
+  cost_centers: Array<{ id: string; name: string; code: string; is_active: boolean }>;
+  categories: Array<{
+    id: string;
+    kind: string;
+    name: string;
+    parent_id: string | null;
+    color: string;
+    is_active: boolean;
+  }>;
+}
+
+export interface PlanningCostCenterPayload {
+  period: { from: string; to: string };
+  centers: Array<{
+    cost_center_id: string;
+    name: string;
+    code: string;
+    is_active: boolean;
+    income_cents: number;
+    expense_cents: number;
+    result_cents: number;
+    tx_count: number;
+  }>;
+  unassigned: {
+    name: string;
+    income_cents: number;
+    expense_cents: number;
+    result_cents: number;
+    tx_count: number;
+  };
+  top_expense_center: string | null;
+}
+
+export interface PlanningGoalRow {
+  id: string;
+  kind: string;
+  label: string;
+  title: string;
+  target_cents: number;
+  target_pct: number;
+  period_start: string;
+  period_end: string;
+  status: string;
+  notes: string;
+  current_value: number;
+  target_value: number;
+  unit: "cents" | "pct";
+  higher_is_better: boolean;
+  progress_pct: number;
+  remaining: number;
+  days_left: number;
+  achieved: boolean;
+}
+
+export interface PlanningGoalsPayload {
+  goals: PlanningGoalRow[];
+  kinds: Array<{ key: string; label: string }>;
+  history: Array<{ month: string; income_cents: number; expense_cents: number; result_cents: number }>;
+}
+
+export interface PlanningProfitRow {
+  key: string;
+  name: string;
+  revenue_cents: number;
+  cost_cents: number;
+  margin_cents: number;
+  margin_pct: number | null;
+  charges_count: number;
+  paid_count: number;
+  open_cents: number;
+}
+
+export interface PlanningProfitability {
+  period: { from: string; to: string };
+  by_client: PlanningProfitRow[];
+  by_contract: PlanningProfitRow[];
+  by_service: PlanningProfitRow[];
+  recurring: {
+    mrr_cents: number;
+    active_contracts: number;
+    recurring_revenue_cents: number;
+    recurring_share_pct: number | null;
+  };
+  totals: { revenue_cents: number; cost_cents: number; margin_cents: number; margin_pct: number | null };
+  disclaimer: string;
+}
+
+export interface PlanningScenarioResult {
+  generated_at: string;
+  today: string;
+  horizon_months: number;
+  params: Record<string, number>;
+  baseline: { monthly_income_cents: number; monthly_expense_cents: number; current_balance_cents: number };
+  months: Array<{
+    month: string;
+    label: string;
+    baseline_income_cents: number;
+    baseline_expense_cents: number;
+    simulated_income_cents: number;
+    simulated_expense_cents: number;
+    simulated_net_cents: number;
+    cumulative_cents: number;
+  }>;
+  totals: {
+    simulated_income_cents: number;
+    simulated_expense_cents: number;
+    simulated_net_cents: number;
+    projected_balance_cents: number;
+    delta_vs_baseline_cents: number;
+  };
+  assumptions: string[];
+  disclaimer: string;
 }

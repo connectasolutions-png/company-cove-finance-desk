@@ -30,6 +30,7 @@ import {
   UsersRound,
   Webhook,
   Sparkles,
+  Target,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
@@ -117,6 +118,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Inteligência Artificial",
     shortLabel: "IA",
     icon: Sparkles,
+  },
+  {
+    to: "/planejamento",
+    id: "planejamento",
+    label: "Planejamento Financeiro",
+    shortLabel: "Planej.",
+    icon: Target,
   },
   {
     to: "/equipe",
@@ -213,6 +221,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     despesas: "finance",
     relatorios: "reports",
     inteligencia: "ai",
+    planejamento: "finance",
     equipe: "team",
     desenvolvedor: "developer",
     crm: "clients",
