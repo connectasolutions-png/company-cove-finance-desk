@@ -610,6 +610,7 @@ export async function handleRequest(req: Request): Promise<Response> {
               admin,
               auth.workspaceId,
               fresh as Record<string, unknown>,
+              origin,
             ).catch(() => false);
           }
         }
@@ -714,9 +715,20 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId)
           .order("created_at", { ascending: true });
         const order = DEFAULT_TEMPLATES.map((t) => t.key);
-        const items = (data ?? []).sort(
-          (a, b) => order.indexOf(String(a.template_key)) - order.indexOf(String(b.template_key)),
-        );
+        // Auditoria Etapa 5: modelos antigos salvos sem {link_portal} são exibidos já com a variável.
+        const items = (data ?? [])
+          .map((row) => {
+            const content = String(row.content ?? "");
+            return /\{link_portal\}/.test(content)
+              ? row
+              : {
+                  ...row,
+                  content: `${content}\n\nAcompanhe sua cobrança no portal: {link_portal}`,
+                };
+          })
+          .sort(
+            (a, b) => order.indexOf(String(a.template_key)) - order.indexOf(String(b.template_key)),
+          );
         return jsonResponse(req, { data: items, error: null });
       }
       if (req.method === "POST" && action === "save") {

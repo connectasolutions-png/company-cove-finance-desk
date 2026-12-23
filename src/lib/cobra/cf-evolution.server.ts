@@ -12,6 +12,7 @@ import {
 } from "./evolution.server";
 import { assertAdminRole, requireAuthContext, ResponseError } from "./supabase.server";
 import { assertWithinLimit } from "./plan-limits.server";
+import { ensurePortalLink } from "./portal.server";
 import {
   clampAntiBanSettings,
   formatCurrencyBRL,
@@ -264,11 +265,45 @@ export async function handleRequest(req: Request): Promise<Response> {
         nome: String(body.recipient_name ?? "Cliente"),
       });
 
+      // Auditoria Etapa 5: mensagem manual vinculada a uma cobrança também leva o link individual do portal.
+      let finalMessage = personalized;
+      let portalClientId = body.client_id ? String(body.client_id) : "";
+      if (body.charge_id && !portalClientId) {
+        const { data: ch } = await admin
+          .from("cf_charges")
+          .select("client_id")
+          .eq("id", String(body.charge_id))
+          .eq("workspace_id", auth.workspaceId)
+          .maybeSingle();
+        portalClientId = String(ch?.client_id ?? "");
+      }
+      if (body.charge_id && portalClientId) {
+        const portal = await ensurePortalLink(
+          admin,
+          auth.workspaceId,
+          portalClientId,
+        ).catch(() => null);
+        const portalUrl = portal?.url ?? "";
+        if (!portalUrl) {
+          return jsonResponse(
+            req,
+            {
+              data: null,
+              error: "Não foi possível gerar o link individual do portal do cliente. Tente novamente.",
+            },
+            400,
+          );
+        }
+        if (!finalMessage.includes(portalUrl)) {
+          finalMessage = `${finalMessage}\n\nAcompanhe sua cobrança no portal: ${portalUrl}`;
+        }
+      }
+
       const res = await dispatchEvolutionMessage({
         admin,
         workspaceId: auth.workspaceId,
         phoneRaw: phone,
-        message: personalized,
+        message: finalMessage,
         eventType,
         clientId: body.client_id ? String(body.client_id) : null,
         chargeId: body.charge_id ? String(body.charge_id) : null,
@@ -327,21 +362,38 @@ export async function handleRequest(req: Request): Promise<Response> {
         const phone = String(client.phone_sanitized ?? "");
         if (!phone) continue;
 
+        // Auditoria Etapa 5: lembrete de cobrança só sai com o link individual do portal do cliente.
+        const portal = await ensurePortalLink(
+          admin,
+          auth.workspaceId,
+          String(ch.client_id ?? ""),
+        ).catch(() => null);
+        const portalUrl = portal?.url ?? "";
+        if (!portalUrl) {
+          skipped += 1;
+          continue;
+        }
+
         const isOverdue = String(ch.due_date) < todayIso;
         const tpl = isOverdue
           ? String(evoCreds.rawRow?.tpl_overdue_notice ?? "")
           : String(evoCreds.rawRow?.tpl_due_reminder ?? "");
 
         const pixCode = String(ch.pix_qr_code ?? "").trim();
-        const msg = renderTemplate(tpl || "Lembrete de cobrança #{{codigo}} ({{valor}}).", {
+        const msgBase = renderTemplate(tpl || "Lembrete de cobrança #{{codigo}} ({{valor}}).", {
           nome: String(client.name ?? "Cliente"),
           codigo: String(ch.charge_code ?? ""),
           descricao: String(ch.title ?? ""),
           valor: formatCurrencyBRL(Number(ch.amount_cents ?? 0)),
           vencimento: formatDateBR(String(ch.due_date ?? "")),
           pix_copia_cola: pixCode ? "" : "Solicite a 2ª via PIX",
+          link_pagamento: String(ch.pix_ticket_url ?? ""),
+          link_portal: portalUrl,
           empresa: String(ws?.name ?? ""),
         }).trim();
+        const msg = msgBase.includes(portalUrl)
+          ? msgBase
+          : `${msgBase}\n\nAcompanhe sua cobrança no portal: ${portalUrl}`;
 
         const res = await dispatchEvolutionMessage({
           admin,

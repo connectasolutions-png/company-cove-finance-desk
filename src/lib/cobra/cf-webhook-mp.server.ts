@@ -98,7 +98,12 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     // Dispara comprovante automático no WhatsApp de forma atômica (no máximo 1 vez por cobrança)
     if (synced.transitionedToPaid) {
-      await sendPaymentConfirmedWhatsAppOnce(admin, String(charge.workspace_id), charge);
+      await sendPaymentConfirmedWhatsAppOnce(
+        admin,
+        String(charge.workspace_id),
+        charge,
+        new URL(req.url).origin,
+      );
       // ETAPA 4 — webhooks assinados da empresa (charge.paid / payment.confirmed)
       try {
         const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");

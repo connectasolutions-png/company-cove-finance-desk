@@ -163,6 +163,7 @@ export async function sendPaymentConfirmedWhatsAppOnce(
   admin: SupabaseClient,
   workspaceId: string,
   charge: Record<string, unknown>,
+  origin?: string,
 ): Promise<boolean> {
   const chargeId = String(charge.id ?? "").trim();
   if (!chargeId) return false;
@@ -178,9 +179,12 @@ export async function sendPaymentConfirmedWhatsAppOnce(
   // Auditoria Etapa 5: a confirmação também precisa do link individual do portal.
   // Resolvido antes do claim para não consumir a trava única quando o link falhar.
   const { ensurePortalLink } = await import("./portal.server");
-  const portal = await ensurePortalLink(admin, workspaceId, String(charge.client_id ?? "")).catch(
-    () => null,
-  );
+  const portal = await ensurePortalLink(
+    admin,
+    workspaceId,
+    String(charge.client_id ?? ""),
+    origin,
+  ).catch(() => null);
   const portalUrl = portal?.url ?? "";
   if (!portalUrl) return false;
 

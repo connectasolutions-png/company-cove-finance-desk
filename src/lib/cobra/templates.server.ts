@@ -143,9 +143,14 @@ export async function loadTemplate(
     .eq("workspace_id", workspaceId)
     .eq("template_key", def.key)
     .maybeSingle();
+  const rawContent = String(data?.content ?? def.content);
+  // Auditoria Etapa 5: modelos antigos salvos sem {link_portal} recebem o link individual automaticamente.
+  const content = templateHasPortalLink(rawContent)
+    ? rawContent
+    : `${rawContent}\n\nAcompanhe sua cobrança no portal: {link_portal}`;
   return {
     key: def.key,
-    content: String(data?.content ?? def.content),
+    content,
     isActive: data ? data.is_active !== false : true,
     isCollection: def.isCollection,
   };

@@ -188,10 +188,12 @@ export async function assertWithinLimit(
     }
   }
   if (kind === "members" && limits.memberLimit !== null) {
+    // Auditoria Etapa 5: membros desativados não devem consumir o limite de usuários do plano.
     const { count } = await admin
       .from("cf_workspace_members")
       .select("id", { count: "exact", head: true })
-      .eq("workspace_id", workspaceId);
+      .eq("workspace_id", workspaceId)
+      .eq("status", "active");
     if ((count ?? 0) + increment > limits.memberLimit) {
       throw new ResponseError(
         `Limite de ${limits.memberLimit} usuário(s) do plano ${limits.planName} atingido. Conheça os planos superiores para continuar.`,

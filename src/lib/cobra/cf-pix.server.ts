@@ -30,6 +30,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     const { auth, admin } = await requireAuthContext(req);
     const url = new URL(req.url);
     const action = url.searchParams.get("action") ?? "";
+    const origin = new URL(req.url).origin;
 
     // =========================================================================
     // GET ?action=config — credenciais Mercado Pago mascaradas + URL do webhook
@@ -406,7 +407,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       // Envio automático via WhatsApp (QR Code + Chave PIX Copia e Cola) se solicitado
       let whatsappResult: Record<string, unknown> | null = null;
       if (body.send_whatsapp === true) {
-        whatsappResult = await sendChargePixOnWhatsApp(admin, auth.workspaceId, updatedCharge);
+        whatsappResult = await sendChargePixOnWhatsApp(
+          admin,
+          auth.workspaceId,
+          updatedCharge,
+          undefined,
+          origin,
+        );
       }
 
       const rawClientOut = (updatedCharge.cf_clients ?? null) as Record<string, unknown> | null;
@@ -460,7 +467,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       });
 
       if (synced.transitionedToPaid) {
-        await sendPaymentConfirmedWhatsAppOnce(admin, auth.workspaceId, charge);
+        await sendPaymentConfirmedWhatsAppOnce(admin, auth.workspaceId, charge, origin);
       }
 
       return jsonResponse(req, {
@@ -494,6 +501,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         auth.workspaceId,
         charge,
         typeof body.custom_message === "string" ? body.custom_message : undefined,
+        origin,
       );
 
       if (!result.ok) {
@@ -527,6 +535,7 @@ async function sendChargePixOnWhatsApp(
   workspaceId: string,
   charge: Record<string, unknown>,
   customMessage?: string,
+  origin?: string,
 ): Promise<Record<string, unknown>> {
   const client = (charge.cf_clients ?? {}) as Record<string, unknown>;
   const phone = String(client.phone_sanitized ?? "");
@@ -568,6 +577,7 @@ async function sendChargePixOnWhatsApp(
     admin,
     workspaceId,
     String(charge.client_id ?? ""),
+    origin,
   ).catch(() => null);
   const portalUrl = portal?.url ?? "";
   // Auditoria Etapa 5: não enviar cobrança sem o link individual do portal do cliente.

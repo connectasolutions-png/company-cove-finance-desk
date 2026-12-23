@@ -141,7 +141,10 @@ export async function handleRequest(req: Request) {
       }
     }
     if (action === "support" && req.method === "GET") {
-      const { data, error } = await client
+      // Auditoria Etapa 5: a Central Administrativa precisa ver solicitações de TODAS as empresas.
+      // A RLS de cf_support_requests restringe o usuário à própria empresa, então usamos o cliente
+      // de serviço após a validação de global_admin feita em requireGlobalAdmin.
+      const { data, error } = await admin
         .from("cf_support_requests")
         .select("*")
         .order("created_at", { ascending: false })
@@ -150,7 +153,7 @@ export async function handleRequest(req: Request) {
       const ids = (data ?? []).map((r) => String(r.id));
       let replies: Record<string, unknown>[] = [];
       if (ids.length) {
-        const res = await client
+        const res = await admin
           .from("cf_support_replies")
           .select("*")
           .in("request_id", ids)
