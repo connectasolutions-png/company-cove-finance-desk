@@ -211,6 +211,44 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     const question = String(body.question ?? "").trim().slice(0, 500);
     if (question.length < 3) throw new ResponseError("Descreva sua pergunta.", 400);
     const config = await loadProviderConfig(ctx);
+    // Etapa 32 — cache por pergunta idêntica dentro do TTL configurado (evita reprocessar).
+    if (config.cache_ttl_minutes > 0) {
+      const since = new Date(Date.now() - config.cache_ttl_minutes * 60000).toISOString();
+      const { data: cached } = await admin
+        .from("cf_ai_insights")
+        .select("content")
+        .eq("workspace_id", auth.workspaceId)
+        .eq("kind", "assistant")
+        .eq("title", question.slice(0, 120))
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (cached?.content) {
+        await logUsage(ctx, {
+          feature: "assistant",
+          provider: config.enabled && config.has_key ? config.provider : "deterministic",
+          model: config.enabled && config.has_key ? config.model : "deterministic",
+          status: "cached",
+        });
+        return jsonResponse(req, { data: cached.content, error: null });
+      }
+    }
+    // Etapa 32 — limite mensal de requisições aplicado de fato.
+    const used = await monthlyUsageCount(ctx);
+    if (config.monthly_request_limit > 0 && used >= config.monthly_request_limit) {
+      await logUsage(ctx, {
+        feature: "assistant",
+        provider: config.provider,
+        model: config.model,
+        status: "blocked",
+        error_message: "Limite mensal de requisições de IA atingido.",
+      });
+      throw new ResponseError(
+        "Limite mensal de requisições de IA atingido. Ajuste o limite nas configurações ou aguarde o próximo mês.",
+        429,
+      );
+    }
     const answer = answerQuestion(data, question, today);
     await logUsage(ctx, {
       feature: "assistant",

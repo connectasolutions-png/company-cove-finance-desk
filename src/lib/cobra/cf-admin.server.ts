@@ -448,7 +448,7 @@ export async function handleRequest(req: Request) {
       if (!workspaceId)
         throw new ResponseError("O webhook pertence a uma empresa. Selecione a empresa.", 400);
       const { installEvolutionWebhook } = await import("./evolution-webhook-setup.server");
-      const data = await installEvolutionWebhook(admin, workspaceId);
+      const data = await installEvolutionWebhook(admin, workspaceId, new URL(req.url).origin);
       const log = await admin.from("cf_platform_audit_logs").insert({
         actor_user_id: userId,
         action: "evolution.webhook_configured",

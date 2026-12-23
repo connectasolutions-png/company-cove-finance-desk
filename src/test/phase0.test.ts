@@ -141,6 +141,7 @@ describe("Fase 0: administração e Evolution", () => {
   });
   it("configura webhook autenticado entre servidores sem devolver o segredo ao navegador", async () => {
     vi.stubEnv("CF_INTEGRATION_ENCRYPTION_KEY", "test-only-key");
+    vi.stubEnv("PUBLIC_APP_URL", "https://app.example");
     const cipher = await sealIntegration("test-only-key");
     const admin = {
       from: (table: string) => ({

@@ -55,11 +55,19 @@ export async function requireAuthContext(req: Request): Promise<{
 
   const { data: membership, error } = await admin
     .from("cf_workspace_members")
-    .select("workspace_id, role, display_name")
+    .select("workspace_id, role, display_name, status")
     .eq("user_id", userId)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
+
+  // Etapa 32 — vínculo inativo/desativado não opera pela API (o cliente admin ignora RLS).
+  if (membership && ["inactive", "disabled"].includes(String((membership as Record<string, unknown>)["status"] ?? "active"))) {
+    throw new ResponseError(
+      "Seu acesso a esta empresa está desativado. Fale com o administrador do workspace.",
+      403,
+    );
+  }
 
   if (error || !membership) {
     // Duplo contexto: administrador global sem empresa própria recebe uma automaticamente

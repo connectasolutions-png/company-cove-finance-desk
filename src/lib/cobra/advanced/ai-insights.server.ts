@@ -387,8 +387,25 @@ export async function handleAiInsights(ctx: AdvCtx): Promise<Response> {
     } Nenhuma ação financeira é executada automaticamente.`;
     let model = "deterministic";
 
+    // Etapa 32 — limite mensal de requisições de IA aplicado também ao relatório narrativo.
+    const { loadProviderConfig, monthlyUsageCount, logUsage } = await import(
+      "./intelligence/provider.server"
+    );
+    const providerCfg = await loadProviderConfig(ctx);
+    const usedThisMonth = await monthlyUsageCount(ctx);
+    const limitReached =
+      providerCfg.monthly_request_limit > 0 && usedThisMonth >= providerCfg.monthly_request_limit;
+
     const keyCipher = String(aiCfgRes.data?.openai_key_ciphertext ?? "");
-    if (keyCipher) {
+    if (keyCipher && limitReached) {
+      await logUsage(ctx, {
+        feature: "narrative",
+        provider: providerCfg.provider,
+        model: providerCfg.model,
+        status: "blocked",
+        error_message: "Limite mensal de requisições de IA atingido.",
+      });
+    } else if (keyCipher) {
       try {
         const apiKey = await decryptSecret(keyCipher, "openai");
         if (apiKey) {
@@ -423,6 +440,13 @@ export async function handleAiInsights(ctx: AdvCtx): Promise<Response> {
       } catch {
         // mantém resposta determinística
       }
+      await logUsage(ctx, {
+        feature: "narrative",
+        provider: providerCfg.provider,
+        model: model === "deterministic" ? "deterministic" : model,
+        status: model === "deterministic" ? "error" : "ok",
+        error_message: model === "deterministic" ? "Falha na chamada ao provedor de IA." : "",
+      });
     }
 
     const { data: saved } = await admin

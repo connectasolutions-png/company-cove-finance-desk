@@ -2,8 +2,37 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { evolutionApiBaseUrl } from "./evolution-control.server";
 import { openIntegration } from "./integration-secrets.server";
 import { ResponseError } from "./supabase.server";
-const callbackOrigin = "https://project--4c418358-5c00-42fc-8911-45a03fd11d02.lovable.app";
-export async function installEvolutionWebhook(admin: SupabaseClient, workspaceId: string) {
+// Etapa 32 — a origem do callback vem da configuração pública (PUBLIC_APP_URL / VITE_SITE_URL),
+// nunca de um endereço fixo. Sem origem pública configurada, a instalação é recusada.
+function resolveCallbackOrigin(requestOrigin?: string): string {
+  const candidates = [
+    typeof process !== "undefined" ? process.env?.["PUBLIC_APP_URL"] : undefined,
+    typeof process !== "undefined" ? process.env?.["VITE_SITE_URL"] : undefined,
+    requestOrigin,
+  ];
+  for (const candidate of candidates) {
+    const clean = String(candidate ?? "").trim().replace(/\/+$/, "");
+    if (!clean) continue;
+    try {
+      const parsed = new URL(clean);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.origin;
+    } catch {
+      // tenta o próximo candidato
+    }
+  }
+  return "";
+}
+export async function installEvolutionWebhook(
+  admin: SupabaseClient,
+  workspaceId: string,
+  requestOrigin?: string,
+) {
+  const callbackOrigin = resolveCallbackOrigin(requestOrigin);
+  if (!callbackOrigin)
+    throw new ResponseError(
+      "Endereço público não configurado (PUBLIC_APP_URL). Configure a variável antes de instalar o webhook.",
+      400,
+    );
   const [config, company] = await Promise.all([
     admin
       .from("cf_evolution_config")

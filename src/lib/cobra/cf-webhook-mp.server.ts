@@ -38,6 +38,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       xRequestId: req.headers.get("x-request-id"),
     }).catch(() => ({ handled: false as const }));
     if (subResult.handled) {
+      // Etapa 32 — assinatura inválida nunca pode responder 200 como se tivesse sido processada.
+      if (subResult.reason === "invalid_signature") {
+        return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
+      }
       return jsonResponse(req, { data: { processed: true, scope: "subscription", ...subResult }, error: null });
     }
 
@@ -50,6 +54,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       xRequestId: req.headers.get("x-request-id"),
     }).catch(() => ({ handled: false as const }));
     if (purchaseResult.handled) {
+      if (purchaseResult.reason === "invalid_signature") {
+        return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
+      }
       return jsonResponse(req, { data: { processed: true, scope: "plan_purchase", ...purchaseResult }, error: null });
     }
 

@@ -34,7 +34,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     if (req.method === "POST" && action === "configure_webhook") {
       const { installEvolutionWebhook } = await import("./evolution-webhook-setup.server");
-      const data = await installEvolutionWebhook(admin, auth.workspaceId);
+      const data = await installEvolutionWebhook(admin, auth.workspaceId, url.origin);
       const logged = await admin
         .from("cf_platform_audit_logs")
         .insert({

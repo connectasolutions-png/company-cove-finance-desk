@@ -114,6 +114,12 @@ export const ProviderPanel: React.FC = () => {
         <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
           Status: <strong>{config.enabled ? "IA ativada" : "IA desativada"}</strong> · Uso no mês: {used} de {config.monthly_request_limit} requisições.
         </p>
+        <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+          Ao ativar a IA, a empresa autoriza o envio ao provedor escolhido apenas de números agregados
+          (totais, contagens e período) e da pergunta digitada pelo gestor. Nomes, telefones, CPF e
+          dados de clientes não são enviados. O limite mensal e o cache de respostas são aplicados no
+          servidor; ao atingir o limite, novas consultas são bloqueadas até o próximo mês.
+        </p>
       </section>
 
       <section className="cf-card p-4 flex items-start gap-2 text-[11px]" style={{ color: "var(--ink-3)" }}>

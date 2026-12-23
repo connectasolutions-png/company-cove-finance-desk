@@ -46,6 +46,7 @@ async function handle({ request }: { request: Request }) {
           }),
         );
       if (!lock.available) {
+        // Etapa 32 — sem confirmação da trava, a empresa é ignorada nesta rodada (nunca processa às cegas).
         await recordOpsEvent(admin, {
           workspaceId,
           category: "schedule",
@@ -54,6 +55,8 @@ async function handle({ request }: { request: Request }) {
           message: `Trava de execução indisponível: ${lock.error || "erro desconhecido"}`,
           dedupeKey: `cron_lock_err_${workspaceId}_${new Date().toISOString().slice(0, 13)}`,
         });
+        results.push({ workspace_id: workspaceId, skipped: true, reason: "lock_unavailable" });
+        continue;
       }
       if (!lock.locked) {
         results.push({ workspace_id: workspaceId, skipped: true, reason: "lock_busy" });
