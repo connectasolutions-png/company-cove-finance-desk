@@ -23,9 +23,17 @@ import {
   MessageSquareText,
   FileText,
   LifeBuoy,
+  Scale,
+  HandCoins,
+  Receipt,
+  BarChart3,
+  UsersRound,
+  Webhook,
+  Sparkles,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { CommandPalette } from "./CommandPalette";
 import { PlanCheckoutGate } from "./PlanCheckoutGate";
 import {
@@ -75,6 +83,55 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Caixa",
     icon: ArrowLeftRight,
   },
+  {
+    to: "/conciliacao",
+    id: "conciliacao",
+    label: "Conciliação",
+    shortLabel: "Conciliação",
+    icon: Scale,
+  },
+  {
+    to: "/acordos",
+    id: "acordos",
+    label: "Recuperação de Inadimplência",
+    shortLabel: "Acordos",
+    icon: HandCoins,
+  },
+  {
+    to: "/despesas",
+    id: "despesas",
+    label: "Contas a Pagar",
+    shortLabel: "Despesas",
+    icon: Receipt,
+  },
+  {
+    to: "/relatorios",
+    id: "relatorios",
+    label: "Relatórios & DRE",
+    shortLabel: "Relatórios",
+    icon: BarChart3,
+  },
+  {
+    to: "/inteligencia",
+    id: "inteligencia",
+    label: "Inteligência Artificial",
+    shortLabel: "IA",
+    icon: Sparkles,
+  },
+  {
+    to: "/equipe",
+    id: "equipe",
+    label: "Equipe e Permissões",
+    shortLabel: "Equipe",
+    icon: UsersRound,
+  },
+  {
+    to: "/desenvolvedor",
+    id: "desenvolvedor",
+    label: "API e Webhooks",
+    shortLabel: "API",
+    icon: Webhook,
+  },
   { to: "/crm", id: "crm", label: "CRM & Leads", shortLabel: "CRM", icon: Kanban },
   { to: "/agenda", id: "agenda", label: "Agenda", shortLabel: "Agenda", icon: CalendarDays },
   { to: "/automacao", id: "automacao", label: "WhatsApp & IA", shortLabel: "IA", icon: Bot },
@@ -111,6 +168,14 @@ const PAGE_TITLES: Record<string, string> = {
   "/mensagens": "Mensagens e Régua de Cobrança",
   "/sugestoes": "Sugestões e Atendimento",
   "/financeiro": "Financeiro · Entradas e Saídas",
+  "/conciliacao": "Conciliação Financeira",
+  "/acordos": "Recuperação de Inadimplência",
+  "/despesas": "Contas a Pagar",
+  "/relatorios": "Relatórios, Fluxo de Caixa e DRE Gerencial",
+  "/inteligencia": "Inteligência Artificial Consultiva",
+  "/equipe": "Equipe e Permissões",
+  "/desenvolvedor": "API e Webhooks",
+  "/convite": "Convite de Equipe",
   "/crm": "CRM & Gestão de Leads",
   "/agenda": "Agenda & Retornos",
   "/automacao": "Automação WhatsApp & Agente IA",
@@ -135,7 +200,42 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   } = useApp();
 
   const globalAccess = useGlobalAdminAccess();
-  const navItems = globalAccess.data?.global_admin ? [...NAV_ITEMS, {to:"/administracao", id:"administracao", label:"Administração", shortLabel:"Admin.", icon:ShieldCheck}] : NAV_ITEMS;
+  const { can } = useMemberAccess();
+  const NAV_MODULE: Record<string, "dashboard" | "clients" | "contracts" | "charges" | "finance" | "reports" | "team" | "developer" | "ai"> = {
+    dashboard: "dashboard",
+    cobrancas: "charges",
+    clientes: "clients",
+    contratos: "contracts",
+    mensagens: "charges",
+    financeiro: "finance",
+    conciliacao: "finance",
+    acordos: "charges",
+    despesas: "finance",
+    relatorios: "reports",
+    inteligencia: "ai",
+    equipe: "team",
+    desenvolvedor: "developer",
+    crm: "clients",
+    agenda: "clients",
+    automacao: "charges",
+    integracoes: "developer",
+  };
+  const visibleNav = NAV_ITEMS.filter((item) => {
+    const mod = NAV_MODULE[item.id];
+    return !mod || can(mod, "view");
+  });
+  const navItems = globalAccess.data?.global_admin
+    ? [
+        ...visibleNav,
+        {
+          to: "/administracao",
+          id: "administracao",
+          label: "Administração",
+          shortLabel: "Admin.",
+          icon: ShieldCheck,
+        },
+      ]
+    : visibleNav;
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);

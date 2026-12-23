@@ -87,6 +87,63 @@ export async function handleRequest(req: Request): Promise<Response> {
     const origin = new URL(req.url).origin;
 
     // =========================================================================
+    // ETAPA 4 — recursos avançados (conciliação, acordos, contas a pagar,
+    // fluxo de caixa/DRE, relatórios, equipe, API/webhooks e IA consultiva)
+    // =========================================================================
+    if (resource === "advanced") {
+      const { loadMemberAccess } = await import("./access.server");
+      const access = await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role);
+      const body =
+        req.method === "GET" || req.method === "DELETE"
+          ? {}
+          : ((await req.json().catch(() => ({}))) as Record<string, unknown>);
+      const sub = url.searchParams.get("sub") ?? "";
+      const advCtx = {
+        req,
+        admin,
+        auth,
+        access,
+        url,
+        id,
+        action,
+        body,
+        origin,
+      };
+      if (sub === "me") {
+        return jsonResponse(req, { data: access, error: null });
+      }
+      if (sub === "reconciliation") {
+        const { handleReconciliation } = await import("./advanced/reconciliation.server");
+        return await handleReconciliation(advCtx);
+      }
+      if (sub === "negotiations") {
+        const { handleNegotiations } = await import("./advanced/negotiations.server");
+        return await handleNegotiations(advCtx);
+      }
+      if (sub === "payables") {
+        const { handlePayables } = await import("./advanced/payables.server");
+        return await handlePayables(advCtx);
+      }
+      if (sub === "finance" || sub === "reports") {
+        const { handleFinanceReports } = await import("./advanced/finance-reports.server");
+        return await handleFinanceReports(advCtx);
+      }
+      if (sub === "team") {
+        const { handleTeam } = await import("./advanced/team.server");
+        return await handleTeam(advCtx);
+      }
+      if (sub === "developer") {
+        const { handleDeveloper } = await import("./advanced/developer.server");
+        return await handleDeveloper(advCtx);
+      }
+      if (sub === "ai") {
+        const { handleAiInsights } = await import("./advanced/ai-insights.server");
+        return await handleAiInsights(advCtx);
+      }
+      return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
+    }
+
+    // =========================================================================
     // CONTRATOS DE SERVIÇOS DOS CLIENTES
     // =========================================================================
     if (resource === "contracts") {
@@ -529,6 +586,33 @@ export async function handleRequest(req: Request): Promise<Response> {
               fresh as Record<string, unknown>,
             ).catch(() => false);
           }
+        }
+        // ETAPA 4 — webhooks assinados da empresa (charge.paid / payment.confirmed)
+        try {
+          const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
+          const payload = {
+            charge_id: chargeId,
+            charge_code: charge.charge_code,
+            amount_cents: amountCents,
+            paid_at: paidAt,
+            source: "manual",
+          };
+          await dispatchWorkspaceWebhook({
+            admin,
+            workspaceId: auth.workspaceId,
+            event: "charge.paid",
+            dedupeKey: `charge.paid:${chargeId}`,
+            data: payload,
+          });
+          await dispatchWorkspaceWebhook({
+            admin,
+            workspaceId: auth.workspaceId,
+            event: "payment.confirmed",
+            dedupeKey: `payment.confirmed:${chargeId}`,
+            data: payload,
+          });
+        } catch {
+          // falha de webhook nunca bloqueia a confirmação do pagamento
         }
         return jsonResponse(req, { data: { charge: synced, whatsapp_sent: whatsappSent }, error: null });
       }

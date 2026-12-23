@@ -96,6 +96,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     const action = url.searchParams.get("action") ?? "";
 
     // =========================================================================
+    // PERMISSÕES DO PERFIL (equipe) — consulta leve usada pela interface
+    // =========================================================================
+    if (resource === "me" && req.method === "GET") {
+      const { loadMemberAccess } = await import("./access.server");
+      const access = await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role);
+      return jsonResponse(req, { data: access, error: null });
+    }
+
+    // =========================================================================
     // DASHBOARD SUMMARY
     // =========================================================================
     if (resource === "dashboard" && req.method === "GET") {
@@ -214,6 +223,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const name = String(body.name ?? "")
           .trim()
@@ -488,6 +503,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const clientId = String(body.client_id ?? "").trim();
         const title = String(body.title ?? "")

@@ -99,6 +99,33 @@ export async function handleRequest(req: Request): Promise<Response> {
     // Dispara comprovante automático no WhatsApp de forma atômica (no máximo 1 vez por cobrança)
     if (synced.transitionedToPaid) {
       await sendPaymentConfirmedWhatsAppOnce(admin, String(charge.workspace_id), charge);
+      // ETAPA 4 — webhooks assinados da empresa (charge.paid / payment.confirmed)
+      try {
+        const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
+        const payload = {
+          charge_id: charge.id,
+          charge_code: charge.charge_code,
+          amount_cents: charge.amount_cents,
+          paid_at: new Date().toISOString(),
+          client_id: charge.client_id,
+        };
+        await dispatchWorkspaceWebhook({
+          admin,
+          workspaceId: String(charge.workspace_id),
+          event: "charge.paid",
+          dedupeKey: `charge.paid:${charge.id}`,
+          data: payload,
+        });
+        await dispatchWorkspaceWebhook({
+          admin,
+          workspaceId: String(charge.workspace_id),
+          event: "payment.confirmed",
+          dedupeKey: `payment.confirmed:${charge.id}`,
+          data: payload,
+        });
+      } catch {
+        // falha de webhook nunca bloqueia a confirmação do pagamento
+      }
     }
 
     return jsonResponse(req, { data: { processed: true }, error: null });

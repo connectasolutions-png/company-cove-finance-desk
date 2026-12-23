@@ -886,3 +886,42 @@ body {
     max-height: 300px;
   }
 }
+
+/* ==========================================================================
+   ETAPA 4 — Experiência mobile / PWA
+   Áreas seguras (notch), alvos de toque confortáveis e tabelas roláveis.
+   ========================================================================== */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .cf-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 767px) {
+  /* Alvos de toque mínimos de 40px em botões e campos dentro do app */
+  .cf-btn-primary,
+  .cf-btn-secondary {
+    min-height: 40px;
+  }
+  .cf-input {
+    min-height: 42px;
+    font-size: 16px; /* evita zoom automático do iOS ao focar campos */
+  }
+  /* Tabelas largas rolam horizontalmente sem quebrar o layout */
+  .cf-card table {
+    min-width: 560px;
+  }
+  .cf-card {
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Respiro extra no rodapé para a navbar inferior fixa */
+  main {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+  }
+}

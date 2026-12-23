@@ -1,0 +1,26 @@
+{
+  "name": "Connect Finance 2.0",
+  "short_name": "Connect Finance",
+  "description": "Gestão de cobranças PIX, clientes, financeiro, CRM, agenda e régua automática.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Cobranças", "url": "/cobrancas" },
+    { "name": "Clientes", "url": "/clientes" },
+    { "name": "Financeiro", "url": "/financeiro" },
+    { "name": "Relatórios", "url": "/relatorios" }
+  ]
+}

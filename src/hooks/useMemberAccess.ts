@@ -1,0 +1,64 @@
+import { useEffect, useState } from "react";
+import { advancedApi, type ActionKey, type MemberAccess, type ModuleKey } from "@/services/advanced";
+
+const FULL_ACCESS: MemberAccess = {
+  jobRole: "proprietario",
+  isOwner: true,
+  legacyRole: "owner",
+  permissions: {
+    dashboard: ["view", "create", "edit", "delete", "approve"],
+    clients: ["view", "create", "edit", "delete", "approve"],
+    contracts: ["view", "create", "edit", "delete", "approve"],
+    charges: ["view", "create", "edit", "delete", "approve"],
+    finance: ["view", "create", "edit", "delete", "approve"],
+    reports: ["view", "create", "edit", "delete", "approve"],
+    team: ["view", "create", "edit", "delete", "approve"],
+    developer: ["view", "create", "edit", "delete", "approve"],
+    ai: ["view", "create", "edit", "delete", "approve"],
+  },
+};
+
+let cached: MemberAccess | null = null;
+let inflight: Promise<MemberAccess | null> | null = null;
+
+export function invalidateMemberAccess() {
+  cached = null;
+  inflight = null;
+}
+
+export function useMemberAccess() {
+  const [access, setAccess] = useState<MemberAccess>(cached ?? FULL_ACCESS);
+  const [loading, setLoading] = useState(!cached);
+
+  useEffect(() => {
+    let alive = true;
+    if (cached) {
+      setAccess(cached);
+      setLoading(false);
+      return;
+    }
+    if (!inflight) inflight = advancedApi.me();
+    inflight
+      .then((res) => {
+        if (!alive) return;
+        if (res) {
+          cached = res;
+          setAccess(res);
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const can = (module: ModuleKey, action: ActionKey = "view") => {
+    if (access.isOwner) return true;
+    return (access.permissions[module] ?? []).includes(action);
+  };
+
+  return { access, loading, can };
+}
