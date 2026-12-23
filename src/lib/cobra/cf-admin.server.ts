@@ -343,6 +343,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminValidation } = await import("./advanced/admin-validation.server");
       return await handleAdminValidation(admin, req, url, userId);
     }
+    // Etapa 40 — Diagnóstico da versão publicada (somente leitura).
+    if (action === "central-diagnostics" || action === "central-diagnostics-history") {
+      const { handleAdminDiagnostics } = await import("./advanced/admin-diagnostics.server");
+      return await handleAdminDiagnostics(admin, req, url, userId);
+    }
     // Etapa 31 — Prontidão para publicação (checklist de go-live e verificações automáticas).
     if (action === "central-launch" || action === "central-launch-check") {
       const { handleAdminLaunch } = await import("./advanced/admin-launch.server");

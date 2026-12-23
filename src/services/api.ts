@@ -119,15 +119,29 @@ async function invokeEdge<T>(
     headers["Content-Type"] = "application/json";
   }
 
-  const resp = await fetch(url.toString(), {
-    method: options.method ?? "GET",
-    headers,
-    body: options.formData
-      ? options.formData
-      : options.body !== undefined
-        ? JSON.stringify(options.body)
-        : undefined,
-  });
+  // Etapa 40 — limite de tempo para requisições: evita telas presas em carregamento.
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 25000);
+  let resp: Response;
+  try {
+    resp = await fetch(url.toString(), {
+      method: options.method ?? "GET",
+      headers,
+      signal: controller.signal,
+      body: options.formData
+        ? options.formData
+        : options.body !== undefined
+          ? JSON.stringify(options.body)
+          : undefined,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("O servidor demorou para responder. Tente novamente.", 408);
+    }
+    throw new ApiError("Não foi possível conectar ao servidor. Verifique sua conexão.", 0);
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   const payload = (await resp
     .json()

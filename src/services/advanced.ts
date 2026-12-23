@@ -23,11 +23,25 @@ async function request<T>(
   }
   const headers = await authHeaders();
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  const resp = await fetch(url.toString(), {
-    method: options.method ?? "GET",
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  // Etapa 40 — limite de tempo para requisições do módulo avançado.
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 25000);
+  let resp: Response;
+  try {
+    resp = await fetch(url.toString(), {
+      method: options.method ?? "GET",
+      headers,
+      signal: controller.signal,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("O servidor demorou para responder. Tente novamente.");
+    }
+    throw new Error("Não foi possível conectar ao servidor. Verifique sua conexão.");
+  } finally {
+    window.clearTimeout(timer);
+  }
   const payload = (await resp.json().catch(() => ({}))) as { data?: T; error?: string | null };
   if (!resp.ok || payload.error) {
     throw new Error(payload.error ?? `Erro na requisição (${resp.status}).`);

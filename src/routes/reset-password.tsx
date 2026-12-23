@@ -24,15 +24,29 @@ function ResetPassword() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   useEffect(() => {
+    // Etapa 40 — o link de recuperação pode chegar por hash (#type=recovery) ou por
+    // código PKCE (?code=). O evento PASSWORD_RECOVERY pode disparar antes da inscrição,
+    // então também conferimos a sessão ativa após o cliente processar a URL.
     const recovery = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
     const {
       data: { subscription },
     } = supabaseAuthClient.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY" && session) setValid(true);
     });
-    if (recovery)
-      void supabaseAuthClient.auth.getSession().then(({ data }) => setValid(Boolean(data.session)));
-    return () => subscription.unsubscribe();
+    const checkSession = () => {
+      void supabaseAuthClient.auth
+        .getSession()
+        .then(({ data }) => {
+          if (data.session) setValid(true);
+        })
+        .catch(() => undefined);
+    };
+    if (recovery) checkSession();
+    const timer = window.setTimeout(checkSession, 600);
+    return () => {
+      window.clearTimeout(timer);
+      subscription.unsubscribe();
+    };
   }, []);
   return (
     <main

@@ -14,18 +14,42 @@ export async function adminRequest<T>(
   if (options.workspaceId) query.set("workspace_id", options.workspaceId);
   if (options.page) query.set("page", String(options.page));
   for (const [k, v] of Object.entries(options.query ?? {})) query.set(k, v);
-  const response = await fetch(`/api/cf-admin?${query}`, {
-    method: options.method ?? "GET",
-    headers: {
-      Authorization: `Bearer ${data.session?.access_token ?? ""}`,
-      "Content-Type": "application/json",
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
-  const payload = await response.json();
+  // Etapa 40 — limite de tempo e leitura segura da resposta: evita telas presas
+  // em carregamento e mensagens genéricas quando o servidor devolve HTML de erro.
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 25000);
+  let response: Response;
+  try {
+    response = await fetch(`/api/cf-admin?${query}`, {
+      method: options.method ?? "GET",
+      headers: {
+        Authorization: `Bearer ${data.session?.access_token ?? ""}`,
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("O servidor demorou para responder. Tente novamente.");
+    }
+    throw new Error("Não foi possível conectar ao servidor. Verifique sua conexão.");
+  } finally {
+    window.clearTimeout(timer);
+  }
+  const payload = (await response.json().catch(() => null)) as
+    | { data?: T; error?: string | null }
+    | null;
+  if (!payload) {
+    throw new Error(
+      response.status === 401 || response.status === 403
+        ? "Sessão expirada ou sem permissão para esta ação. Entre novamente."
+        : "Resposta inválida do servidor. Tente novamente em instantes.",
+    );
+  }
   if (!response.ok || payload.error)
     throw new Error(payload.error ?? "Não foi possível concluir a operação.");
-  return payload.data;
+  return payload.data as T;
 }
 export interface EvolutionAdminConfig {
   base_url: string;
@@ -343,6 +367,31 @@ export interface ValidationPayload {
   runs: Array<{ id: string; overall_status: ValidationStatus; executed_at: string }>;
 }
 
+// Etapa 40 — Diagnóstico da versão publicada
+export type DiagnosticsCheckStatus = "ok" | "attention" | "blocked" | "external";
+export interface DiagnosticsCheck {
+  key: string;
+  area: string;
+  label: string;
+  status: DiagnosticsCheckStatus;
+  detail: string;
+}
+export interface DiagnosticsPayload {
+  status: DiagnosticsCheckStatus;
+  summary: { ok: number; attention: number; blocked: number; external: number };
+  checks: DiagnosticsCheck[];
+  executed_at: string;
+  run_id: string | null;
+}
+export interface DiagnosticsHistoryRow {
+  id: string;
+  environment: string;
+  app_url: string;
+  status: DiagnosticsCheckStatus;
+  summary: { ok?: number; attention?: number; blocked?: number; external?: number };
+  executed_at: string;
+}
+
 export const centralApi = {
   dashboard: () => adminRequest<CentralDashboard>("central-dashboard"),
   companies: (q: string) =>
@@ -414,6 +463,11 @@ export const centralApi = {
   }) => adminRequest<ValidationPayload>("central-validation-recipient", { method: "POST", body }),
   sendControlledTest: (body: { workspace_id: string; phone: string }) =>
     adminRequest<ValidationPayload>("central-validation-send", { method: "POST", body }),
+
+  // Etapa 40 — Diagnóstico da versão publicada (somente leitura)
+  diagnostics: () => adminRequest<DiagnosticsPayload>("central-diagnostics"),
+  diagnosticsHistory: () =>
+    adminRequest<DiagnosticsHistoryRow[]>("central-diagnostics-history"),
 
   // Etapa 33 — Central de Planos e Permissões
   featuresOverview: () => adminRequest<FeaturesOverview>("central-features"),

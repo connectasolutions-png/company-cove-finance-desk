@@ -207,7 +207,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let mounted = true;
     (async () => {
       try {
-        const { data } = await supabaseAuthClient.auth.getSession();
+        // Etapa 40 — evita tela presa em carregamento quando a rede/Supabase não responde.
+        const sessionPromise = supabaseAuthClient.auth.getSession();
+        const timeoutPromise = new Promise<{ data: { session: null } }>((resolve) => {
+          window.setTimeout(() => resolve({ data: { session: null } }), 8000);
+        });
+        const { data } = await Promise.race([sessionPromise, timeoutPromise]);
         if (data.session?.user && mounted) {
           setApiDemoMode(false);
           setIsDemo(false);
@@ -330,7 +335,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       notify("Você saiu do modo demonstração.", "info");
       return;
     }
-    await supabaseAuthClient.auth.signOut();
+    try {
+      await supabaseAuthClient.auth.signOut();
+    } catch {
+      // Falha de rede ao encerrar sessão — limpa o estado local mesmo assim.
+    }
     loadedUserIdRef.current = null;
     setUser(null);
     setWorkspace(null);

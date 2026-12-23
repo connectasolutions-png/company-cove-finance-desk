@@ -15,11 +15,25 @@ async function request<T>(
   for (const [k, v] of Object.entries(options.query ?? {})) {
     if (v !== undefined && v !== "") url.searchParams.set(k, v);
   }
-  const resp = await fetch(url.toString(), {
-    method: options.method ?? "GET",
-    headers: await authHeaders(),
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  // Etapa 40 — limite de tempo para requisições do painel de parceiros.
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 25000);
+  let resp: Response;
+  try {
+    resp = await fetch(url.toString(), {
+      method: options.method ?? "GET",
+      headers: await authHeaders(),
+      signal: controller.signal,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("O servidor demorou para responder. Tente novamente.");
+    }
+    throw new Error("Não foi possível conectar ao servidor. Verifique sua conexão.");
+  } finally {
+    window.clearTimeout(timer);
+  }
   const payload = (await resp.json().catch(() => ({}))) as { data?: T; error?: string | null };
   if (!resp.ok || payload.error) throw new Error(payload.error ?? `Erro na requisição (${resp.status}).`);
   return payload.data as T;

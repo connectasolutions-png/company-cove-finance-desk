@@ -1,6 +1,7 @@
 // Service Worker do Connect Finance — cache leve de assets estáticos.
 // Nunca faz cache de respostas de API (/api/*) nem de dados financeiros.
-const CACHE = "cf-static-v1";
+// Etapa 40 — versão elevada para descartar caches antigos de versões publicadas anteriormente.
+const CACHE = "cf-static-v2";
 const STATIC_ASSETS = ["/", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

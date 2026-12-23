@@ -13,11 +13,11 @@ interface PublicShellProps {
   currentPath?: string;
 }
 
-const NAV = [
+const NAV: Array<{ to: string; hash?: string; label: string }> = [
   { to: "/", label: "Início" },
   { to: "/solucoes", label: "Soluções" },
   { to: "/blog", label: "Blog" },
-  { to: "/#planos", label: "Planos" },
+  { to: "/", hash: "planos", label: "Planos" },
 ];
 
 export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath = "" }) => {
@@ -58,10 +58,11 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
         <nav aria-label="Navegação institucional" className="hidden lg:flex items-center gap-6 text-sm font-semibold">
           {NAV.map((item) => (
             <Link
-              key={item.to}
+              key={item.label}
               to={item.to}
+              {...(item.hash ? { hash: item.hash } : {})}
               className="hover:underline"
-              style={{ color: currentPath === item.to ? "var(--accent)" : "var(--ink-2)" }}
+              style={{ color: currentPath === item.to && !item.hash ? "var(--accent)" : "var(--ink-2)" }}
             >
               {item.label}
             </Link>

@@ -35,7 +35,10 @@ export function usePlanFeatureMatrix(): {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/public/cf-plans", { headers: { Accept: "application/json" } })
+    // Etapa 40 — limite de tempo: a matriz pública não pode atrasar a página de planos.
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    fetch("/api/public/cf-plans", { headers: { Accept: "application/json" }, signal: controller.signal })
       .then((r) => r.json())
       .then(
         (payload: {
@@ -57,10 +60,13 @@ export function usePlanFeatureMatrix(): {
       )
       .catch(() => undefined)
       .finally(() => {
+        window.clearTimeout(timer);
         if (alive) setLoading(false);
       });
     return () => {
       alive = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, []);
 

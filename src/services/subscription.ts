@@ -101,11 +101,25 @@ async function request<T>(
   options: { method?: "GET" | "POST"; body?: unknown; params?: Record<string, string> } = {},
 ): Promise<T> {
   const query = new URLSearchParams({ action, ...(options.params ?? {}) });
-  const response = await fetch(`/api/cf-subscription?${query}`, {
-    method: options.method ?? "GET",
-    headers: await authHeaders(),
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  // Etapa 40 — limite de tempo para operações de assinatura.
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 25000);
+  let response: Response;
+  try {
+    response = await fetch(`/api/cf-subscription?${query}`, {
+      method: options.method ?? "GET",
+      headers: await authHeaders(),
+      signal: controller.signal,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("O servidor demorou para responder. Tente novamente.");
+    }
+    throw new Error("Não foi possível conectar ao servidor. Verifique sua conexão.");
+  } finally {
+    window.clearTimeout(timer);
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.error) {
     throw new Error(payload.error ?? "Não foi possível concluir a operação de assinatura.");

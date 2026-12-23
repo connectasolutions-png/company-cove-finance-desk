@@ -31,7 +31,10 @@ export function usePublicBrand() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/public/cf-brand", { headers: { Accept: "application/json" } })
+    // Etapa 40 — limite de tempo: a marca white label não pode atrasar a página pública.
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    fetch("/api/public/cf-brand", { headers: { Accept: "application/json" }, signal: controller.signal })
       .then((r) => r.json())
       .then((payload: { data?: PublicBrand | null }) => {
         if (!alive || !payload?.data) return;
@@ -56,9 +59,12 @@ export function usePublicBrand() {
           document.title = `${b.commercial_name} | ${document.title.split(" | ").slice(1).join(" | ") || "Gestão financeira"}`;
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => window.clearTimeout(timer));
     return () => {
       alive = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, []);
 

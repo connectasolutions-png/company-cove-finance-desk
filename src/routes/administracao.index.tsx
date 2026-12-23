@@ -30,6 +30,7 @@ import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
 import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
 import { AdminHealthPanel } from "@/components/admin/AdminHealthPanel";
 import { AdminValidationPanel } from "@/components/admin/AdminValidationPanel";
+import { AdminDiagnosticsPanel } from "@/components/admin/AdminDiagnosticsPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -49,6 +50,7 @@ const sections = [
   ["opshub", "Operações e suporte", LifeBuoy],
   ["launch", "Prontidão para publicação", ShieldCheck],
   ["validation", "Validação de produção", ShieldCheck],
+  ["diagnostics", "Diagnóstico da versão publicada", Activity],
   ["seo", "SEO e aquisição orgânica", Activity],
   ["integrations", "Integrações", Plug],
   ["settings", "Configurações gerais", Settings],
@@ -124,6 +126,8 @@ function AdminPage() {
         <AdminLaunchPanel />
       ) : current === "validation" ? (
         <AdminValidationPanel />
+      ) : current === "diagnostics" ? (
+        <AdminDiagnosticsPanel />
       ) : current === "access" ? (
         <AdminAccessLogs />
       ) : current === "integrations" ? (
