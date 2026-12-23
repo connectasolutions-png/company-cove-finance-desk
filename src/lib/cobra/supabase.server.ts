@@ -86,6 +86,25 @@ export async function requireAuthContext(req: Request): Promise<{
     throw new ResponseError("Workspace não encontrado para esta conta.", 403);
   }
 
+  // Fase 16 — empresa suspensa administrativamente não opera (exceto administrador global).
+  const { data: wsStatus } = await admin
+    .from("cf_workspaces")
+    .select("admin_status")
+    .eq("id", membership.workspace_id)
+    .maybeSingle();
+  if (wsStatus && String((wsStatus as Record<string, unknown>)["admin_status"] ?? "active") === "suspended") {
+    const { data: isGlobalAdmin } = await admin.rpc("has_role", {
+      _user_id: userId,
+      _role: "global_admin",
+    });
+    if (isGlobalAdmin !== true) {
+      throw new ResponseError(
+        "Esta empresa está suspensa administrativamente. Entre em contato com o suporte do Connect Finance.",
+        403,
+      );
+    }
+  }
+
   return {
     admin,
     auth: {

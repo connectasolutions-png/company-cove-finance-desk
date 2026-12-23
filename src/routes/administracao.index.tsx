@@ -13,27 +13,39 @@ import {
   LifeBuoy,
   Gift,
 } from "lucide-react";
-import { adminRequest, type AdminList, type AdminRow } from "@/services/admin";
+import { adminRequest, centralApi, type AdminList, type AdminRow } from "@/services/admin";
 import { AdminSupportPanel } from "@/components/AdminSupportPanel";
 import { AdminCommercialPanel } from "@/components/AdminCommercialPanel";
 import { AdminOpsPanel } from "@/components/AdminOpsPanel";
 import { AdminSeoPanel } from "@/components/AdminSeoPanel";
 import { AdminPartnersPanel } from "@/components/AdminPartnersPanel";
+import { AdminGlobalDashboard } from "@/components/admin/AdminGlobalDashboard";
+import { AdminCompaniesPanel } from "@/components/admin/AdminCompaniesPanel";
+import { AdminPartnersHub } from "@/components/admin/AdminPartnersHub";
+import { AdminSubscriptionsPanel } from "@/components/admin/AdminSubscriptionsPanel";
+import { AdminPlatformFinancePanel } from "@/components/admin/AdminPlatformFinancePanel";
+import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
+import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
 const sections = [
-  ["overview", "Visão geral", Activity],
+  ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
   ["users", "Usuários e acessos", Users],
   ["plans", "Planos e assinaturas", CreditCard],
+  ["subscriptions", "Gestão de assinaturas", CreditCard],
   ["payments", "Pagamentos das assinaturas", CreditCard],
+  ["finance", "Financeiro da plataforma", Gauge],
   ["commercial", "Comercial, indicações e cupons", Gift],
-  ["partners", "Parceiros e white label", Building2],
+  ["partners", "Parceiros e revendedores", Building2],
+  ["whitelabel", "White label e domínios", Building2],
   ["usage", "Utilização dos limites", Gauge],
   ["support", "Sugestões e atendimento", LifeBuoy],
   ["ops", "Observabilidade e alertas", Activity],
+  ["opshub", "Operações e suporte", LifeBuoy],
   ["seo", "SEO e aquisição orgânica", Activity],
   ["integrations", "Integrações", Plug],
   ["settings", "Configurações gerais", Settings],
   ["audit", "Histórico administrativo", ShieldCheck],
+  ["access", "Acessos a dados de clientes", ShieldCheck],
 ] as const;
 export const Route = createFileRoute("/administracao/")({
   validateSearch: (s: Record<string, unknown>): { section?: string; page?: number } => ({
@@ -84,7 +96,22 @@ function AdminPage() {
         ))}
       </nav>
       {current === "overview" ? (
-        <Overview />
+        <>
+          <AdminGlobalDashboard />
+          <Overview />
+        </>
+      ) : current === "companies" ? (
+        <AdminCompaniesPanel />
+      ) : current === "subscriptions" ? (
+        <AdminSubscriptionsPanel />
+      ) : current === "finance" ? (
+        <AdminPlatformFinancePanel />
+      ) : current === "whitelabel" ? (
+        <AdminWhiteLabelPanel />
+      ) : current === "opshub" ? (
+        <AdminOpsHubPanel />
+      ) : current === "access" ? (
+        <AdminAccessLogs />
       ) : current === "integrations" ? (
         <section className="cf-card p-6 space-y-4">
           <h2 className="text-xl font-bold">Integrações da plataforma</h2>
@@ -111,11 +138,48 @@ function AdminPage() {
       ) : current === "seo" ? (
         <AdminSeoPanel />
       ) : current === "partners" ? (
-        <AdminPartnersPanel />
+        <div className="space-y-6">
+          <AdminPartnersHub />
+          <AdminPartnersPanel />
+        </div>
       ) : (
         <AdminCollection section={current} page={page} />
       )}
     </div>
+  );
+}
+function AdminAccessLogs() {
+  const q = useQuery({
+    queryKey: ["admin", "central-access-logs"],
+    queryFn: () => centralApi.accessLogs(),
+    retry: false,
+  });
+  return (
+    <section className="cf-card p-4 space-y-2">
+      <p className="text-sm font-semibold">Acessos justificados a dados financeiros de clientes</p>
+      <p className="text-xs text-muted-foreground">
+        Cada consulta aos dados financeiros de uma empresa cliente exige justificativa e fica
+        registrada com responsável, empresa, escopo e data.
+      </p>
+      {q.isError ? (
+        <p role="alert" className="text-sm">
+          {q.error instanceof Error ? q.error.message : "Erro ao carregar os registros."}
+        </p>
+      ) : null}
+      {(q.data ?? []).length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nenhum acesso registrado.</p>
+      ) : (
+        <ul className="space-y-1 text-xs">
+          {(q.data ?? []).map((row) => (
+            <li key={String(row["id"])}>
+              {new Date(String(row["created_at"])).toLocaleString("pt-BR")} · empresa{" "}
+              {String(row["workspace_id"] ?? "—")} · {String(row["scope"] ?? "")} ·{" "}
+              {String(row["justification"] ?? "")}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 function QueryError({ error }: { error: Error | null }) {

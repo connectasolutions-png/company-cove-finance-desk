@@ -488,5 +488,88 @@ export async function handleAdminPartners(
     return jsonResponse(req, { data, error: null }, 201);
   }
 
+  // Fase 16 — aprovação de parceiro e repasse de comissões (registro administrativo, sem pagamento real).
+  if (req.method === "POST" && action === "partner-approval") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const decision = String(body.decision ?? "");
+    const note = String(body.note ?? "").trim().slice(0, 500);
+    if (!partnerId) throw new ResponseError("Informe o parceiro.", 400);
+    if (!["approved", "rejected", "pending"].includes(decision)) {
+      throw new ResponseError("Decisão inválida.", 400);
+    }
+    const patch: Record<string, unknown> = {
+      approval_status: decision,
+      approval_note: note,
+      updated_at: new Date().toISOString(),
+    };
+    if (decision === "approved") {
+      patch["approved_at"] = new Date().toISOString();
+      patch["approved_by"] = userId;
+    }
+    if (decision === "rejected") patch["status"] = "suspended";
+    const { data, error } = await admin
+      .from("cf_partners")
+      .update(patch)
+      .eq("id", partnerId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Parceiro não encontrado.", 404);
+    await audit(admin, userId, "admin.partner_approval", { partner_id: partnerId, decision, note });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-payout") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const method = ["manual", "pix", "transferencia", "credito"].includes(String(body.method))
+      ? String(body.method)
+      : "manual";
+    const reference = String(body.reference ?? "").trim().slice(0, 200);
+    const note = String(body.note ?? "").trim().slice(0, 500);
+    if (!partnerId) throw new ResponseError("Informe o parceiro.", 400);
+    const { data: pending } = await admin
+      .from("cf_partner_commissions")
+      .select("id, amount_cents")
+      .eq("partner_id", partnerId)
+      .in("status", ["pending", "approved"]);
+    const rows = (pending ?? []) as Array<{ id: string; amount_cents: number }>;
+    const total = rows.reduce((acc, r) => acc + cents(r.amount_cents), 0);
+    if (rows.length === 0 || total <= 0) {
+      throw new ResponseError("Não há comissões pendentes para este parceiro.", 400);
+    }
+    const nowIso = new Date().toISOString();
+    const { data: payout, error: payoutError } = await admin
+      .from("cf_partner_payouts")
+      .insert({
+        partner_id: partnerId,
+        amount_cents: total,
+        commissions_count: rows.length,
+        method,
+        reference,
+        note,
+        status: "registered",
+        paid_by: userId,
+        paid_at: nowIso,
+      })
+      .select("*")
+      .single();
+    if (payoutError || !payout) throw new ResponseError("Não foi possível registrar o repasse.", 500);
+    const { error: updError } = await admin
+      .from("cf_partner_commissions")
+      .update({ status: "paid", payout_id: payout.id, paid_at: nowIso, updated_at: nowIso })
+      .in(
+        "id",
+        rows.map((r) => r.id),
+      );
+    if (updError) throw new ResponseError("Não foi possível marcar as comissões como pagas.", 500);
+    await audit(admin, userId, "admin.partner_payout_registered", {
+      partner_id: partnerId,
+      payout_id: payout.id,
+      amount_cents: total,
+      commissions_count: rows.length,
+      method,
+    });
+    return jsonResponse(req, { data: payout, error: null }, 201);
+  }
+
   throw new ResponseError("Operação de parceiros inválida.", 400);
 }

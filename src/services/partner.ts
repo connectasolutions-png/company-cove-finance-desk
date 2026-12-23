@@ -291,4 +291,16 @@ export const adminPartnerApi = {
       query: { action: "partner-commission-status" },
       body,
     }),
+  setApproval: (body: { partner_id: string; decision: "approved" | "rejected" | "pending"; note?: string }) =>
+    request<PartnerBranding>("/api/cf-admin", {
+      method: "POST",
+      query: { action: "partner-approval" },
+      body,
+    }),
+  registerPayout: (body: { partner_id: string; method?: string; reference?: string; note?: string }) =>
+    request<Record<string, unknown>>("/api/cf-admin", {
+      method: "POST",
+      query: { action: "partner-payout" },
+      body,
+    }),
 };

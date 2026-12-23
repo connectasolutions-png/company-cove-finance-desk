@@ -333,6 +333,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminSeo } = await import("./advanced/admin-seo.server");
       return await handleAdminSeo(admin, req);
     }
+    // Fase 16 — Central Administrativa avançada (dashboard global, empresas, assinaturas, financeiro, white label, operações).
+    if (action.startsWith("central-")) {
+      const { handleAdminCentral } = await import("./advanced/admin-central.server");
+      return await handleAdminCentral(admin, req, url, userId);
+    }
     // Fase 14 — parceiros, revendedores, carteira, domínios e comissões (visão global).
     if (action.startsWith("partner")) {
       const { handleAdminPartners } = await import("./advanced/admin-partners.server");
