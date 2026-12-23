@@ -290,6 +290,59 @@ export interface LaunchPayload {
   };
 }
 
+// Etapa 39 — Validação de produção e testes controlados
+export type ValidationStatus =
+  | "approved"
+  | "reproved"
+  | "partial"
+  | "external_pending"
+  | "not_tested";
+
+export interface ValidationItem {
+  key: string;
+  area: string;
+  label: string;
+  status: ValidationStatus;
+  blocking: boolean;
+  detail: string;
+  evidence: Record<string, unknown>;
+}
+
+export interface ControlledTestRow {
+  id: string;
+  test_key: string;
+  area: string;
+  status: ValidationStatus;
+  detail: string;
+  evidence: Record<string, unknown>;
+  executed_at: string;
+}
+
+export interface TestRecipientRow {
+  id: string;
+  workspace_id: string;
+  phone: string;
+  label: string;
+  consent_confirmed: boolean;
+  active: boolean;
+  created_at: string;
+}
+
+export interface ValidationPayload {
+  generated_at: string;
+  items: ValidationItem[];
+  summary: {
+    total: number;
+    counts: Record<ValidationStatus, number>;
+    blocking_pending: string[];
+    overall: ValidationStatus;
+    ready_for_publish: boolean;
+  };
+  tests: ControlledTestRow[];
+  recipients: TestRecipientRow[];
+  runs: Array<{ id: string; overall_status: ValidationStatus; executed_at: string }>;
+}
+
 export const centralApi = {
   dashboard: () => adminRequest<CentralDashboard>("central-dashboard"),
   companies: (q: string) =>
@@ -339,6 +392,28 @@ export const centralApi = {
     notes?: string;
     evidence?: string;
   }) => adminRequest<LaunchPayload>("central-launch-check", { method: "POST", body }),
+
+  // Etapa 39 — Validação de produção e testes controlados
+  validation: () => adminRequest<ValidationPayload>("central-validation"),
+  runValidation: () =>
+    adminRequest<ValidationPayload>("central-validation-run", { method: "POST", body: {} }),
+  recordValidationTest: (body: {
+    test_key: string;
+    status: string;
+    detail?: string;
+    evidence?: Record<string, unknown>;
+  }) => adminRequest<ValidationPayload>("central-validation-test", { method: "POST", body }),
+  checkValidationDomain: (domain: string) =>
+    adminRequest<ValidationPayload>("central-validation-domain", { method: "POST", body: { domain } }),
+  saveTestRecipient: (body: {
+    workspace_id: string;
+    phone: string;
+    label?: string;
+    consent_confirmed?: boolean;
+    remove?: boolean;
+  }) => adminRequest<ValidationPayload>("central-validation-recipient", { method: "POST", body }),
+  sendControlledTest: (body: { workspace_id: string; phone: string }) =>
+    adminRequest<ValidationPayload>("central-validation-send", { method: "POST", body }),
 
   // Etapa 33 — Central de Planos e Permissões
   featuresOverview: () => adminRequest<FeaturesOverview>("central-features"),

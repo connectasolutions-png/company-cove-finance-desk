@@ -338,6 +338,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminSeo } = await import("./advanced/admin-seo.server");
       return await handleAdminSeo(admin, req);
     }
+    // Etapa 39 — Validação de produção e testes controlados.
+    if (action.startsWith("central-validation")) {
+      const { handleAdminValidation } = await import("./advanced/admin-validation.server");
+      return await handleAdminValidation(admin, req, url, userId);
+    }
     // Etapa 31 — Prontidão para publicação (checklist de go-live e verificações automáticas).
     if (action === "central-launch" || action === "central-launch-check") {
       const { handleAdminLaunch } = await import("./advanced/admin-launch.server");
