@@ -412,6 +412,21 @@ export async function handleRequest(req: Request): Promise<Response> {
             500,
           );
         }
+        // Etapa 35 — histórico de atividades (autor, data, ação e entidade).
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "client_created",
+            entityType: "client",
+            entityId: String((data as Record<string, unknown>)["id"] ?? ""),
+            entityLabel: name,
+            summary: `Cliente ${name} cadastrado.`,
+          });
+        }
         return jsonResponse(
           req,
           { data: sanitizeClientOut(data as Record<string, unknown>), error: null },
@@ -517,6 +532,21 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         if (error || !data)
           return jsonResponse(req, { data: null, error: "Cliente não encontrado." }, 404);
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "client_updated",
+            entityType: "client",
+            entityId: id,
+            entityLabel: String((data as Record<string, unknown>)["name"] ?? ""),
+            summary: `Cadastro do cliente ${String((data as Record<string, unknown>)["name"] ?? "")} atualizado.`,
+            metadata: { fields: Object.keys(patch).filter((k) => k !== "updated_at") },
+          });
+        }
         return jsonResponse(req, {
           data: sanitizeClientOut(data as Record<string, unknown>),
           error: null,
@@ -560,6 +590,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("id", id)
           .eq("workspace_id", auth.workspaceId);
         if (error) return jsonResponse(req, { data: null, error: "Erro ao excluir cliente." }, 500);
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "client_deleted",
+            entityType: "client",
+            entityId: id,
+            summary: "Cliente excluído.",
+          });
+        }
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }
@@ -729,6 +772,27 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("id", clientId)
           .eq("workspace_id", auth.workspaceId);
 
+        // Etapa 35 — histórico de atividades.
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          const first = createdCharges[0] as Record<string, unknown> | undefined;
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "charge_created",
+            entityType: "charge",
+            entityId: String(first?.["id"] ?? ""),
+            entityLabel: String(first?.["charge_code"] ?? title),
+            summary:
+              installments > 1
+                ? `${installments} cobranças criadas para ${title}.`
+                : `Cobrança ${title} criada.`,
+            metadata: { installments, amount_cents: amountCents },
+          });
+        }
+
         return jsonResponse(
           req,
           { data: installments === 1 ? createdCharges[0] : createdCharges, error: null },
@@ -769,6 +833,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           }
           const { cancelPendingMessages } = await import("./collection.server");
           await cancelPendingMessages(admin, auth.workspaceId, id).catch(() => undefined);
+          {
+            const { recordActivity } = await import("./advanced/activity.server");
+            await recordActivity(admin, {
+              workspaceId: auth.workspaceId,
+              actorUserId: auth.userId,
+              actorName: auth.displayName,
+              actorEmail: auth.email,
+              action: "payment_confirmed",
+              entityType: "charge",
+              entityId: id,
+              summary: "Pagamento confirmado manualmente pelo operador.",
+            });
+          }
           return jsonResponse(req, { data: synced, error: null });
         }
 
@@ -832,6 +909,25 @@ export async function handleRequest(req: Request): Promise<Response> {
             await rescheduleChargeMessages(admin, auth.workspaceId, id).catch(() => undefined);
           }
         }
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          const row = data as Record<string, unknown>;
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: patch.status === "cancelled" ? "charge_cancelled" : "charge_updated",
+            entityType: "charge",
+            entityId: id,
+            entityLabel: String(row["charge_code"] ?? ""),
+            summary:
+              patch.status === "cancelled"
+                ? `Cobrança ${String(row["charge_code"] ?? "")} cancelada.`
+                : `Cobrança ${String(row["charge_code"] ?? "")} alterada.`,
+            metadata: { fields: Object.keys(patch).filter((k) => k !== "updated_at") },
+          });
+        }
         return jsonResponse(req, {
           data: sanitizeChargeOut(data as Record<string, unknown>),
           error: null,
@@ -875,6 +971,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId);
         if (error)
           return jsonResponse(req, { data: null, error: "Erro ao remover cobrança." }, 500);
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "charge_deleted",
+            entityType: "charge",
+            entityId: id,
+            summary: "Cobrança excluída.",
+          });
+        }
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }

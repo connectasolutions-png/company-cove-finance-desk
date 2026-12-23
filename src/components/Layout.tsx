@@ -35,6 +35,7 @@ import {
   Megaphone,
   HeartHandshake,
   Gift,
+  Activity,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
@@ -42,6 +43,7 @@ import { usePartnerAccess } from "./PartnerAccess";
 import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { CommandPalette } from "./CommandPalette";
 import { PlanCheckoutGate } from "./PlanCheckoutGate";
+import { NotificationCenter } from "./engagement/NotificationCenter";
 import {
   animateClipPathPill,
   isReducedMotion,
@@ -204,6 +206,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Auditoria",
     icon: ShieldCheck,
   },
+  {
+    to: "/atividades",
+    id: "atividades",
+    label: "Histórico de Atividades",
+    shortLabel: "Atividades",
+    icon: Activity,
+  },
 ];
 
 const MOBILE_PRIMARY_IDS = ["dashboard", "cobrancas", "financeiro", "crm"];
@@ -216,6 +225,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/mensagens": "Mensagens e Régua de Cobrança",
   "/sugestoes": "Sugestões e Atendimento",
   "/auditoria": "Observabilidade e Privacidade",
+  "/atividades": "Histórico de Atividades",
   "/parceiro": "Painel do Parceiro",
   "/financeiro": "Financeiro · Entradas e Saídas",
   "/conciliacao": "Conciliação Financeira",
@@ -277,6 +287,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     automacao: "charges",
     integracoes: "developer",
     auditoria: "reports",
+    atividades: "reports",
   };
   // Etapa 33 — cada item do menu também depende do recurso habilitado no plano/liberação do administrador.
   const NAV_FEATURE: Record<string, string> = {
@@ -302,6 +313,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     automacao: "int_whatsapp",
     integracoes: "int_external",
     auditoria: "adm_audit",
+    atividades: "adm_audit",
   };
   const visibleNav = NAV_ITEMS.filter((item) => {
     const mod = NAV_MODULE[item.id];
@@ -683,6 +695,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <span>Buscar ou navegar...</span>
               <kbd className="cf-kbd">⌘K</kbd>
             </button>
+
+            <NotificationCenter />
 
             <button
               type="button"

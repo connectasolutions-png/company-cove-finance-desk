@@ -256,6 +256,19 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handlePrivacy } = await import("./advanced/privacy.server");
         return await handlePrivacy(advCtx);
       }
+      // Etapa 35 — Central de notificações, histórico de atividades e assistente de configuração.
+      if (sub === "notifications") {
+        const { handleNotifications } = await import("./advanced/notifications.server");
+        return await handleNotifications(advCtx);
+      }
+      if (sub === "activity") {
+        const { handleActivity } = await import("./advanced/activity.server");
+        return await handleActivity(advCtx);
+      }
+      if (sub === "onboarding") {
+        const { handleOnboarding } = await import("./advanced/onboarding.server");
+        return await handleOnboarding(advCtx);
+      }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
 
@@ -393,6 +406,21 @@ export async function handleRequest(req: Request): Promise<Response> {
           amount_cents: amountCents,
           periodicity,
         });
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "contract_created",
+            entityType: "contract",
+            entityId: String(data.id),
+            entityLabel: name,
+            summary: `Contrato ${name} criado.`,
+            metadata: { amount_cents: amountCents, periodicity },
+          });
+        }
         return jsonResponse(req, { data, error: null }, 201);
       }
 
@@ -461,6 +489,21 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (error || !data)
           return jsonResponse(req, { data: null, error: "Erro ao atualizar contrato." }, 500);
         await logContractHistory(admin, auth.workspaceId, id, auth.userId, "updated", changes);
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "contract_updated",
+            entityType: "contract",
+            entityId: id,
+            entityLabel: String((data as Record<string, unknown>)["name"] ?? ""),
+            summary: "Contrato atualizado.",
+            metadata: { fields: Object.keys(changes) },
+          });
+        }
         return jsonResponse(req, { data, error: null });
       }
 
@@ -478,6 +521,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId);
         if (error)
           return jsonResponse(req, { data: null, error: "Erro ao excluir contrato." }, 500);
+        {
+          const { recordActivity } = await import("./advanced/activity.server");
+          await recordActivity(admin, {
+            workspaceId: auth.workspaceId,
+            actorUserId: auth.userId,
+            actorName: auth.displayName,
+            actorEmail: auth.email,
+            action: "contract_updated",
+            entityType: "contract",
+            entityId: id,
+            summary: "Contrato excluído.",
+          });
+        }
         return jsonResponse(req, { data: { deleted: true }, error: null });
       }
     }

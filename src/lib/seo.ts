@@ -229,6 +229,7 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/solicitacoes-portal",
   "/assinatura",
   "/auditoria",
+  "/atividades",
   "/comercial",
   "/desenvolvedor",
   "/recuperacao",

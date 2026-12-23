@@ -1,0 +1,362 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { jsonResponse } from "../cors.server";
+import { ResponseError } from "../supabase.server";
+import type { AdvCtx } from "./context";
+
+/**
+ * Etapa 35 — Central de notificações da empresa.
+ * As notificações são derivadas de dados reais (cobranças vencidas, pagamentos confirmados,
+ * solicitações do portal, falhas de integração/automação, novos clientes, assinatura e alertas
+ * administrativos). O estado de leitura fica em cf_notification_reads por usuário e empresa.
+ */
+
+export type NotificationCategory =
+  | "payments"
+  | "overdue"
+  | "integration"
+  | "automation"
+  | "portal"
+  | "clients"
+  | "subscription"
+  | "admin";
+
+export type NotificationSeverity = "info" | "good" | "warn" | "bad";
+
+export interface WorkspaceNotification {
+  key: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  link: string;
+  created_at: string;
+  severity: NotificationSeverity;
+  entity_type: string;
+  entity_id: string;
+}
+
+const PORTAL_KIND_LABEL: Record<string, string> = {
+  discount: "Desconto",
+  installment: "Parcelamento",
+  due_date_change: "Alteração de vencimento",
+  agreement: "Acordo",
+};
+
+function brl(cents: number): string {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function dateBR(value: string): string {
+  const parts = value.slice(0, 10).split("-");
+  if (parts.length !== 3) return value;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function nested(row: Record<string, unknown>, key: string, field: string): string {
+  return String(asRecord(row[key])[field] ?? "");
+}
+
+function daysUntil(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const target = new Date(iso).getTime();
+  if (!Number.isFinite(target)) return null;
+  return Math.ceil((target - Date.now()) / 86400000);
+}
+
+export async function buildNotifications(
+  admin: SupabaseClient,
+  workspaceId: string,
+  isAdmin: boolean,
+): Promise<WorkspaceNotification[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
+
+  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes] =
+    await Promise.all([
+      admin
+        .from("cf_charges")
+        .select("id, charge_code, title, amount_cents, due_date, status, cf_clients(name)")
+        .eq("workspace_id", workspaceId)
+        .in("status", ["pending", "overdue"])
+        .lt("due_date", today)
+        .order("due_date", { ascending: true })
+        .limit(20),
+      admin
+        .from("cf_charge_payments")
+        .select(
+          "id, charge_id, amount_cents, paid_at, created_at, cf_charges(charge_code, title, cf_clients(name))",
+        )
+        .eq("workspace_id", workspaceId)
+        .eq("status", "confirmed")
+        .gte("created_at", since7)
+        .order("created_at", { ascending: false })
+        .limit(15),
+      admin
+        .from("cf_clients")
+        .select("id, name, created_at")
+        .eq("workspace_id", workspaceId)
+        .gte("created_at", since7)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      admin
+        .from("cf_portal_requests")
+        .select("id, kind, status, created_at, client_id, charge_id, cf_clients(name)")
+        .eq("workspace_id", workspaceId)
+        .in("status", ["received", "in_review", "needs_info"])
+        .order("created_at", { ascending: false })
+        .limit(15),
+      admin
+        .from("cf_ops_events")
+        .select("id, category, severity, source, message, created_at")
+        .eq("workspace_id", workspaceId)
+        .in("severity", ["error", "critical"])
+        .gte("created_at", since7)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      admin
+        .from("cf_workspace_subscriptions")
+        .select("status, next_due_at, ends_at, billing_type")
+        .eq("workspace_id", workspaceId)
+        .maybeSingle(),
+      admin
+        .from("cf_automation_controls")
+        .select("paused, reason, paused_at")
+        .eq("workspace_id", workspaceId)
+        .maybeSingle(),
+    ]);
+
+  const items: WorkspaceNotification[] = [];
+
+  for (const raw of (overdueRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const due = String(raw["due_date"] ?? "");
+    const lateDays = Math.max(
+      0,
+      Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${due}T12:00:00Z`)) / 86400000),
+    );
+    items.push({
+      key: `overdue:${id}:${due}`,
+      category: "overdue",
+      title: `Cobrança vencida · ${String(raw["charge_code"] ?? "")}`,
+      body: `${String(raw["title"] ?? "Cobrança")} — ${nested(raw, "cf_clients", "name") || "Cliente"} · ${brl(Number(raw["amount_cents"] ?? 0))} · venceu em ${dateBR(due)}${lateDays > 0 ? ` (${lateDays} dia${lateDays > 1 ? "s" : ""} em atraso)` : ""}.`,
+      link: "/cobrancas",
+      created_at: `${due}T12:00:00.000Z`,
+      severity: "bad",
+      entity_type: "charge",
+      entity_id: id,
+    });
+  }
+
+  for (const raw of (paymentsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const charge = asRecord(raw["cf_charges"]);
+    const clientName = nested(charge, "cf_clients", "name");
+    items.push({
+      key: `payment:${id}`,
+      category: "payments",
+      title: `Pagamento confirmado · ${String(charge["charge_code"] ?? "")}`,
+      body: `${clientName || "Cliente"} pagou ${brl(Number(raw["amount_cents"] ?? 0))} referente a ${String(charge["title"] ?? "cobrança")}.`,
+      link: "/financeiro",
+      created_at: String(raw["created_at"] ?? new Date().toISOString()),
+      severity: "good",
+      entity_type: "charge",
+      entity_id: String(raw["charge_id"] ?? ""),
+    });
+  }
+
+  for (const raw of (clientsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    items.push({
+      key: `client:${id}`,
+      category: "clients",
+      title: "Novo cliente cadastrado",
+      body: `${String(raw["name"] ?? "Cliente")} foi adicionado à sua base de clientes.`,
+      link: "/clientes",
+      created_at: String(raw["created_at"] ?? new Date().toISOString()),
+      severity: "info",
+      entity_type: "client",
+      entity_id: id,
+    });
+  }
+
+  for (const raw of (portalRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const kind = String(raw["kind"] ?? "");
+    const status = String(raw["status"] ?? "");
+    items.push({
+      key: `portal:${id}:${status}`,
+      category: "portal",
+      title: `Solicitação do portal · ${PORTAL_KIND_LABEL[kind] ?? "Solicitação"}`,
+      body: `${nested(raw, "cf_clients", "name") || "Cliente"} enviou uma solicitação de ${(PORTAL_KIND_LABEL[kind] ?? "atendimento").toLowerCase()}${status === "needs_info" ? " e aguarda informações complementares" : " aguardando análise"}.`,
+      link: "/solicitacoes-portal",
+      created_at: String(raw["created_at"] ?? new Date().toISOString()),
+      severity: "warn",
+      entity_type: "portal_request",
+      entity_id: id,
+    });
+  }
+
+  for (const raw of (opsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const category = String(raw["category"] ?? "");
+    const isIntegration = category === "integration" || category === "webhook";
+    const isAutomation = category === "queue" || category === "schedule";
+    if (!isIntegration && !isAutomation && !isAdmin) continue;
+    items.push({
+      key: `ops:${id}`,
+      category: isIntegration ? "integration" : isAutomation ? "automation" : "admin",
+      title: isIntegration
+        ? "Falha de integração"
+        : isAutomation
+          ? "Falha de automação"
+          : "Alerta operacional",
+      body: `${String(raw["message"] ?? "Ocorrência registrada")}${raw["source"] ? ` (${String(raw["source"])})` : ""}.`,
+      link: isIntegration ? "/integracoes" : isAutomation ? "/recuperacao" : "/auditoria",
+      created_at: String(raw["created_at"] ?? new Date().toISOString()),
+      severity: String(raw["severity"]) === "critical" ? "bad" : "warn",
+      entity_type: "ops_event",
+      entity_id: id,
+    });
+  }
+
+  const control = asRecord(controlRes.data);
+  if (controlRes.data && control["paused"] === true) {
+    items.push({
+      key: `automation-paused:${String(control["paused_at"] ?? "now")}`,
+      category: "automation",
+      title: "Automação pausada",
+      body: `Os envios automáticos estão pausados${control["reason"] ? `: ${String(control["reason"])}` : "."}`,
+      link: "/recuperacao",
+      created_at: String(control["paused_at"] ?? new Date().toISOString()),
+      severity: "warn",
+      entity_type: "automation",
+      entity_id: workspaceId,
+    });
+  }
+
+  const sub = asRecord(subRes.data);
+  if (subRes.data) {
+    const status = String(sub["status"] ?? "");
+    const dueIn = daysUntil(sub["next_due_at"] ? String(sub["next_due_at"]) : null);
+    const trialIn = daysUntil(sub["ends_at"] ? String(sub["ends_at"]) : null);
+    if (status === "active" && dueIn !== null && dueIn <= 7) {
+      items.push({
+        key: `subscription-due:${String(sub["next_due_at"] ?? "")}`,
+        category: "subscription",
+        title: dueIn < 0 ? "Mensalidade vencida" : `Assinatura vence em ${dueIn} dia${dueIn === 1 ? "" : "s"}`,
+        body:
+          dueIn < 0
+            ? "Regularize a mensalidade para manter todos os recursos do plano ativos."
+            : "Renove sua assinatura para evitar a suspensão dos recursos do plano.",
+        link: "/assinatura",
+        created_at: new Date().toISOString(),
+        severity: dueIn < 0 ? "bad" : "warn",
+        entity_type: "subscription",
+        entity_id: workspaceId,
+      });
+    }
+    if (status === "trial" && trialIn !== null && trialIn <= 3) {
+      items.push({
+        key: `trial-ending:${String(sub["ends_at"] ?? "")}`,
+        category: "admin",
+        title: trialIn < 0 ? "Período de teste encerrado" : `Teste gratuito termina em ${trialIn} dia${trialIn === 1 ? "" : "s"}`,
+        body: "Escolha um plano para continuar usando todos os recursos sem interrupção.",
+        link: "/assinatura",
+        created_at: new Date().toISOString(),
+        severity: trialIn < 0 ? "bad" : "warn",
+        entity_type: "subscription",
+        entity_id: workspaceId,
+      });
+    }
+    if (status === "paused" || status === "cancelled") {
+      items.push({
+        key: `subscription-${status}`,
+        category: "admin",
+        title: status === "paused" ? "Assinatura pausada" : "Assinatura cancelada",
+        body: "Alguns recursos podem estar indisponíveis até a reativação do plano.",
+        link: "/assinatura",
+        created_at: new Date().toISOString(),
+        severity: "warn",
+        entity_type: "subscription",
+        entity_id: workspaceId,
+      });
+    }
+  }
+
+  items.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
+  return items.slice(0, 80);
+}
+
+export async function handleNotifications(ctx: AdvCtx): Promise<Response> {
+  const { req, admin, auth, body, action } = ctx;
+  const isAdmin = auth.role === "owner" || auth.role === "admin" || ctx.access.isOwner;
+
+  if (req.method === "GET") {
+    const items = await buildNotifications(admin, auth.workspaceId, isAdmin);
+    const { data: reads } = await admin
+      .from("cf_notification_reads")
+      .select("notification_key")
+      .eq("workspace_id", auth.workspaceId)
+      .eq("user_id", auth.userId);
+    const readSet = new Set(
+      ((reads ?? []) as Array<Record<string, unknown>>).map((r) =>
+        String(r["notification_key"] ?? ""),
+      ),
+    );
+    const withRead = items.map((n) => ({ ...n, read: readSet.has(n.key) }));
+    const counts: Record<string, number> = {};
+    for (const n of withRead) counts[n.category] = (counts[n.category] ?? 0) + 1;
+    return jsonResponse(req, {
+      data: {
+        items: withRead,
+        unread: withRead.filter((n) => !n.read).length,
+        counts,
+        generated_at: new Date().toISOString(),
+      },
+      error: null,
+    });
+  }
+
+  if (req.method === "POST") {
+    if (action === "mark-all-read") {
+      const items = await buildNotifications(admin, auth.workspaceId, isAdmin);
+      const keys = items.map((n) => n.key);
+      if (keys.length) {
+        const { error } = await admin.from("cf_notification_reads").upsert(
+          keys.map((k) => ({
+            workspace_id: auth.workspaceId,
+            user_id: auth.userId,
+            notification_key: k,
+          })),
+          { onConflict: "workspace_id,user_id,notification_key" },
+        );
+        if (error) throw new ResponseError("Não foi possível marcar as notificações.", 500);
+      }
+      return jsonResponse(req, { data: { marked: keys.length }, error: null });
+    }
+    if (action === "mark-read") {
+      const keys = Array.isArray(body["keys"])
+        ? (body["keys"] as unknown[])
+            .map((k) => String(k).slice(0, 200))
+            .filter(Boolean)
+            .slice(0, 300)
+        : [];
+      if (!keys.length) throw new ResponseError("Informe as notificações a marcar como lidas.", 400);
+      const { error } = await admin.from("cf_notification_reads").upsert(
+        keys.map((k) => ({
+          workspace_id: auth.workspaceId,
+          user_id: auth.userId,
+          notification_key: k,
+        })),
+        { onConflict: "workspace_id,user_id,notification_key" },
+      );
+      if (error) throw new ResponseError("Não foi possível marcar as notificações.", 500);
+      return jsonResponse(req, { data: { marked: keys.length }, error: null });
+    }
+  }
+
+  throw new ResponseError("Ação de notificações não encontrada.", 404);
+}

@@ -164,11 +164,32 @@ export async function verifyAndSyncChargePayment(params: {
     throw new Error("Erro ao sincronizar status do pagamento no banco de dados.");
   }
 
+  const transitionedToPaid = prevStatus !== "paid" && nextStatus === "paid";
+  if (transitionedToPaid) {
+    // Etapa 35 — histórico de atividades: pagamento confirmado pelo Mercado Pago.
+    try {
+      const { recordActivity } = await import("./advanced/activity.server");
+      const row = updated as Record<string, unknown>;
+      await recordActivity(params.admin, {
+        workspaceId: params.workspaceId,
+        actorName: "Mercado Pago",
+        action: "payment_confirmed",
+        entityType: "charge",
+        entityId: String(params.charge.id ?? ""),
+        entityLabel: String(row["charge_code"] ?? params.charge.charge_code ?? ""),
+        summary: `Pagamento PIX confirmado (${params.source}).`,
+        metadata: { amount_cents: mpAmountCents, source: params.source },
+      });
+    } catch {
+      // Histórico best-effort.
+    }
+  }
+
   return {
     updatedCharge: updated as Record<string, unknown>,
     mpStatus,
     mpStatusDetail,
-    transitionedToPaid: prevStatus !== "paid" && nextStatus === "paid",
+    transitionedToPaid,
   };
 }
 

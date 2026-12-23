@@ -1243,3 +1243,62 @@ body {
     overscroll-behavior-y: contain;
   }
 }
+
+/* ==========================================================================
+   ETAPA 35 — Acessibilidade e experiência mobile
+   Foco visível consistente, alvos de toque e tabelas roláveis em telas pequenas.
+   ========================================================================== */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 639px) {
+  /* Cabeçalhos de página e cartões com respiro adequado ao toque */
+  .cf-card {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  /* Tabelas sempre roláveis horizontalmente no celular */
+  .cf-card table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Filtros e abas com rolagem horizontal em vez de quebra desalinhada */
+  .cf-scroll-x {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .cf-scroll-x > * {
+    flex: 0 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

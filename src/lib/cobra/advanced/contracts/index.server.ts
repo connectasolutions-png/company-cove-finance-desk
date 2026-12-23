@@ -404,6 +404,23 @@ async function handleSignature(ctx: AdvCtx): Promise<Response> {
       action: "signature_evidence",
       changes: { status, provider, external_id: externalId },
     });
+    {
+      const { recordActivity } = await import("../activity.server");
+      await recordActivity(admin, {
+        workspaceId: ws,
+        actorUserId: auth.userId,
+        actorName: auth.displayName,
+        actorEmail: auth.email,
+        action: status === "signed" ? "contract_approved" : "contract_updated",
+        entityType: "contract",
+        entityId: contractId,
+        summary:
+          status === "signed"
+            ? "Assinatura do contrato registrada."
+            : "Evidência de assinatura registrada.",
+        metadata: { status, provider },
+      });
+    }
     return jsonResponse(req, { data, error: null });
   }
 
@@ -476,6 +493,26 @@ async function handleLifecycle(ctx: AdvCtx): Promise<Response> {
     action: historyAction,
     changes: patch,
   });
+  {
+    const { recordActivity } = await import("../activity.server");
+    await recordActivity(admin, {
+      workspaceId: ws,
+      actorUserId: auth.userId,
+      actorName: auth.displayName,
+      actorEmail: auth.email,
+      action: "contract_updated",
+      entityType: "contract",
+      entityId: contractId,
+      entityLabel: String((data as Record<string, unknown>)["name"] ?? ""),
+      summary:
+        historyAction === "renewed"
+          ? "Contrato renovado."
+          : historyAction === "cancelled"
+            ? "Contrato cancelado."
+            : "Condições do contrato atualizadas.",
+      metadata: { fields: Object.keys(patch).filter((k) => k !== "updated_at") },
+    });
+  }
   return jsonResponse(req, { data, error: null });
 }
 

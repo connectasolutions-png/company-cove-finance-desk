@@ -280,6 +280,21 @@ export async function handleTeam(ctx: AdvCtx): Promise<Response> {
       .select("id, user_id, display_name, email, role, job_role, permissions, status")
       .single();
     if (error || !data) throw new ResponseError("Erro ao atualizar membro.", 500);
+    {
+      const { recordActivity } = await import("./activity.server");
+      await recordActivity(admin, {
+        workspaceId: auth.workspaceId,
+        actorUserId: auth.userId,
+        actorName: auth.displayName,
+        actorEmail: auth.email,
+        action: "permission_changed",
+        entityType: "member",
+        entityId: id,
+        entityLabel: String((data as Record<string, unknown>)["display_name"] ?? ""),
+        summary: "Permissões ou perfil de membro atualizados.",
+        metadata: { fields: Object.keys(patch).filter((k) => k !== "updated_at") },
+      });
+    }
     return jsonResponse(req, { data, error: null });
   }
 
@@ -301,6 +316,19 @@ export async function handleTeam(ctx: AdvCtx): Promise<Response> {
       .eq("id", id)
       .eq("workspace_id", auth.workspaceId);
     if (error) throw new ResponseError("Erro ao remover membro.", 500);
+    {
+      const { recordActivity } = await import("./activity.server");
+      await recordActivity(admin, {
+        workspaceId: auth.workspaceId,
+        actorUserId: auth.userId,
+        actorName: auth.displayName,
+        actorEmail: auth.email,
+        action: "member_removed",
+        entityType: "member",
+        entityId: id,
+        summary: "Membro removido da equipe.",
+      });
+    }
     return jsonResponse(req, { data: { removed: true }, error: null });
   }
 

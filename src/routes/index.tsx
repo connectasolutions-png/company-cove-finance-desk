@@ -26,6 +26,7 @@ import { PixChargeModal } from "../components/PixChargeModal";
 import { AnimatedCounter } from "../components/EditorialMotion";
 import { DonutChart, MiniBarChart, MiniLineChart, ProgressBar } from "../components/DashboardCharts";
 import { DashboardIntelStrip } from "../components/intelligence/DashboardIntelStrip";
+import { OnboardingChecklistCard } from "../components/engagement/OnboardingWizard";
 import type { Charge, Client, FinancialTransaction, Lead, MessageLog } from "../types";
 import { isChargeOverdue } from "../utils/finance";
 import {
@@ -364,6 +365,9 @@ const DashboardPage: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* Etapa 35 — Checklist de implantação (dados reais) + assistente de configuração */}
+      <OnboardingChecklistCard />
 
       {/* Inteligência financeira (Fase 6) */}
       <DashboardIntelStrip from={range.startIso} to={range.endIso} />
