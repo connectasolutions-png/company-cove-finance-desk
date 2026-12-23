@@ -49,7 +49,11 @@ async function buildSubscriptionSummary(
       .eq("direction", "outbound")
       .eq("status", "sent")
       .gte("created_at", monthStart.toISOString()),
-    admin.from("cf_workspace_members").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    admin
+      .from("cf_workspace_members")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("status", "active"),
     admin
       .from("cf_subscription_payments")
       .select("id,plan_slug,plan_name,billing_type,amount_cents,status,mp_payment_id,mp_status_detail,created_at,paid_at")

@@ -111,7 +111,8 @@ export async function processPublicPurchaseWebhook(params: {
 
   const nextStatus = mapMpStatusToPaymentStatus(mpStatus);
   const alreadyApproved = String(purchase.status ?? "") === "approved";
-  if (alreadyApproved && nextStatus === "approved") {
+  // Validação final: pagamento já aprovado nunca é rebaixado por notificação fora de ordem.
+  if (alreadyApproved) {
     return { handled: true, status: "approved" };
   }
 

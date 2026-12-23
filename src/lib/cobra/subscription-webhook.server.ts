@@ -77,6 +77,10 @@ export async function processSubscriptionWebhook(params: {
 
   const nextStatus = mapMpStatusToPaymentStatus(mpStatus);
   const alreadyApproved = String(payment.status ?? "") === "approved";
+  // Validação final: pagamento já aprovado nunca é rebaixado nem reaplicado (idempotência).
+  if (alreadyApproved) {
+    return { handled: true, status: "approved" };
+  }
 
   await admin
     .from("cf_subscription_payments")
@@ -88,7 +92,7 @@ export async function processSubscriptionWebhook(params: {
     })
     .eq("id", payment.id);
 
-  if (nextStatus !== "approved" || alreadyApproved) {
+  if (nextStatus !== "approved") {
     return { handled: true, status: nextStatus };
   }
 
