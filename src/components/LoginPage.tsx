@@ -537,11 +537,21 @@ export const LoginPage: React.FC = () => {
               { name: "Business", price: "R$ 69,90", period: "Mensal" },
               { name: "Vitalício", price: "R$ 99,90", period: "Pagamento único" },
             ].map((plan) => (
-              <article key={plan.name} aria-label={`Plano ${plan.name}`} className="cf-card p-5 min-w-0">
-                <h3 className="font-display text-lg font-semibold mb-5">{plan.name}</h3>
-                <p className="text-2xl font-bold whitespace-nowrap">{plan.price}</p>
-                <p className="text-sm mt-2" style={{ color: "var(--ink-2)" }}>{plan.period}</p>
-              </article>
+<article key={plan.name} aria-label={`Plano ${plan.name}`} className="cf-card p-5 min-w-0">
+  <h3 className="font-display text-lg font-semibold mb-5">{plan.name}</h3>
+  <p className="text-2xl font-bold whitespace-nowrap">{plan.price}</p>
+  <p className="text-sm mt-2" style={{ color: "var(--ink-2)" }}>{plan.period}</p>
+  <button
+    type="button"
+    onClick={() => {
+      localStorage.setItem('selectedPlan', plan.name);
+      openAccess("signup");
+    }}
+    className="cf-btn-primary px-5 py-3 mt-3"
+  >
+    Criar minha conta
+  </button>
+</article>
             ))}
           </div>
           <div className="space-y-5">
