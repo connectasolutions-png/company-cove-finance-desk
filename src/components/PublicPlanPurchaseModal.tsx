@@ -73,6 +73,8 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
   const [couponError, setCouponError] = useState<string | null>(null);
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [referralCode, setReferralCode] = useState("");
+  const [partnerCode, setPartnerCode] = useState("");
+  const [offerCode, setOfferCode] = useState("");
   const [checkout, setCheckout] = useState<PublicCheckoutResult | null>(null);
   const [qrImage, setQrImage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +91,8 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
       setCouponInfo(null);
       setCouponError(null);
       setReferralCode("");
+      setPartnerCode("");
+      setOfferCode("");
     }
   }, [open]);
 
@@ -97,6 +101,12 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("ref") ?? params.get("indicacao") ?? "";
     if (ref) setReferralCode(ref.toUpperCase().slice(0, 32));
+    // Etapa 19 — link de parceiro/oferta. Apenas captura o código; preço, parceiro e
+    // comissão são sempre validados no servidor (nunca aceitos do navegador).
+    const partner = params.get("parceiro") ?? params.get("partner") ?? "";
+    if (partner) setPartnerCode(partner.toLowerCase().slice(0, 64));
+    const offer = params.get("oferta") ?? params.get("offer") ?? "";
+    if (offer) setOfferCode(offer.toLowerCase().slice(0, 64));
   }, [open]);
 
   async function applyCoupon() {
@@ -182,6 +192,8 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
         cpf: cpf.replace(/\D/g, ""),
         coupon_code: couponInfo?.code,
         referral_code: referralCode.trim() || undefined,
+        partner_code: partnerCode.trim() || undefined,
+        offer_code: offerCode.trim() || undefined,
       });
       setCheckout(res);
       if (res.mode === "trial") {

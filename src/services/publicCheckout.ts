@@ -9,6 +9,7 @@ export interface PublicCheckoutResult {
   original_amount_cents?: number;
   discount_cents?: number;
   coupon_code?: string;
+  partner_code?: string;
   pix_qr_code?: string;
   pix_qr_code_base64?: string;
   pix_ticket_url?: string;
@@ -60,6 +61,8 @@ export const publicCheckoutApi = {
     cpf?: string;
     coupon_code?: string;
     referral_code?: string;
+    partner_code?: string;
+    offer_code?: string;
   }) => request<PublicCheckoutResult>("create", { method: "POST", body: input }),
   status: (id: string, token: string) =>
     request<PublicPurchaseStatus>("status", { params: { id, token } }),

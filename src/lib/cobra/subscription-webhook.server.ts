@@ -93,6 +93,15 @@ export async function processSubscriptionWebhook(params: {
     .eq("id", payment.id);
 
   if (nextStatus !== "approved") {
+    if (nextStatus === "refunded") {
+      // Etapa 19 — estorno/chargeback reverte a comissão da assinatura sem apagar o histórico.
+      const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+      await reverseCommissionForReference(admin, {
+        referenceType: "subscription_payment",
+        referenceId: String(payment.id),
+        reason: `Pagamento de assinatura estornado no Mercado Pago (${mpStatusDetail || mpStatus})`,
+      }).catch(() => null);
+    }
     if (nextStatus === "rejected" || nextStatus === "cancelled") {
       const { cancelCouponRedemption, logSubscriptionEvent } = await import("./commercial.server");
       await cancelCouponRedemption(admin, { paymentId: String(payment.id) }).catch(() => null);
@@ -207,6 +216,29 @@ export async function processSubscriptionWebhook(params: {
     metadata: { payment_id: payment.id, mp_payment_id: dataId },
     actorUserId: payment.created_by ?? null,
   }).catch(() => null);
+
+  // Etapa 19 — comissão automática da assinatura (idempotente por pagamento).
+  if (payment.partner_id) {
+    const { createAutomaticCommission } = await import("./advanced/partner-commerce.server");
+    const { data: partnerRow } = await admin
+      .from("cf_partners")
+      .select("id, commission_pct, payout_hold_days, status, approval_status")
+      .eq("id", String(payment.partner_id))
+      .maybeSingle();
+    if (partnerRow && partnerRow.status === "active" && (partnerRow.approval_status ?? "approved") === "approved") {
+      await createAutomaticCommission(admin, {
+        partnerId: String(partnerRow.id),
+        workspaceId: String(fresh.workspace_id),
+        referenceType: "subscription_payment",
+        referenceId: String(payment.id),
+        baseCents: Number(fresh.amount_cents ?? 0),
+        partnerPct: Number(partnerRow.commission_pct ?? 0),
+        holdDays: Number(partnerRow.payout_hold_days ?? 0),
+        transactionRef: dataId,
+        note: `Assinatura do plano ${String(fresh.plan_slug ?? "")}`,
+      }).catch(() => null);
+    }
+  }
 
   return { handled: true, status: "approved" };
 }

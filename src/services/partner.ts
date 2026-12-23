@@ -98,6 +98,10 @@ export interface PartnerOfferRow {
   price_cents: number;
   benefits: string;
   active: boolean;
+  offer_code?: string;
+  expires_at?: string | null;
+  max_redemptions?: number;
+  redemptions_count?: number;
   created_at: string;
 }
 
@@ -106,12 +110,71 @@ export interface PartnerCommissionRow {
   partner_id: string;
   workspace_id: string | null;
   reference_type: string;
+  reference_id?: string;
   base_cents: number;
+  gross_cents?: number;
   pct: number;
   amount_cents: number;
   status: string;
+  rule?: string;
+  transaction_ref?: string;
+  available_at?: string | null;
+  reversed_at?: string | null;
+  reversal_reason?: string;
   note: string;
   created_at: string;
+}
+
+export interface PartnerAttributionRow {
+  id: string;
+  partner_id: string;
+  offer_id: string | null;
+  code: string;
+  source: string;
+  purchase_id: string | null;
+  workspace_id: string | null;
+  converted: boolean;
+  created_at: string;
+  converted_at: string | null;
+}
+
+export interface PartnerPayoutRow {
+  id: string;
+  partner_id: string;
+  amount_cents: number;
+  commissions_count: number;
+  method: string;
+  reference: string;
+  note: string;
+  status: string;
+  paid_at: string;
+  created_at: string;
+}
+
+export interface PartnerPayoutRequestRow {
+  id: string;
+  partner_id: string;
+  amount_cents: number;
+  status: string;
+  method: string;
+  external_reference: string;
+  receipt_url: string;
+  note: string;
+  review_note: string;
+  reviewed_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface PartnerWalletSummary {
+  attributions: number;
+  converted: number;
+  conversion_rate: number;
+  pending_cents: number;
+  approved_cents: number;
+  available_cents: number;
+  paid_cents: number;
+  reversed_cents: number;
 }
 
 export interface PartnerInviteRow {
@@ -153,6 +216,10 @@ export interface PartnerOverview {
   };
   invites: PartnerInviteRow[];
   sub_resellers: Array<Record<string, unknown>>;
+  attributions?: PartnerAttributionRow[];
+  payouts?: PartnerPayoutRow[];
+  payout_requests?: PartnerPayoutRequestRow[];
+  wallet_summary?: PartnerWalletSummary;
 }
 
 export const partnerApi = {
@@ -227,6 +294,18 @@ export const partnerApi = {
       method: "POST",
       body: { token },
     }),
+  requestPayout: (body: { amount_cents: number; method?: string; note?: string }) =>
+    request<PartnerPayoutRequestRow>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "payouts" },
+      body,
+    }),
+  cancelPayoutRequest: (request_id: string) =>
+    request<PartnerPayoutRequestRow>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "payouts", action: "cancel" },
+      body: { request_id },
+    }),
 };
 
 export interface AdminPartnerRow extends PartnerBranding {
@@ -244,6 +323,20 @@ export interface AdminPartnersPayload {
   offers: PartnerOfferRow[];
   commissions: PartnerCommissionRow[];
   invites: PartnerInviteRow[];
+  payout_requests?: PartnerPayoutRequestRow[];
+  attributions?: PartnerAttributionRow[];
+  payouts?: PartnerPayoutRow[];
+  partner_models?: Array<{
+    key: string;
+    label: string;
+    summary: string;
+    default_commission_pct: number;
+    default_max_discount_pct: number;
+    can_set_prices: boolean;
+    can_create_offers: boolean;
+    can_create_sub_resellers: boolean;
+    can_use_own_domain: boolean;
+  }>;
   official_plans: Array<{ slug: string; name: string; price_cents: number }>;
 }
 
@@ -301,6 +394,19 @@ export const adminPartnerApi = {
     request<Record<string, unknown>>("/api/cf-admin", {
       method: "POST",
       query: { action: "partner-payout" },
+      body,
+    }),
+  reviewPayoutRequest: (body: {
+    request_id: string;
+    decision: "approved" | "rejected" | "paid";
+    note?: string;
+    external_reference?: string;
+    receipt_url?: string;
+    method?: string;
+  }) =>
+    request<PartnerPayoutRequestRow>("/api/cf-admin", {
+      method: "POST",
+      query: { action: "partner-payout-request-review" },
       body,
     }),
 };

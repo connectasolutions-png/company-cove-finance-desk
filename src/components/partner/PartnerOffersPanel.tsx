@@ -19,6 +19,9 @@ export const PartnerOffersPanel: React.FC<{
   const [planSlug, setPlanSlug] = useState(allowed[0]?.slug ?? "");
   const [price, setPrice] = useState("");
   const [benefits, setBenefits] = useState("");
+  const [offerCode, setOfferCode] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [maxRedemptions, setMaxRedemptions] = useState("");
   const [subName, setSubName] = useState("");
   const [subEmail, setSubEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -85,6 +88,25 @@ export const PartnerOffersPanel: React.FC<{
               disabled={!p.can_set_prices}
             />
             <input className="cf-input" placeholder="Benefícios adicionais" value={benefits} onChange={(e) => setBenefits(e.target.value)} />
+            <input
+              className="cf-input"
+              placeholder="Código do link (ex.: pro-2026) — opcional"
+              value={offerCode}
+              onChange={(e) => setOfferCode(e.target.value)}
+            />
+            <input
+              className="cf-input"
+              type="date"
+              title="Validade da oferta (opcional)"
+              value={expiresAt}
+              onChange={(e) => setExpiresAt(e.target.value)}
+            />
+            <input
+              className="cf-input"
+              placeholder="Limite de contratações (0 = ilimitado)"
+              value={maxRedemptions}
+              onChange={(e) => setMaxRedemptions(e.target.value)}
+            />
           </div>
         )}
         {p.can_create_offers ? (
@@ -102,10 +124,16 @@ export const PartnerOffersPanel: React.FC<{
                   plan_slug: planSlug,
                   price_cents: cents,
                   benefits,
+                  offer_code: offerCode,
+                  expires_at: expiresAt || null,
+                  max_redemptions: Number(maxRedemptions) || 0,
                 });
                 setName("");
                 setPrice("");
                 setBenefits("");
+                setOfferCode("");
+                setExpiresAt("");
+                setMaxRedemptions("");
                 notify("Oferta salva.", "good");
               })
             }
@@ -124,6 +152,7 @@ export const PartnerOffersPanel: React.FC<{
                   <th className="py-2 pr-3">Oferta</th>
                   <th className="py-2 pr-3">Plano</th>
                   <th className="py-2 pr-3">Preço</th>
+                  <th className="py-2 pr-3">Link de venda</th>
                   <th className="py-2 pr-3">Benefícios</th>
                   <th className="py-2">Ações</th>
                 </tr>
@@ -134,6 +163,24 @@ export const PartnerOffersPanel: React.FC<{
                     <td className="py-2 pr-3 font-semibold">{o.name}</td>
                     <td className="py-2 pr-3">{o.plan_slug}</td>
                     <td className="py-2 pr-3 font-mono-num">{money(o.price_cents)}</td>
+                    <td className="py-2 pr-3 text-xs" style={{ color: "var(--ink-2)" }}>
+                      {o.offer_code ? (
+                        <a
+                          className="underline"
+                          href={`/?oferta=${encodeURIComponent(o.offer_code)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          /?oferta={o.offer_code}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                      {o.expires_at ? ` · até ${new Date(o.expires_at).toLocaleDateString("pt-BR")}` : ""}
+                      {Number(o.max_redemptions ?? 0) > 0
+                        ? ` · ${Number(o.redemptions_count ?? 0)}/${o.max_redemptions} usos`
+                        : ""}
+                    </td>
                     <td className="py-2 pr-3 text-xs" style={{ color: "var(--ink-2)" }}>{o.benefits || "—"}</td>
                     <td className="py-2">
                       <button

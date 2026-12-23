@@ -59,6 +59,21 @@ export function AdminPartnersHub() {
     onError: (e: Error) => setMessage(e.message),
   });
 
+  const review = useMutation({
+    mutationFn: (input: {
+      request_id: string;
+      decision: "approved" | "rejected" | "paid";
+      note?: string;
+      external_reference?: string;
+      method?: string;
+    }) => adminPartnerApi.reviewPayoutRequest(input),
+    onSuccess: async () => {
+      setMessage("Solicitação de repasse atualizada.");
+      await refresh();
+    },
+    onError: (e: Error) => setMessage(e.message),
+  });
+
   const partners = (q.data?.partners ?? []) as Array<AdminPartnerRow & { approval_status?: string; approval_note?: string }>;
   const links = q.data?.links ?? [];
 
@@ -203,6 +218,93 @@ export function AdminPartnersHub() {
         >
           Registrar repasse das comissões pendentes
         </button>
+      </section>
+
+      <section className="cf-card p-4 space-y-3">
+        <p className="text-sm font-semibold">Solicitações de repasse dos parceiros</p>
+        <p className="text-xs text-muted-foreground">
+          Aprove, rejeite ou marque como pago somente após a operação externa. Para marcar como pago é
+          obrigatório informar o identificador da operação (ex.: ID do PIX ou da transferência).
+        </p>
+        {(q.data?.payout_requests ?? []).length === 0 ? (
+          <p className="text-xs text-muted-foreground">Nenhuma solicitação de repasse registrada.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th className="py-2 pr-3">Parceiro</th>
+                  <th className="py-2 pr-3">Valor</th>
+                  <th className="py-2 pr-3">Método</th>
+                  <th className="py-2 pr-3">Situação</th>
+                  <th className="py-2 pr-3">Referência</th>
+                  <th className="py-2">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(q.data?.payout_requests ?? []).map((r) => {
+                  const partnerName =
+                    partners.find((p) => p.id === r.partner_id)?.commercial_name || r.partner_id;
+                  const closed = ["paid", "rejected", "cancelled"].includes(r.status);
+                  return (
+                    <tr key={r.id} className="border-t">
+                      <td className="py-2 pr-3">{partnerName}</td>
+                      <td className="py-2 pr-3 font-mono-num">{money(r.amount_cents)}</td>
+                      <td className="py-2 pr-3">{r.method}</td>
+                      <td className="py-2 pr-3">{r.status}</td>
+                      <td className="py-2 pr-3 text-xs">{r.external_reference || r.review_note || "—"}</td>
+                      <td className="py-2">
+                        {closed ? (
+                          <span className="text-xs text-muted-foreground">Encerrada</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {r.status === "requested" ? (
+                              <button
+                                className="cf-btn-secondary px-2 py-1 text-xs"
+                                disabled={review.isPending}
+                                onClick={() =>
+                                  review.mutate({ request_id: r.id, decision: "approved", note })
+                                }
+                              >
+                                Aprovar
+                              </button>
+                            ) : null}
+                            <button
+                              className="cf-btn-primary px-2 py-1 text-xs"
+                              disabled={review.isPending}
+                              onClick={() => {
+                                const ref = window.prompt("Identificador da operação externa (obrigatório):", payoutRef);
+                                if (!ref || !ref.trim()) return;
+                                review.mutate({
+                                  request_id: r.id,
+                                  decision: "paid",
+                                  note,
+                                  external_reference: ref.trim(),
+                                  method: r.method,
+                                });
+                              }}
+                            >
+                              Marcar como pago
+                            </button>
+                            <button
+                              className="cf-btn-secondary px-2 py-1 text-xs"
+                              disabled={review.isPending}
+                              onClick={() =>
+                                review.mutate({ request_id: r.id, decision: "rejected", note })
+                              }
+                            >
+                              Rejeitar
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

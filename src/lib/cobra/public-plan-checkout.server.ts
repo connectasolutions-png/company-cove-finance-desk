@@ -137,9 +137,59 @@ export async function processPublicPurchaseWebhook(params: {
       workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
       amountCents: Number(purchase.amount_cents ?? 0),
     }).catch(() => null);
+
+    // Etapa 19 — comissão automática somente sobre pagamento efetivamente aprovado.
+    if (purchase.partner_id) {
+      const { createAutomaticCommission, markAttributionConverted } = await import(
+        "./advanced/partner-commerce.server"
+      );
+      const { data: partnerRow } = await admin
+        .from("cf_partners")
+        .select("id, commission_pct, payout_hold_days, status, approval_status")
+        .eq("id", String(purchase.partner_id))
+        .maybeSingle();
+      const { data: offerRow } = purchase.partner_offer_id
+        ? await admin
+            .from("cf_partner_offers")
+            .select("id, commission_pct_override")
+            .eq("id", String(purchase.partner_offer_id))
+            .maybeSingle()
+        : { data: null };
+      if (partnerRow && partnerRow.status === "active" && (partnerRow.approval_status ?? "approved") === "approved") {
+        const override =
+          offerRow?.commission_pct_override === null || offerRow?.commission_pct_override === undefined
+            ? null
+            : Number(offerRow.commission_pct_override);
+        await createAutomaticCommission(admin, {
+          partnerId: String(partnerRow.id),
+          workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
+          referenceType: "purchase",
+          referenceId: String(purchase.id),
+          baseCents: Number(purchase.amount_cents ?? 0),
+          partnerPct: Number(partnerRow.commission_pct ?? 0),
+          offerPctOverride: override,
+          holdDays: Number(partnerRow.payout_hold_days ?? 0),
+          transactionRef: dataId,
+          note: `Compra pública do plano ${String(purchase.plan_slug ?? "")}`,
+        }).catch(() => null);
+      }
+      await markAttributionConverted(admin, {
+        purchaseId: String(purchase.id),
+        workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
+        offerId: purchase.partner_offer_id ? String(purchase.partner_offer_id) : null,
+      }).catch(() => null);
+    }
   } else if (nextStatus === "rejected" || nextStatus === "cancelled") {
     const { cancelCouponRedemption } = await import("./commercial.server");
     await cancelCouponRedemption(admin, { purchaseId: String(purchase.id) }).catch(() => null);
+  } else if (nextStatus === "refunded") {
+    // Etapa 19 — estorno/chargeback reverte a comissão sem apagar o histórico.
+    const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+    await reverseCommissionForReference(admin, {
+      referenceType: "purchase",
+      referenceId: String(purchase.id),
+      reason: `Pagamento estornado no Mercado Pago (${mpStatusDetail || mpStatus})`,
+    }).catch(() => null);
   }
 
   return { handled: true, status: nextStatus };
@@ -178,6 +228,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       const purchaseId = crypto.randomUUID();
       const couponCodeInput = String(body.coupon_code ?? "").trim();
       const referralCodeInput = String(body.referral_code ?? "").trim();
+      const partnerCodeInput = String(body.partner_code ?? "").trim();
+      const offerCodeInput = String(body.offer_code ?? "").trim();
+
+      // Etapa 19 — atribuição de parceiro/oferta validada integralmente no servidor.
+      const { resolvePartnerAttribution, recordAttribution } = await import(
+        "./advanced/partner-commerce.server"
+      );
+      const attribution = await resolvePartnerAttribution(admin, {
+        partnerCode: partnerCodeInput,
+        offerCode: offerCodeInput,
+        planSlug: slug,
+        officialPriceCents: priceCents,
+      });
+      if (attribution.error) throw new ResponseError(attribution.error, 409);
+      const attributedPriceCents = attribution.partner ? attribution.priceCents : priceCents;
 
       // Plano gratuito (trial): não há pagamento, segue direto para a criação da conta
       if (slug === "gratuito" || priceCents <= 0) {
@@ -212,6 +277,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           paid_at: new Date().toISOString(),
         });
         if (error) throw new ResponseError("Não foi possível iniciar o teste gratuito.", 500);
+        if (attribution.partner) {
+          await recordAttribution(admin, {
+            partnerId: attribution.partner.id,
+            offerId: attribution.offer?.id ?? null,
+            code: attribution.code,
+            source: attribution.source,
+            purchaseId,
+            converted: true,
+          });
+        }
         if (referralCodeInput) {
           const { registerReferral } = await import("./commercial.server");
           await registerReferral(admin, {
@@ -239,7 +314,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const { data: reusable } = await admin
         .from("cf_plan_purchases")
         .select(
-          "id,plan_slug,plan_name,billing_type,amount_cents,discount_cents,coupon_code,pix_qr_code,pix_qr_code_base64,pix_ticket_url,pix_expires_at",
+          "id,plan_slug,plan_name,billing_type,amount_cents,discount_cents,coupon_code,pix_qr_code,pix_qr_code_base64,pix_ticket_url,pix_expires_at,partner_id,partner_offer_id",
         )
         .eq("payer_email", email)
         .eq("plan_slug", slug)
@@ -248,7 +323,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (reusable && reusable.pix_qr_code) {
+      const sameAttribution =
+        String(reusable?.partner_id ?? "") === String(attribution.partner?.id ?? "") &&
+        String(reusable?.partner_offer_id ?? "") === String(attribution.offer?.id ?? "");
+      if (reusable && reusable.pix_qr_code && sameAttribution) {
         const freshToken = generateToken();
         const freshHash = await sha256Hex(freshToken);
         await admin
@@ -286,7 +364,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       // Cupom de desconto (opcional): validado no servidor; nunca altera o preço oficial do plano.
-      let finalCents = priceCents;
+      // Etapa 19 — quando há oferta de parceiro válida, o preço-base é o preço da oferta (já validado no piso).
+      let finalCents = attributedPriceCents;
       let discountCents = 0;
       let appliedCoupon: import("./commercial.server").CouponRow | undefined;
       if (couponCodeInput) {
@@ -295,7 +374,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           code: couponCodeInput,
           planSlug: slug,
           billingType,
-          amountCents: priceCents,
+          amountCents: attributedPriceCents,
           email,
         });
         if (!check.ok) throw new ResponseError(check.error ?? "Cupom inválido.", 400);
@@ -322,9 +401,24 @@ export async function handleRequest(req: Request): Promise<Response> {
         coupon_code: appliedCoupon?.code ?? "",
         discount_cents: discountCents,
         referral_code: referralCodeInput,
+        partner_id: attribution.partner?.id ?? null,
+        partner_offer_id: attribution.offer?.id ?? null,
+        partner_code: attribution.code,
+        attribution_source: attribution.source,
+        partner_commission_pct: attribution.partner ? attribution.commissionPct : null,
       });
       if (insertError) {
         throw new ResponseError("Não foi possível registrar a compra do plano.", 500);
+      }
+      if (attribution.partner) {
+        await recordAttribution(admin, {
+          partnerId: attribution.partner.id,
+          offerId: attribution.offer?.id ?? null,
+          code: attribution.code,
+          source: attribution.source,
+          purchaseId,
+          converted: false,
+        });
       }
 
       if (appliedCoupon) {
@@ -379,9 +473,10 @@ export async function handleRequest(req: Request): Promise<Response> {
           plan_name: planName,
           billing_type: billingType,
           amount_cents: finalCents,
-          original_amount_cents: priceCents,
+          original_amount_cents: attributedPriceCents,
           discount_cents: discountCents,
           coupon_code: appliedCoupon?.code ?? "",
+          partner_code: attribution.partner ? attribution.code : "",
           pix_qr_code: pix.qrCode,
           pix_qr_code_base64: pix.qrCodeBase64,
           pix_ticket_url: pix.ticketUrl,

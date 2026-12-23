@@ -230,7 +230,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const { data: purchase } = await admin
         .from("cf_plan_purchases")
         .select(
-          "id,plan_id,plan_slug,plan_name,billing_type,amount_cents,status,workspace_id,access_token_hash,payer_email,mp_payment_id,mp_external_reference,claimed_at",
+          "id,plan_id,plan_slug,plan_name,billing_type,amount_cents,status,workspace_id,access_token_hash,payer_email,mp_payment_id,mp_external_reference,claimed_at,partner_id,partner_offer_id",
         )
         .eq("id", purchaseId)
         .maybeSingle();
@@ -323,6 +323,34 @@ export async function handleRequest(req: Request): Promise<Response> {
         workspaceId: targetWorkspaceId,
         amountCents: Number(purchase.amount_cents ?? 0),
       }).catch(() => null);
+
+      // Etapa 19 — vincula a empresa ao parceiro da compra (uma empresa tem no máximo um parceiro)
+      // e marca a atribuição como convertida. Nunca sobrescreve vínculo existente de outro parceiro.
+      if (purchase.partner_id) {
+        const { data: existingLink } = await admin
+          .from("cf_partner_workspaces")
+          .select("id, partner_id")
+          .eq("workspace_id", targetWorkspaceId)
+          .maybeSingle();
+        if (!existingLink) {
+          await admin
+            .from("cf_partner_workspaces")
+            .insert({
+              partner_id: String(purchase.partner_id),
+              workspace_id: targetWorkspaceId,
+              status: "active",
+              notes: "Vínculo automático pela contratação do plano.",
+              assigned_by: auth.userId,
+            })
+            .then(() => undefined, () => undefined);
+        }
+        const { markAttributionConverted } = await import("./advanced/partner-commerce.server");
+        await markAttributionConverted(admin, {
+          purchaseId,
+          workspaceId: targetWorkspaceId,
+          offerId: purchase.partner_offer_id ? String(purchase.partner_offer_id) : null,
+        }).catch(() => null);
+      }
       const fromRank = planRank(currentLimits.planSlug);
       const toRank = planRank(String(purchase.plan_slug ?? ""));
       const eventType = isTrial

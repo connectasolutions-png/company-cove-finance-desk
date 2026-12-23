@@ -12,6 +12,7 @@ import {
   summarizeCommissions,
   summarizePortfolio,
 } from "./partner-rules";
+import { PARTNER_MODELS, isPartnerModel, wouldCreateCycle } from "./partner-commerce";
 
 const PARTNER_KINDS = ["partner", "sub_reseller"];
 const PARTNER_STATUSES = ["active", "suspended", "cancelled"];
@@ -62,8 +63,18 @@ async function audit(
 }
 
 async function loadAll(admin: SupabaseClient) {
-  const [partnersRes, membersRes, linksRes, domainsRes, offersRes, commissionsRes, invitesRes] =
-    await Promise.all([
+  const [
+    partnersRes,
+    membersRes,
+    linksRes,
+    domainsRes,
+    offersRes,
+    commissionsRes,
+    invitesRes,
+    payoutRequestsRes,
+    attributionsRes,
+    payoutsRes,
+  ] = await Promise.all([
       admin.from("cf_partners").select("*").order("created_at", { ascending: false }),
       admin
         .from("cf_partner_members")
@@ -79,17 +90,32 @@ async function loadAll(admin: SupabaseClient) {
         .order("created_at", { ascending: false }),
       admin
         .from("cf_partner_offers")
-        .select("id, partner_id, name, plan_slug, billing_type, price_cents, benefits, active, created_at")
+        .select("id, partner_id, name, plan_slug, billing_type, price_cents, benefits, active, offer_code, expires_at, max_redemptions, redemptions_count, commission_pct_override, created_at")
         .order("created_at", { ascending: false }),
       admin
         .from("cf_partner_commissions")
-        .select("id, partner_id, workspace_id, reference_type, base_cents, pct, amount_cents, status, note, created_at")
+        .select("id, partner_id, workspace_id, reference_type, reference_id, base_cents, gross_cents, pct, amount_cents, status, rule, transaction_ref, available_at, reversed_at, reversal_reason, note, created_at")
         .order("created_at", { ascending: false })
         .limit(300),
       admin
         .from("cf_partner_company_invites")
         .select("id, partner_id, company_name, email, plan_slug, status, workspace_id, expires_at, accepted_at, created_at")
         .order("created_at", { ascending: false })
+        .limit(200),
+      admin
+        .from("cf_partner_payout_requests")
+        .select("id, partner_id, requested_by, amount_cents, status, method, external_reference, receipt_url, note, review_note, reviewed_by, reviewed_at, paid_at, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      admin
+        .from("cf_partner_attributions")
+        .select("id, partner_id, offer_id, code, source, purchase_id, workspace_id, converted, created_at, converted_at")
+        .order("created_at", { ascending: false })
+        .limit(300),
+      admin
+        .from("cf_partner_payouts")
+        .select("id, partner_id, amount_cents, commissions_count, method, reference, note, status, paid_at, created_at")
+        .order("paid_at", { ascending: false })
         .limit(200),
     ]);
   const partners = partnersRes.data ?? [];
@@ -131,6 +157,20 @@ async function loadAll(admin: SupabaseClient) {
     offers: offersRes.data ?? [],
     commissions,
     invites: invitesRes.data ?? [],
+    payout_requests: payoutRequestsRes.data ?? [],
+    attributions: attributionsRes.data ?? [],
+    payouts: payoutsRes.data ?? [],
+    partner_models: Object.values(PARTNER_MODELS).map((m) => ({
+      key: m.key,
+      label: m.label,
+      summary: m.summary,
+      default_commission_pct: m.defaultCommissionPct,
+      default_max_discount_pct: m.defaultMaxDiscountPct,
+      can_set_prices: m.canSetPrices,
+      can_create_offers: m.canCreateOffers,
+      can_create_sub_resellers: m.canCreateSubResellers,
+      can_use_own_domain: m.canUseOwnDomain,
+    })),
     official_plans: OFFICIAL_PLANS.map((p) => ({ slug: p.slug, name: p.name, price_cents: p.priceCents })),
   };
 }
@@ -169,30 +209,47 @@ export async function handleAdminPartners(
     }
     const slugBase = sanitizeSlug(body.slug || commercialName) || "parceiro";
     const slug = `${slugBase}-${randomToken(3)}`;
+    // Etapa 19 — modelo comercial definido exclusivamente pelo administrador global.
+    const modelInput = String(body.partner_model ?? "");
+    const partnerModel = isPartnerModel(modelInput)
+      ? modelInput
+      : kind === "sub_reseller"
+        ? "sub_reseller"
+        : "referral";
+    const modelRule = PARTNER_MODELS[partnerModel];
     const { data, error } = await admin
       .from("cf_partners")
       .insert({
         parent_partner_id: kind === "sub_reseller" ? parentId : null,
         kind,
+        partner_model: partnerModel,
         legal_name: String(body.legal_name ?? "").trim().slice(0, 160),
         commercial_name: commercialName,
         slug,
         contact_email: String(body.contact_email ?? "").trim().toLowerCase().slice(0, 160),
         status: "active",
+        approval_status: "pending",
         license_cost_cents: cents(body.license_cost_cents),
-        commission_pct: pct(body.commission_pct),
-        max_discount_pct: pct(body.max_discount_pct),
-        can_set_prices: Boolean(body.can_set_prices),
-        can_create_offers: Boolean(body.can_create_offers),
-        can_create_sub_resellers: Boolean(body.can_create_sub_resellers),
+        commission_pct: body.commission_pct !== undefined ? pct(body.commission_pct) : modelRule.defaultCommissionPct,
+        max_discount_pct:
+          body.max_discount_pct !== undefined ? pct(body.max_discount_pct) : modelRule.defaultMaxDiscountPct,
+        can_set_prices: body.can_set_prices !== undefined ? Boolean(body.can_set_prices) : modelRule.canSetPrices,
+        can_create_offers:
+          body.can_create_offers !== undefined ? Boolean(body.can_create_offers) : modelRule.canCreateOffers,
+        can_create_sub_resellers:
+          body.can_create_sub_resellers !== undefined
+            ? Boolean(body.can_create_sub_resellers)
+            : modelRule.canCreateSubResellers,
         allowed_plan_slugs: planSlugs(body.allowed_plan_slugs),
         max_client_companies: intOrZero(body.max_client_companies),
+        min_payout_cents: cents(body.min_payout_cents),
+        payout_hold_days: Math.max(0, Math.min(180, Math.round(Number(body.payout_hold_days) || 0))),
         created_by: userId,
       })
       .select("*")
       .single();
     if (error || !data) throw new ResponseError("Não foi possível criar o parceiro.", 500);
-    await audit(admin, userId, "admin.partner_created", { partner_id: data.id, kind });
+    await audit(admin, userId, "admin.partner_created", { partner_id: data.id, kind, partner_model: partnerModel });
     return jsonResponse(req, { data, error: null }, 201);
   }
 
@@ -214,6 +271,26 @@ export async function handleAdminPartners(
     if (body.status !== undefined) {
       if (!PARTNER_STATUSES.includes(String(body.status))) throw new ResponseError("Situação inválida.", 400);
       patch.status = String(body.status);
+    }
+    // Etapa 19 — modelo comercial, piso de repasse e janela de liquidação (somente admin global).
+    if (body.partner_model !== undefined) {
+      if (!isPartnerModel(body.partner_model)) throw new ResponseError("Modelo comercial inválido.", 400);
+      patch.partner_model = body.partner_model;
+    }
+    if (body.min_payout_cents !== undefined) patch.min_payout_cents = cents(body.min_payout_cents);
+    if (body.payout_hold_days !== undefined) {
+      patch.payout_hold_days = Math.max(0, Math.min(180, Math.round(Number(body.payout_hold_days) || 0)));
+    }
+    if (body.parent_partner_id !== undefined) {
+      const nextParent = String(body.parent_partner_id ?? "").trim() || null;
+      if (nextParent) {
+        const { data: allRows } = await admin.from("cf_partners").select("id, parent_partner_id");
+        const rows = (allRows ?? []) as Array<{ id: string; parent_partner_id: string | null }>;
+        if (wouldCreateCycle(rows, partnerId, nextParent)) {
+          throw new ResponseError("Hierarquia inválida: o vínculo criaria um ciclo entre parceiros.", 409);
+        }
+      }
+      patch.parent_partner_id = nextParent;
     }
     if (body.license_cost_cents !== undefined) patch.license_cost_cents = cents(body.license_cost_cents);
     if (body.commission_pct !== undefined) patch.commission_pct = pct(body.commission_pct);
@@ -440,6 +517,15 @@ export async function handleAdminPartners(
     const commissionId = String(body.commission_id ?? "").trim();
     const status = String(body.status ?? "");
     if (!COMMISSION_STATUSES.includes(status)) throw new ResponseError("Situação inválida.", 400);
+    const { data: before } = await admin
+      .from("cf_partner_commissions")
+      .select("id, partner_id, status, amount_cents")
+      .eq("id", commissionId)
+      .maybeSingle();
+    if (!before) throw new ResponseError("Comissão não encontrada.", 404);
+    if (before.status === "reversed" && status !== "reversed") {
+      throw new ResponseError("Comissão estornada não pode voltar a ficar disponível.", 409);
+    }
     const { data, error } = await admin
       .from("cf_partner_commissions")
       .update({ status, updated_at: new Date().toISOString() })
@@ -447,11 +533,134 @@ export async function handleAdminPartners(
       .select("*")
       .single();
     if (error || !data) throw new ResponseError("Comissão não encontrada.", 404);
+    await admin
+      .from("cf_partner_commission_audit")
+      .insert({
+        commission_id: commissionId,
+        partner_id: String(before.partner_id),
+        action: "status_changed",
+        actor_user_id: userId,
+        details: { from: before.status, to: status, amount_cents: before.amount_cents },
+      })
+      .then(() => undefined, () => undefined);
     await audit(admin, userId, "admin.partner_commission_status", {
       commission_id: commissionId,
       status,
     });
     return jsonResponse(req, { data, error: null });
+  }
+
+  // Etapa 19 — conferência administrativa das solicitações de repasse (sem transferência real).
+  if (req.method === "POST" && action === "partner-payout-request-review") {
+    const requestId = String(body.request_id ?? "").trim();
+    const decision = String(body.decision ?? "");
+    if (!requestId) throw new ResponseError("Informe a solicitação de repasse.", 400);
+    if (!["approved", "rejected", "paid"].includes(decision)) {
+      throw new ResponseError("Decisão inválida.", 400);
+    }
+    const { data: request } = await admin
+      .from("cf_partner_payout_requests")
+      .select("*")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (!request) throw new ResponseError("Solicitação não encontrada.", 404);
+    if (request.status === "cancelled" || request.status === "rejected" || request.status === "paid") {
+      throw new ResponseError("Esta solicitação já foi encerrada.", 409);
+    }
+    const nowIso = new Date().toISOString();
+    const patch: Record<string, unknown> = {
+      status: decision,
+      reviewed_by: userId,
+      reviewed_at: nowIso,
+      review_note: String(body.note ?? "").trim().slice(0, 500),
+      updated_at: nowIso,
+    };
+    if (decision === "paid") {
+      const externalReference = String(body.external_reference ?? "").trim().slice(0, 200);
+      if (!externalReference) {
+        throw new ResponseError("Informe o identificador da operação externa para marcar como pago.", 400);
+      }
+      patch.external_reference = externalReference;
+      patch.receipt_url = sanitizeHttpsUrl(body.receipt_url);
+      patch.paid_at = nowIso;
+      patch.method = ["manual", "pix", "transferencia", "credito"].includes(String(body.method))
+        ? String(body.method)
+        : request.method;
+    }
+    const { data: updated, error } = await admin
+      .from("cf_partner_payout_requests")
+      .update(patch)
+      .eq("id", requestId)
+      .select("*")
+      .single();
+    if (error || !updated) throw new ResponseError("Não foi possível atualizar a solicitação.", 500);
+
+    if (decision === "paid") {
+      // Registra o repasse no histórico existente e liquida as comissões liberadas até o valor solicitado.
+      const { data: commissions } = await admin
+        .from("cf_partner_commissions")
+        .select("id, amount_cents, available_at")
+        .eq("partner_id", String(request.partner_id))
+        .eq("status", "approved")
+        .order("created_at", { ascending: true });
+      const eligible = (commissions ?? []).filter(
+        (c) => !c.available_at || new Date(String(c.available_at)).getTime() <= Date.now(),
+      );
+      let remaining = Number(request.amount_cents ?? 0);
+      const chosen: string[] = [];
+      for (const c of eligible) {
+        if (remaining <= 0) break;
+        chosen.push(String(c.id));
+        remaining -= Number(c.amount_cents ?? 0);
+      }
+      const { data: payout } = await admin
+        .from("cf_partner_payouts")
+        .insert({
+          partner_id: String(request.partner_id),
+          amount_cents: Number(request.amount_cents ?? 0),
+          commissions_count: chosen.length,
+          method: String(patch.method ?? request.method ?? "manual"),
+          reference: String(patch.external_reference ?? ""),
+          note: String(patch.review_note ?? ""),
+          status: "confirmed",
+          paid_by: userId,
+          paid_at: nowIso,
+        })
+        .select("id")
+        .single();
+      if (chosen.length) {
+        await admin
+          .from("cf_partner_commissions")
+          .update({
+            status: "paid",
+            payout_id: payout?.id ?? null,
+            payout_request_id: requestId,
+            paid_at: nowIso,
+            updated_at: nowIso,
+          })
+          .in("id", chosen);
+        await admin
+          .from("cf_partner_commission_audit")
+          .insert(
+            chosen.map((id) => ({
+              commission_id: id,
+              partner_id: String(request.partner_id),
+              action: "paid_via_payout_request",
+              actor_user_id: userId,
+              details: { payout_request_id: requestId, external_reference: patch.external_reference },
+            })),
+          )
+          .then(() => undefined, () => undefined);
+      }
+    }
+
+    await audit(admin, userId, "admin.partner_payout_request_reviewed", {
+      request_id: requestId,
+      partner_id: request.partner_id,
+      decision,
+      amount_cents: request.amount_cents,
+    });
+    return jsonResponse(req, { data: updated, error: null });
   }
 
   if (req.method === "POST" && action === "partner-commission-create") {

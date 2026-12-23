@@ -5,10 +5,12 @@ import { PageHeader } from "@/components/advanced/PageHeader";
 import { PartnerPortfolioPanel } from "@/components/partner/PartnerPortfolioPanel";
 import { PartnerBrandingPanel } from "@/components/partner/PartnerBrandingPanel";
 import { PartnerOffersPanel } from "@/components/partner/PartnerOffersPanel";
+import { PartnerWalletPanel } from "@/components/partner/PartnerWalletPanel";
 import { partnerApi } from "@/services/partner";
 
 const TABS = [
   { key: "portfolio", label: "Carteira de empresas" },
+  { key: "wallet", label: "Comissões e repasses" },
   { key: "branding", label: "White label e domínios" },
   { key: "offers", label: "Planos de revenda" },
 ] as const;
@@ -66,6 +68,7 @@ function PartnerPage() {
       {tab === "portfolio" ? (
         <PartnerPortfolioPanel data={data} onChanged={() => q.refetch()} />
       ) : null}
+      {tab === "wallet" ? <PartnerWalletPanel data={data} onChanged={() => q.refetch()} /> : null}
       {tab === "branding" ? <PartnerBrandingPanel data={data} onChanged={() => q.refetch()} /> : null}
       {tab === "offers" ? <PartnerOffersPanel data={data} onChanged={() => q.refetch()} /> : null}
     </div>

@@ -190,7 +190,7 @@ async function loadDomains(admin: SupabaseClient, partnerIds: string[]) {
 async function loadOffers(admin: SupabaseClient, partnerIds: string[]) {
   const { data } = await admin
     .from("cf_partner_offers")
-    .select("id, partner_id, name, plan_slug, billing_type, price_cents, benefits, active, created_at, updated_at")
+    .select("id, partner_id, name, plan_slug, billing_type, price_cents, benefits, active, offer_code, expires_at, max_redemptions, redemptions_count, created_at, updated_at")
     .in("partner_id", partnerIds)
     .order("created_at", { ascending: false });
   return data ?? [];
@@ -258,13 +258,15 @@ export async function handlePartner(req: Request): Promise<Response> {
   }
 
   if (req.method === "GET" && section === "overview") {
-    const [portfolio, domains, offers, commissions, invites, subResellers] = await Promise.all([
+    const { loadPartnerWallet } = await import("./partner-commerce.server");
+    const [portfolio, domains, offers, commissions, invites, subResellers, wallet] = await Promise.all([
       loadPortfolio(admin, scopeIds),
       loadDomains(admin, scopeIds),
       loadOffers(admin, scopeIds),
       loadCommissions(admin, scopeIds),
       loadInvites(admin, scopeIds),
       loadSubResellers(admin, scopeIds),
+      loadPartnerWallet(admin, scopeIds),
     ]);
     return jsonResponse(req, {
       data: {
@@ -294,9 +296,77 @@ export async function handlePartner(req: Request): Promise<Response> {
         ),
         invites,
         sub_resellers: subResellers,
+        attributions: wallet.attributions,
+        payouts: wallet.payouts,
+        payout_requests: wallet.payout_requests,
+        wallet_summary: wallet.wallet_summary,
       },
       error: null,
     });
+  }
+
+  // Etapa 19 — solicitação de repasse: apenas registro administrativo, sem transferência real.
+  if (req.method === "POST" && section === "payouts") {
+    if (!canManagePartner(role)) throw new ResponseError("Sem permissão para solicitar repasse.", 403);
+    if (action === "cancel") {
+      const requestId = String(body.request_id ?? "").trim();
+      const { data: row } = await admin
+        .from("cf_partner_payout_requests")
+        .select("id, partner_id, status")
+        .eq("id", requestId)
+        .eq("partner_id", partner.id)
+        .maybeSingle();
+      if (!row) throw new ResponseError("Solicitação não encontrada.", 404);
+      if (row.status !== "requested") {
+        throw new ResponseError("Somente solicitações ainda em análise podem ser canceladas.", 409);
+      }
+      const { data: updated, error } = await admin
+        .from("cf_partner_payout_requests")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .select("*")
+        .single();
+      if (error || !updated) throw new ResponseError("Não foi possível cancelar a solicitação.", 500);
+      await audit(admin, userId, "partner.payout_request_cancelled", { partner_id: partner.id, request_id: row.id });
+      return jsonResponse(req, { data: updated, error: null });
+    }
+    const amountCents = Math.round(Number(body.amount_cents) || 0);
+    if (amountCents <= 0) throw new ResponseError("Informe o valor do repasse.", 400);
+    const { loadPartnerWallet } = await import("./partner-commerce.server");
+    // Saldo de repasse é sempre do próprio parceiro autenticado (nunca do escopo de sub-revendedores).
+    const wallet = await loadPartnerWallet(admin, [partner.id]);
+    const pendingRequests = wallet.payout_requests
+      .filter((r) => r.status === "requested" || r.status === "approved")
+      .reduce((acc, r) => acc + Number(r.amount_cents ?? 0), 0);
+    const available = Math.max(0, wallet.wallet_summary.available_cents - pendingRequests);
+    const minPayout = Number(partner.min_payout_cents ?? 0);
+    if (minPayout > 0 && amountCents < minPayout) {
+      throw new ResponseError(`O valor mínimo para repasse é ${(minPayout / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`, 400);
+    }
+    if (amountCents > available) {
+      throw new ResponseError("Valor acima do saldo disponível para repasse.", 409);
+    }
+    const { data, error } = await admin
+      .from("cf_partner_payout_requests")
+      .insert({
+        partner_id: partner.id,
+        requested_by: userId,
+        amount_cents: amountCents,
+        status: "requested",
+        method: ["manual", "pix", "transferencia", "credito"].includes(String(body.method))
+          ? String(body.method)
+          : "manual",
+        note: String(body.note ?? "").trim().slice(0, 300),
+      })
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível registrar a solicitação de repasse.", 500);
+    await audit(admin, userId, "partner.payout_requested", {
+      partner_id: partner.id,
+      request_id: data.id,
+      amount_cents: amountCents,
+    });
+    return jsonResponse(req, { data, error: null }, 201);
   }
 
   if (req.method === "POST" && section === "branding") {
@@ -459,6 +529,16 @@ export async function handlePartner(req: Request): Promise<Response> {
     });
     if (!check.ok) throw new ResponseError(check.error ?? "Oferta inválida.", 400);
     const plan = OFFICIAL_PLANS.find((p) => p.slug === planSlug);
+    // Etapa 19 — código público da oferta (link de venda) e vigência. Comissão nunca é definida pelo parceiro.
+    const rawOfferCode = String(body.offer_code ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "")
+      .slice(0, 40);
+    const offerCode = rawOfferCode || `of-${randomToken(4)}`;
+    const expiresRaw = String(body.expires_at ?? "").trim();
+    const expiresAt = expiresRaw && !Number.isNaN(new Date(expiresRaw).getTime()) ? new Date(expiresRaw).toISOString() : null;
+    const maxRedemptions = Math.max(0, Math.round(Number(body.max_redemptions) || 0));
     const patch = {
       partner_id: partner.id,
       name: String(body.name ?? "").trim().slice(0, 120) || `Oferta ${plan?.name ?? planSlug}`,
@@ -467,6 +547,9 @@ export async function handlePartner(req: Request): Promise<Response> {
       price_cents: priceCents,
       benefits: String(body.benefits ?? "").trim().slice(0, 1000),
       active: body.active === undefined ? true : Boolean(body.active),
+      offer_code: offerCode,
+      expires_at: expiresAt,
+      max_redemptions: maxRedemptions,
       updated_at: new Date().toISOString(),
     };
     const offerId = String(body.offer_id ?? "").trim();
@@ -630,6 +713,10 @@ export async function handlePartner(req: Request): Promise<Response> {
       .insert({
         parent_partner_id: partner.id,
         kind: "sub_reseller",
+        partner_model: "sub_reseller",
+        approval_status: "approved",
+        approved_at: new Date().toISOString(),
+        approved_by: userId,
         commercial_name: name,
         legal_name: String(body.legal_name ?? "").trim().slice(0, 160),
         slug,
