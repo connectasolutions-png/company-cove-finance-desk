@@ -98,6 +98,54 @@ export interface ReconciliationPayload {
   };
 }
 
+export interface PortalRequestSettings {
+  allow_discount_requests: boolean;
+  max_discount_pct: number;
+  allow_installments: boolean;
+  max_installments: number;
+  allow_due_date_change: boolean;
+  allow_agreement: boolean;
+  allow_attachment: boolean;
+}
+
+export interface PortalRequestAdminRow {
+  id: string;
+  workspace_id: string;
+  client_id: string;
+  charge_id: string;
+  kind: "discount" | "installment" | "due_date_change" | "agreement";
+  status: "received" | "in_review" | "needs_info" | "approved" | "rejected" | "cancelled";
+  original_amount_cents: number;
+  open_amount_cents: number;
+  requested_discount_cents: number;
+  requested_installments: number;
+  requested_due_date: string | null;
+  requested_total_cents: number;
+  justification: string;
+  payment_proposal: string;
+  attachment_name: string;
+  decided_discount_cents: number;
+  decided_final_cents: number;
+  decided_installments: number;
+  decided_first_due_date: string | null;
+  decision_reason: string;
+  info_request: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  created_at: string;
+  updated_at: string;
+  client?: { id?: string; name?: string; email?: string; phone_sanitized?: string; company_name?: string } | null;
+  charge?: {
+    id?: string;
+    charge_code?: string;
+    title?: string;
+    amount_cents?: number;
+    paid_amount_cents?: number;
+    due_date?: string;
+    status?: string;
+  } | null;
+}
+
 export interface NegotiationRow {
   id: string;
   charge_id: string;
@@ -543,6 +591,59 @@ export const advancedApi = {
         method: "POST",
         query: { action: "accept" },
         body: payload,
+      }),
+  },
+
+  portalRequests: {
+    list: (filters?: { status?: string; kind?: string; charge_id?: string }) =>
+      request<{
+        requests: PortalRequestAdminRow[];
+        settings: PortalRequestSettings;
+      }>("portal-requests", { query: filters }),
+    detail: (request_id: string) =>
+      request<{
+        request: PortalRequestAdminRow;
+        history: Array<Record<string, unknown>>;
+        client: Record<string, unknown> | null;
+        charge: Record<string, unknown> | null;
+        attachment_url: string;
+      }>("portal-requests", { query: { action: "detail", request_id } }),
+    settings: () => request<PortalRequestSettings>("portal-requests", { query: { action: "settings" } }),
+    saveSettings: (payload: Partial<PortalRequestSettings>) =>
+      request<PortalRequestSettings>("portal-requests", {
+        method: "POST",
+        query: { action: "settings" },
+        body: payload,
+      }),
+    startReview: (request_id: string) =>
+      request<{ request: PortalRequestAdminRow }>("portal-requests", {
+        method: "POST",
+        query: { action: "start-review" },
+        body: { request_id },
+      }),
+    requestInfo: (request_id: string, message: string) =>
+      request<{ request: PortalRequestAdminRow }>("portal-requests", {
+        method: "POST",
+        query: { action: "request-info" },
+        body: { request_id, message },
+      }),
+    approve: (payload: {
+      request_id: string;
+      discount_cents?: number;
+      installments?: number;
+      first_due_date?: string;
+      reason?: string;
+    }) =>
+      request<{
+        request: PortalRequestAdminRow;
+        created_charges: number;
+        schedule: Array<{ number: number; due_date: string; amount_cents: number }>;
+      }>("portal-requests", { method: "POST", query: { action: "approve" }, body: payload }),
+    reject: (request_id: string, reason: string) =>
+      request<{ request: PortalRequestAdminRow }>("portal-requests", {
+        method: "POST",
+        query: { action: "reject" },
+        body: { request_id, reason },
       }),
   },
 

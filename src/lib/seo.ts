@@ -222,6 +222,7 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/mensagens",
   "/agenda",
   "/acordos",
+  "/solicitacoes-portal",
   "/assinatura",
   "/auditoria",
   "/comercial",

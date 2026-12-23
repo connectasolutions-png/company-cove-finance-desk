@@ -61,7 +61,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         admin
           .from("cf_charges")
           .select(
-            "id, charge_code, title, description, amount_cents, paid_amount_cents, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at",
+            "id, charge_code, title, description, amount_cents, paid_amount_cents, approved_discount_cents, portal_requests_enabled, portal_request_id, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at",
           )
           .eq("workspace_id", portal.workspaceId)
           .eq("client_id", portal.clientId)
@@ -152,6 +152,28 @@ export async function handleRequest(req: Request): Promise<Response> {
           }
         : baseBranding;
 
+      // Fase 15 — autoatendimento: solicitações, histórico, notificações e regras da empresa.
+      const { listPortalRequests, listPortalRequestHistory, loadPortalSettings } = await import(
+        "./portal-requests.server"
+      );
+      const portalRequests = await listPortalRequests(admin, portal).catch(() => []);
+      const [portalRequestHistory, portalSettings] = await Promise.all([
+        listPortalRequestHistory(
+          admin,
+          portal,
+          portalRequests.map((r) => r.id),
+        ).catch(() => []),
+        loadPortalSettings(admin, portal.workspaceId).catch(() => null),
+      ]);
+      const { data: notificationsRes } = await admin
+        .from("cf_portal_request_notifications")
+        .select("id, request_id, event, channel, status, message, created_at")
+        .eq("workspace_id", portal.workspaceId)
+        .eq("client_id", portal.clientId)
+        .eq("channel", "portal")
+        .order("created_at", { ascending: false })
+        .limit(60);
+
       return jsonResponse(req, {
         data: {
           workspace: {
@@ -173,6 +195,10 @@ export async function handleRequest(req: Request): Promise<Response> {
           charges,
           contracts: contractsRes.data ?? [],
           payments,
+          requests: portalRequests,
+          request_history: portalRequestHistory,
+          notifications: notificationsRes ?? [],
+          settings: portalSettings,
         },
         error: null,
       });
@@ -257,6 +283,143 @@ export async function handleRequest(req: Request): Promise<Response> {
           },
           201,
         );
+      }
+
+      // ── Fase 15: pagamento Pix gerado pelo próprio portal ──────────────────
+      if (action === "generate-pix") {
+        const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        const chargeId = String(body["charge_id"] ?? "").trim();
+        if (!chargeId)
+          return jsonResponse(req, { data: null, error: "Informe a fatura." }, 400);
+        try {
+          const { generatePortalPix } = await import("./portal-pix.server");
+          const result = await generatePortalPix({
+            admin,
+            portal,
+            chargeId,
+            origin: new URL(req.url).origin,
+            payerCpf: String(body["payer_cpf"] ?? ""),
+          });
+          const { recordAccessAudit } = await import("./advanced/ops.server");
+          await recordAccessAudit(admin, {
+            workspaceId: portal.workspaceId,
+            actorType: "portal",
+            actorId: portal.clientId,
+            action: "portal.pix_generated",
+            resource: "cf_charges",
+            resourceId: chargeId,
+            metadata: { reused: result.reused },
+          });
+          return jsonResponse(req, { data: result, error: null });
+        } catch (err) {
+          return jsonResponse(
+            req,
+            { data: null, error: err instanceof Error ? err.message : "Não foi possível gerar o Pix." },
+            400,
+          );
+        }
+      }
+
+      if (action === "verify-pix") {
+        const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        const chargeId = String(body["charge_id"] ?? "").trim();
+        if (!chargeId)
+          return jsonResponse(req, { data: null, error: "Informe a fatura." }, 400);
+        try {
+          const { verifyPortalPix } = await import("./portal-pix.server");
+          const result = await verifyPortalPix({
+            admin,
+            portal,
+            chargeId,
+            origin: new URL(req.url).origin,
+          });
+          return jsonResponse(req, { data: result, error: null });
+        } catch (err) {
+          return jsonResponse(
+            req,
+            {
+              data: null,
+              error: err instanceof Error ? err.message : "Não foi possível consultar o pagamento.",
+            },
+            400,
+          );
+        }
+      }
+
+      // ── Fase 15: anexo opcional da solicitação ─────────────────────────────
+      if (action === "upload-request-attachment") {
+        const formData = await req.formData();
+        const file = formData.get("file");
+        if (!(file instanceof File))
+          return jsonResponse(req, { data: null, error: "Selecione um arquivo." }, 400);
+        const ext = ALLOWED_MIME_EXT[file.type];
+        if (!ext)
+          return jsonResponse(req, { data: null, error: "Envie PNG, JPG, WEBP ou PDF." }, 400);
+        if (file.size > MAX_BYTES)
+          return jsonResponse(req, { data: null, error: "O arquivo excede 5 MB." }, 400);
+        const objectPath = `${portal.workspaceId}/portal-requests/${crypto.randomUUID()}.${ext}`;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const { error: upErr } = await admin.storage.from("cf-media").upload(objectPath, bytes, {
+          contentType: file.type,
+          upsert: false,
+        });
+        if (upErr)
+          return jsonResponse(req, { data: null, error: "Não foi possível enviar o anexo." }, 500);
+        return jsonResponse(
+          req,
+          {
+            data: {
+              path: objectPath,
+              name: file.name.slice(0, 160),
+              message: "Anexo enviado.",
+            },
+            error: null,
+          },
+          201,
+        );
+      }
+
+      // ── Fase 15: solicitações de desconto, parcelamento, vencimento e acordo
+      if (action === "create-request") {
+        const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        try {
+          const { createPortalRequest } = await import("./portal-requests.server");
+          const result = await createPortalRequest(admin, portal, {
+            charge_id: String(body["charge_id"] ?? ""),
+            kind: String(body["kind"] ?? "discount") as
+              | "discount"
+              | "installment"
+              | "due_date_change"
+              | "agreement",
+            requested_discount_cents: Number(body["requested_discount_cents"] ?? 0),
+            requested_installments: Number(body["requested_installments"] ?? 1),
+            requested_due_date: String(body["requested_due_date"] ?? ""),
+            justification: String(body["justification"] ?? ""),
+            payment_proposal: String(body["payment_proposal"] ?? ""),
+            attachment_path: String(body["attachment_path"] ?? ""),
+            attachment_name: String(body["attachment_name"] ?? ""),
+          });
+          const { recordAccessAudit } = await import("./advanced/ops.server");
+          await recordAccessAudit(admin, {
+            workspaceId: portal.workspaceId,
+            actorType: "portal",
+            actorId: portal.clientId,
+            action: "portal.request_created",
+            resource: "cf_portal_requests",
+            resourceId: String(result.request.id),
+            metadata: { kind: result.request.kind, charge_id: result.request.charge_id },
+          });
+          return jsonResponse(req, { data: result, error: null }, 201);
+        } catch (err) {
+          return jsonResponse(
+            req,
+            {
+              data: null,
+              error: err instanceof Error ? err.message : "Não foi possível registrar a solicitação.",
+            },
+            400,
+          );
+        }
       }
 
       if (action === "request-support") {

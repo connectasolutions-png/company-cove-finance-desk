@@ -120,6 +120,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleNegotiations } = await import("./advanced/negotiations.server");
         return await handleNegotiations(advCtx);
       }
+      if (sub === "portal-requests") {
+        const { handlePortalRequests } = await import("./advanced/portal-requests.server");
+        return await handlePortalRequests(advCtx);
+      }
       if (sub === "payables") {
         const { handlePayables } = await import("./advanced/payables.server");
         return await handlePayables(advCtx);

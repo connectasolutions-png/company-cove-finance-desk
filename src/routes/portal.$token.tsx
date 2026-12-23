@@ -2,25 +2,28 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Bell,
   CheckCircle2,
-  Clock,
-  Copy,
-  Download,
   FileText,
+  HandCoins,
   LifeBuoy,
-  QrCode,
   RefreshCw,
   Send,
-  Upload,
   Wallet,
 } from "lucide-react";
 import {
   fetchPortal,
   requestPortalSupport,
-  uploadPortalReceipt,
   type PortalData,
+  type PortalRequest,
 } from "@/services/collection";
 import { formatCurrencyBRL, formatDateBR, formatDateTimeBR } from "@/utils/validators";
+import {
+  PortalInvoiceDetail,
+  chargeIsOverdue,
+  chargeOpenCents,
+  chargeStatusLabel,
+} from "@/components/portal/PortalInvoiceDetail";
 
 const PERIODICITY_LABEL: Record<string, string> = {
   monthly: "Mensal",
@@ -30,15 +33,49 @@ const PERIODICITY_LABEL: Record<string, string> = {
   annual: "Anual",
 };
 
+const KIND_LABEL: Record<string, string> = {
+  discount: "Desconto",
+  installment: "Parcelamento",
+  due_date_change: "Alteração de vencimento",
+  agreement: "Proposta de acordo",
+};
+
+const REQUEST_STATUS_LABEL: Record<string, string> = {
+  received: "Recebida",
+  in_review: "Em análise",
+  needs_info: "Aguarda informação",
+  approved: "Aprovada",
+  rejected: "Recusada",
+  cancelled: "Cancelada",
+};
+
+type TabKey = "home" | "invoices" | "requests" | "contracts" | "history" | "support";
+type InvoiceFilter = "all" | "open" | "pending" | "overdue" | "paid" | "cancelled";
+
+const INVOICE_FILTERS: Array<{ key: InvoiceFilter; label: string }> = [
+  { key: "all", label: "Todas" },
+  { key: "open", label: "Em aberto" },
+  { key: "pending", label: "Pendentes" },
+  { key: "overdue", label: "Vencidas" },
+  { key: "paid", label: "Pagas" },
+  { key: "cancelled", label: "Canceladas" },
+];
+
+function requestStatusColor(status: string): string {
+  if (status === "approved") return "var(--good)";
+  if (status === "rejected") return "var(--bad)";
+  if (status === "needs_info") return "var(--warn)";
+  return "var(--info)";
+}
+
 function PortalPage() {
   const { token } = Route.useParams();
   const [data, setData] = useState<PortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"open" | "paid" | "overdue" | "contracts" | "history" | "support">("open");
+  const [tab, setTab] = useState<TabKey>("home");
+  const [filter, setFilter] = useState<InvoiceFilter>("all");
   const [selectedCharge, setSelectedCharge] = useState<Record<string, unknown> | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [supportSubject, setSupportSubject] = useState("");
   const [supportMessage, setSupportMessage] = useState("");
@@ -58,52 +95,54 @@ function PortalPage() {
     }
   }, [token]);
 
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetchPortal(token);
+      setData(res);
+    } catch {
+      // mantém os dados atuais em caso de falha temporária
+    }
+  }, [token]);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  const charges = useMemo(() => (data?.charges ?? []) as Array<Record<string, unknown>>, [data]);
   const todayIso = new Date().toISOString().slice(0, 10);
+  const charges = useMemo(() => (data?.charges ?? []) as Array<Record<string, unknown>>, [data]);
+  const requests = useMemo(() => (data?.requests ?? []) as PortalRequest[], [data]);
+  const notifications = data?.notifications ?? [];
+  const payments = useMemo(() => (data?.payments ?? []) as Array<Record<string, unknown>>, [data]);
 
-  const isOverdue = (ch: Record<string, unknown>) =>
-    String(ch["status"]) === "overdue" ||
-    (String(ch["status"]) === "pending" && String(ch["due_date"] ?? "").slice(0, 10) < todayIso);
-
-  const openCharges = charges.filter(
-    (c) => String(c["status"]) === "pending" && !isOverdue(c),
-  );
-  const overdueCharges = charges.filter((c) => isOverdue(c));
+  const openCharges = charges.filter((c) => String(c["status"]) === "pending" && !chargeIsOverdue(c, todayIso));
+  const overdueCharges = charges.filter((c) => chargeIsOverdue(c, todayIso));
   const paidCharges = charges.filter((c) => String(c["status"]) === "paid");
+  const cancelledCharges = charges.filter((c) => ["cancelled", "refunded"].includes(String(c["status"])));
+  const totalOpen = [...openCharges, ...overdueCharges].reduce((acc, c) => acc + chargeOpenCents(c), 0);
+  const totalPaid = paidCharges.reduce((acc, c) => acc + Number(c["paid_amount_cents"] ?? c["amount_cents"] ?? 0), 0);
+  const pendingRequests = requests.filter((r) => ["received", "in_review", "needs_info"].includes(r.status));
+  const approvedRequests = requests.filter((r) => r.status === "approved");
+  const upcoming = [...openCharges]
+    .sort((a, b) => String(a["due_date"]).localeCompare(String(b["due_date"])))
+    .slice(0, 4);
 
-  const totalOpen = [...openCharges, ...overdueCharges].reduce(
-    (acc, c) => acc + Number(c["amount_cents"] ?? 0) - Number(c["paid_amount_cents"] ?? 0),
-    0,
-  );
-
-  async function handleCopy(code: string) {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setFeedback("Não foi possível copiar automaticamente. Selecione o código manualmente.");
+  const filteredCharges = useMemo(() => {
+    switch (filter) {
+      case "open":
+        return [...openCharges, ...overdueCharges];
+      case "pending":
+        return openCharges;
+      case "overdue":
+        return overdueCharges;
+      case "paid":
+        return paidCharges;
+      case "cancelled":
+        return cancelledCharges;
+      default:
+        return charges;
     }
-  }
-
-  async function handleUpload(chargeId: string, file: File | null) {
-    if (!file) return;
-    setUploadingId(chargeId);
-    setFeedback(null);
-    try {
-      const res = await uploadPortalReceipt(token, chargeId, file);
-      setFeedback(res.message);
-      await load();
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Falha ao enviar comprovante.");
-    } finally {
-      setUploadingId(null);
-    }
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, charges, todayIso]);
 
   async function handleSupport(e: React.FormEvent) {
     e.preventDefault();
@@ -150,34 +189,43 @@ function PortalPage() {
     );
   }
 
-  const tabs: Array<{ key: typeof tab; label: string; count?: number }> = [
-    { key: "open", label: "Em aberto", count: openCharges.length },
-    { key: "overdue", label: "Vencidas", count: overdueCharges.length },
-    { key: "paid", label: "Pagas", count: paidCharges.length },
+  const branding = data.branding ?? null;
+  const brandName = branding?.commercial_name || data.workspace.name;
+  const brandAccent = branding?.accent_color || "";
+  const brandPrimary = branding?.primary_color || "";
+
+  const tabs: Array<{ key: TabKey; label: string; count?: number }> = [
+    { key: "home", label: "Início" },
+    { key: "invoices", label: "Minhas faturas", count: charges.length },
+    { key: "requests", label: "Solicitações", count: pendingRequests.length },
     { key: "contracts", label: "Contratos", count: data.contracts.length },
-    { key: "history", label: "Histórico", count: data.payments.length },
+    { key: "history", label: "Pagamentos", count: data.payments.length },
     { key: "support", label: "Atendimento" },
   ];
 
   const renderChargeCard = (ch: Record<string, unknown>) => {
     const id = String(ch["id"]);
     const status = String(ch["status"]);
-    const overdue = isOverdue(ch);
+    const overdue = chargeIsOverdue(ch, todayIso);
     const amount = Number(ch["amount_cents"] ?? 0);
     const paidAmount = Number(ch["paid_amount_cents"] ?? 0);
-    const remaining = Math.max(0, amount - paidAmount);
-    const pixCode = String(ch["pix_qr_code"] ?? "");
-    const pixBase64 = String(ch["pix_qr_code_base64"] ?? "");
-    const ticketUrl = String(ch["pix_ticket_url"] ?? "");
-    const receiptUrl = String(ch["receipt_signed_url"] ?? "");
-    const isOpen = status === "pending" || overdue;
+    const remaining = chargeOpenCents(ch);
+    const isOpen = status === "pending" || status === "overdue";
+    const chRequests = requests.filter((r) => r.charge_id === id);
+    const openRequest = chRequests.find((r) => ["received", "in_review", "needs_info"].includes(r.status));
+    const approved = chRequests.find((r) => r.status === "approved");
+
     return (
-      <article key={id} className="cf-card p-4 space-y-3">
+      <article key={id} className="cf-card p-4 space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-semibold truncate">{String(ch["title"] ?? "Cobrança")}</p>
-            <p className="text-xs font-mono-num" style={{ color: "var(--ink-3)" }}>
-              #{String(ch["charge_code"] ?? "")} · vence {formatDateBR(String(ch["due_date"] ?? ""))}
+            <p className="text-xs" style={{ color: "var(--ink-2)" }}>
+              {String(ch["description"] || "Sem descrição complementar.")}
+            </p>
+            <p className="text-xs mt-1" style={{ color: "var(--ink-3)" }}>
+              Empresa: {brandName} · #{String(ch["charge_code"] ?? "")} · vence{" "}
+              {formatDateBR(String(ch["due_date"] ?? ""))}
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -196,73 +244,53 @@ function PortalPage() {
                 backgroundColor: "var(--card-3)",
               }}
             >
-              {status === "paid" ? "Pago" : overdue ? "Vencido" : status === "cancelled" ? "Cancelado" : "Em aberto"}
+              {chargeStatusLabel(ch, todayIso)}
             </span>
           </div>
         </div>
 
         {paidAmount > 0 && paidAmount < amount && (
           <p className="text-xs" style={{ color: "var(--ink-2)" }}>
-            Pagamento parcial registrado: {formatCurrencyBRL(paidAmount)} · restante{" "}
-            {formatCurrencyBRL(remaining)}
+            Pagamento parcial registrado: {formatCurrencyBRL(paidAmount)} · restante {formatCurrencyBRL(remaining)}
           </p>
         )}
 
-        {isOpen && (
-          <div className="flex flex-wrap gap-2">
-            {pixCode && (
-              <button
-                type="button"
-                onClick={() => setSelectedCharge(ch)}
-                className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                Ver QR Code Pix
-              </button>
-            )}
-            {ticketUrl && (
-              <a
-                href={ticketUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-              >
-                <Wallet className="w-3.5 h-3.5" />
-                Link de pagamento
-              </a>
-            )}
-            <label className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
-              {uploadingId === id ? "Enviando..." : "Enviar comprovante"}
-              <input
-                type="file"
-                className="hidden"
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                onChange={(e) => void handleUpload(id, e.target.files?.[0] ?? null)}
-              />
-            </label>
-          </div>
-        )}
+        {openRequest ? (
+          <p className="text-[11px] font-semibold" style={{ color: "var(--info)" }}>
+            Solicitação de {KIND_LABEL[openRequest.kind]?.toLowerCase() ?? openRequest.kind}:{" "}
+            {REQUEST_STATUS_LABEL[openRequest.status]}
+          </p>
+        ) : null}
+        {approved ? (
+          <p className="text-[11px] font-semibold" style={{ color: "var(--good)" }}>
+            Condição aprovada: {formatCurrencyBRL(approved.decided_final_cents)}
+            {approved.decided_installments > 1 ? ` em ${approved.decided_installments}x` : ""}
+          </p>
+        ) : null}
 
-        {status === "paid" && receiptUrl && (
-          <a
-            href={receiptUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCharge(ch)}
+            className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >
-            <Download className="w-3.5 h-3.5" />
-            Baixar recibo
-          </a>
-        )}
+            <Wallet className="w-3.5 h-3.5" />
+            {isOpen ? "Abrir fatura e pagar" : "Ver detalhes"}
+          </button>
+          {isOpen && String(ch["pix_ticket_url"] ?? "") ? (
+            <a
+              href={String(ch["pix_ticket_url"])}
+              target="_blank"
+              rel="noreferrer"
+              className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+            >
+              Link de pagamento
+            </a>
+          ) : null}
+        </div>
       </article>
     );
   };
-
-  const branding = data.branding ?? null;
-  const brandName = branding?.commercial_name || data.workspace.name;
-  const brandAccent = branding?.accent_color || "";
-  const brandPrimary = branding?.primary_color || "";
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}>
@@ -337,36 +365,234 @@ function PortalPage() {
           ))}
         </nav>
 
-        {tab === "open" && (
-          <section className="space-y-3">
-            {openCharges.length === 0 && (
-              <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-                Nenhuma cobrança em aberto no momento.
-              </p>
+        {tab === "home" && (
+          <div className="space-y-5">
+            <section className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="cf-card p-4">
+                <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--ink-3)" }}>
+                  Total em aberto
+                </p>
+                <p className="font-display text-xl font-bold font-mono-num">{formatCurrencyBRL(totalOpen)}</p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  {openCharges.length + overdueCharges.length} fatura(s) em aberto
+                </p>
+              </div>
+              <div className="cf-card p-4">
+                <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--ink-3)" }}>
+                  Faturas vencidas
+                </p>
+                <p className="font-display text-xl font-bold font-mono-num" style={{ color: overdueCharges.length ? "var(--bad)" : "var(--ink)" }}>
+                  {overdueCharges.length}
+                </p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  {formatCurrencyBRL(overdueCharges.reduce((s, c) => s + chargeOpenCents(c), 0))} em atraso
+                </p>
+              </div>
+              <div className="cf-card p-4">
+                <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--ink-3)" }}>
+                  Próximos vencimentos
+                </p>
+                <p className="font-display text-xl font-bold font-mono-num">{upcoming.length}</p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  {upcoming[0] ? `Próximo em ${formatDateBR(String(upcoming[0]["due_date"] ?? ""))}` : "Nada a vencer"}
+                </p>
+              </div>
+              <div className="cf-card p-4">
+                <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--ink-3)" }}>
+                  Pagamentos realizados
+                </p>
+                <p className="font-display text-xl font-bold font-mono-num" style={{ color: "var(--good)" }}>
+                  {formatCurrencyBRL(totalPaid)}
+                </p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  {paidCharges.length} fatura(s) paga(s)
+                </p>
+              </div>
+              <div className="cf-card p-4">
+                <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--ink-3)" }}>
+                  Acordos pendentes
+                </p>
+                <p className="font-display text-xl font-bold font-mono-num" style={{ color: pendingRequests.length ? "var(--warn)" : "var(--ink)" }}>
+                  {pendingRequests.length}
+                </p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  {approvedRequests.length} aprovado(s) no histórico
+                </p>
+              </div>
+              <div className="cf-card p-4">
+                <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--ink-3)" }}>
+                  Solicitações em análise
+                </p>
+                <p className="font-display text-xl font-bold font-mono-num" style={{ color: pendingRequests.length ? "var(--info)" : "var(--ink)" }}>
+                  {pendingRequests.filter((r) => r.status !== "needs_info").length}
+                </p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  {pendingRequests.filter((r) => r.status === "needs_info").length} aguardando sua informação
+                </p>
+              </div>
+            </section>
+
+            {notifications.length > 0 && (
+              <section className="cf-card p-4 space-y-2">
+                <h2 className="font-display font-bold text-base flex items-center gap-1.5">
+                  <Bell className="w-4 h-4" style={{ color: "var(--accent)" }} />
+                  Avisos recentes
+                </h2>
+                <ul className="space-y-1.5">
+                  {notifications.slice(0, 4).map((n) => (
+                    <li key={n.id} className="text-xs rounded-lg p-2.5" style={{ backgroundColor: "var(--card-2)" }}>
+                      <p>{n.message}</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: "var(--ink-3)" }}>
+                        {formatDateTimeBR(n.created_at)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-            {openCharges.map(renderChargeCard)}
-          </section>
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display font-bold text-base">Próximos vencimentos</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter("open");
+                    setTab("invoices");
+                  }}
+                  className="cf-btn-secondary px-3 py-1.5 text-xs"
+                >
+                  Ver todas as faturas
+                </button>
+              </div>
+              {upcoming.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--ink-3)" }}>
+                  Nenhuma fatura em aberto no momento.
+                </p>
+              ) : (
+                upcoming.map(renderChargeCard)
+              )}
+            </section>
+
+            {overdueCharges.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="font-display font-bold text-base" style={{ color: "var(--bad)" }}>
+                  Faturas vencidas
+                </h2>
+                {overdueCharges.slice(0, 3).map(renderChargeCard)}
+              </section>
+            )}
+          </div>
         )}
 
-        {tab === "overdue" && (
-          <section className="space-y-3">
-            {overdueCharges.length === 0 && (
-              <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-                Você não possui cobranças vencidas.
-              </p>
-            )}
-            {overdueCharges.map(renderChargeCard)}
-          </section>
+        {tab === "invoices" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {INVOICE_FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setFilter(f.key)}
+                  className={`${filter === f.key ? "cf-btn-primary" : "cf-btn-secondary"} px-3 py-1.5 text-xs`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <section className="space-y-3">
+              {filteredCharges.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--ink-3)" }}>
+                  Nenhuma fatura nesta situação.
+                </p>
+              ) : (
+                filteredCharges.map(renderChargeCard)
+              )}
+            </section>
+          </div>
         )}
 
-        {tab === "paid" && (
+        {tab === "requests" && (
           <section className="space-y-3">
-            {paidCharges.length === 0 && (
-              <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-                Nenhum pagamento registrado ainda.
-              </p>
+            {requests.length === 0 ? (
+              <div className="cf-card p-6 text-center space-y-1">
+                <HandCoins className="w-6 h-6 mx-auto" style={{ color: "var(--ink-3)" }} />
+                <p className="text-sm font-semibold">Nenhuma solicitação registrada</p>
+                <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                  Abra uma fatura em aberto e use "Solicitar desconto", "Parcelar", "Alterar vencimento" ou
+                  "Proposta de acordo".
+                </p>
+              </div>
+            ) : (
+              requests.map((r) => {
+                const ch = charges.find((c) => String(c["id"]) === r.charge_id);
+                return (
+                  <article key={r.id} className="cf-card p-4 space-y-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-sm">
+                          {KIND_LABEL[r.kind] ?? r.kind}
+                          {ch ? ` · fatura #${String(ch["charge_code"] ?? "")}` : ""}
+                        </p>
+                        <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                          Aberta em {formatDateBR(r.created_at.slice(0, 10))}
+                          {r.decided_at ? ` · decidida em ${formatDateBR(r.decided_at.slice(0, 10))}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{ backgroundColor: "var(--card-3)", color: requestStatusColor(r.status) }}
+                      >
+                        {REQUEST_STATUS_LABEL[r.status] ?? r.status}
+                      </span>
+                    </div>
+                    <p className="text-xs" style={{ color: "var(--ink-2)" }}>
+                      Valor original {formatCurrencyBRL(r.original_amount_cents)} · em aberto{" "}
+                      {formatCurrencyBRL(r.open_amount_cents)}
+                      {r.requested_discount_cents > 0
+                        ? ` · desconto pedido ${formatCurrencyBRL(r.requested_discount_cents)}`
+                        : ""}
+                      {r.requested_installments > 1 ? ` · ${r.requested_installments}x` : ""}
+                      {r.requested_due_date ? ` · novo vencimento ${formatDateBR(r.requested_due_date)}` : ""}
+                    </p>
+                    <p className="text-xs" style={{ color: "var(--ink-2)" }}>
+                      Justificativa: {r.justification}
+                    </p>
+                    {r.status === "needs_info" && r.info_request ? (
+                      <p className="text-xs rounded-lg p-2.5" style={{ backgroundColor: "var(--warn-soft)", color: "var(--warn)" }}>
+                        A empresa pediu uma informação: {r.info_request}
+                      </p>
+                    ) : null}
+                    {r.status === "approved" ? (
+                      <p className="text-xs rounded-lg p-2.5" style={{ backgroundColor: "var(--good-soft)", color: "var(--good)" }}>
+                        Aprovada: valor final {formatCurrencyBRL(r.decided_final_cents)}
+                        {r.decided_discount_cents > 0
+                          ? ` (desconto ${formatCurrencyBRL(r.decided_discount_cents)})`
+                          : ""}
+                        {r.decided_installments > 1
+                          ? ` em ${r.decided_installments}x, 1ª parcela em ${formatDateBR(String(r.decided_first_due_date ?? ""))}`
+                          : `, vencimento em ${formatDateBR(String(r.decided_first_due_date ?? ""))}`}
+                        {r.decision_reason ? ` · ${r.decision_reason}` : ""}
+                      </p>
+                    ) : null}
+                    {r.status === "rejected" ? (
+                      <p className="text-xs rounded-lg p-2.5" style={{ backgroundColor: "var(--bad-soft)", color: "var(--bad)" }}>
+                        Recusada: {r.decision_reason || "sem motivo informado"}
+                      </p>
+                    ) : null}
+                    {ch ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCharge(ch)}
+                        className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Abrir fatura
+                      </button>
+                    ) : null}
+                  </article>
+                );
+              })
             )}
-            {paidCharges.map(renderChargeCard)}
           </section>
         )}
 
@@ -505,69 +731,18 @@ function PortalPage() {
       </main>
 
       {selectedCharge && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(0,0,0,0.55)" }}
-          onClick={() => setSelectedCharge(null)}
-        >
-          <div
-            className="cf-card p-5 max-w-md w-full space-y-3 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-display font-bold text-lg">{String(selectedCharge["title"])}</p>
-                <p className="text-xs font-mono-num" style={{ color: "var(--ink-3)" }}>
-                  #{String(selectedCharge["charge_code"])} · {formatCurrencyBRL(Number(selectedCharge["amount_cents"] ?? 0))}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCharge(null)}
-                className="cf-btn-secondary px-2.5 py-1 text-xs"
-              >
-                Fechar
-              </button>
-            </div>
-            {String(selectedCharge["pix_qr_code_base64"] ?? "") && (
-              <img
-                src={`data:image/png;base64,${String(selectedCharge["pix_qr_code_base64"])}`}
-                alt="QR Code Pix"
-                className="w-56 h-56 mx-auto rounded-lg bg-white p-2"
-              />
-            )}
-            {String(selectedCharge["pix_qr_code"] ?? "") && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
-                  Pix copia e cola
-                </p>
-                <textarea
-                  readOnly
-                  value={String(selectedCharge["pix_qr_code"])}
-                  className="cf-input w-full px-3 py-2 text-xs font-mono-num min-h-[80px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(String(selectedCharge["pix_qr_code"]))}
-                  className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  {copied ? "Copiado!" : "Copiar código Pix"}
-                </button>
-              </div>
-            )}
-            {selectedCharge["pix_expires_at"] && (
-              <p className="text-xs flex items-center gap-1" style={{ color: "var(--ink-3)" }}>
-                <Clock className="w-3 h-3" />
-                Expira em {formatDateTimeBR(String(selectedCharge["pix_expires_at"]))}
-              </p>
-            )}
-            <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
-              A visualização do QR Code não confirma o pagamento. A confirmação ocorre após a
-              identificação do pagamento pelo Mercado Pago ou conferência do comprovante pela empresa.
-            </p>
-          </div>
-        </div>
+        <PortalInvoiceDetail
+          token={token}
+          charge={selectedCharge}
+          companyName={brandName}
+          payments={payments}
+          requests={requests}
+          settings={data.settings ?? null}
+          todayIso={todayIso}
+          onClose={() => setSelectedCharge(null)}
+          onRefresh={refresh}
+          onFeedback={(message) => setFeedback(message)}
+        />
       )}
 
       {branding?.document_footer ? (
@@ -584,7 +759,7 @@ export const Route = createFileRoute("/portal/$token")({
   head: () => ({
     meta: [
       { title: "Portal do Cliente | Connect Finance" },
-      { name: "description", content: "Consulte cobranças, contratos e envie comprovantes." },
+      { name: "description", content: "Consulte faturas, pague com Pix, solicite descontos e acompanhe acordos." },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

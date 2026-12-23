@@ -297,6 +297,51 @@ export interface PortalBranding {
   receipt_header: string;
 }
 
+export interface PortalRequest {
+  id: string;
+  kind: "discount" | "installment" | "due_date_change" | "agreement";
+  status: "received" | "in_review" | "needs_info" | "approved" | "rejected" | "cancelled";
+  charge_id: string;
+  original_amount_cents: number;
+  open_amount_cents: number;
+  requested_discount_cents: number;
+  requested_installments: number;
+  requested_due_date: string | null;
+  requested_total_cents: number;
+  justification: string;
+  payment_proposal: string;
+  attachment_name: string;
+  decided_discount_cents: number;
+  decided_final_cents: number;
+  decided_installments: number;
+  decided_first_due_date: string | null;
+  decision_reason: string;
+  info_request: string;
+  decided_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PortalSettings {
+  allow_discount_requests: boolean;
+  max_discount_pct: number;
+  allow_installments: boolean;
+  max_installments: number;
+  allow_due_date_change: boolean;
+  allow_agreement: boolean;
+  allow_attachment: boolean;
+}
+
+export interface PortalNotification {
+  id: string;
+  request_id: string | null;
+  event: string;
+  channel: string;
+  status: string;
+  message: string;
+  created_at: string;
+}
+
 export interface PortalData {
   workspace: { name: string; phone: string; email: string; pix_key_label: string };
   branding?: PortalBranding | null;
@@ -312,6 +357,10 @@ export interface PortalData {
   charges: Array<Record<string, unknown>>;
   contracts: Array<Record<string, unknown>>;
   payments: Array<Record<string, unknown>>;
+  requests?: PortalRequest[];
+  request_history?: Array<Record<string, unknown>>;
+  notifications?: PortalNotification[];
+  settings?: PortalSettings | null;
 }
 
 export async function fetchPortal(token: string): Promise<PortalData> {
@@ -359,4 +408,69 @@ export async function requestPortalSupport(
   };
   if (!resp.ok || payload.error) throw new Error(payload.error ?? "Falha ao solicitar atendimento.");
   return payload.data as { protocol: string; email_notified: boolean };
+}
+
+// ── Fase 15: autoatendimento do portal ───────────────────────────────────────
+async function portalPost<T>(token: string, action: string, body: unknown): Promise<T> {
+  const url = new URL("/api/public/cf-portal", window.location.origin);
+  url.searchParams.set("token", token);
+  url.searchParams.set("action", action);
+  const resp = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await resp.json().catch(() => ({}))) as { data?: T; error?: string };
+  if (!resp.ok || payload.error) throw new Error(payload.error ?? "Não foi possível concluir a ação.");
+  return payload.data as T;
+}
+
+export function generatePortalPix(
+  token: string,
+  chargeId: string,
+  payerCpf?: string,
+): Promise<{ charge: Record<string, unknown>; reused: boolean }> {
+  return portalPost(token, "generate-pix", { charge_id: chargeId, payer_cpf: payerCpf ?? "" });
+}
+
+export function verifyPortalPix(
+  token: string,
+  chargeId: string,
+): Promise<{ charge: Record<string, unknown>; mp_status: string; paid: boolean }> {
+  return portalPost(token, "verify-pix", { charge_id: chargeId });
+}
+
+export async function uploadPortalRequestAttachment(
+  token: string,
+  file: File,
+): Promise<{ path: string; name: string; message: string }> {
+  const url = new URL("/api/public/cf-portal", window.location.origin);
+  url.searchParams.set("token", token);
+  url.searchParams.set("action", "upload-request-attachment");
+  const formData = new FormData();
+  formData.append("file", file);
+  const resp = await fetch(url.toString(), { method: "POST", body: formData });
+  const payload = (await resp.json().catch(() => ({}))) as {
+    data?: { path: string; name: string; message: string };
+    error?: string;
+  };
+  if (!resp.ok || payload.error) throw new Error(payload.error ?? "Falha ao enviar o anexo.");
+  return payload.data as { path: string; name: string; message: string };
+}
+
+export function createPortalRequest(
+  token: string,
+  input: {
+    charge_id: string;
+    kind: "discount" | "installment" | "due_date_change" | "agreement";
+    requested_discount_cents?: number;
+    requested_installments?: number;
+    requested_due_date?: string;
+    justification: string;
+    payment_proposal?: string;
+    attachment_path?: string;
+    attachment_name?: string;
+  },
+): Promise<{ request: PortalRequest; message: string }> {
+  return portalPost(token, "create-request", input);
 }
