@@ -11,6 +11,7 @@ import {
   loadEvolutionCredentials,
 } from "./evolution.server";
 import { assertAdminRole, requireAuthContext, ResponseError } from "./supabase.server";
+import { assertWithinLimit } from "./plan-limits.server";
 import {
   clampAntiBanSettings,
   formatCurrencyBRL,
@@ -213,6 +214,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       const retries = Math.min(3, Math.max(1, Math.round(Number(body.retries ?? 2))));
+
+      // Limite de mensagens do plano (backend)
+      const batchSize = Array.isArray(body.recipients) ? Math.min(30, body.recipients.length) : 1;
+      await assertWithinLimit(admin, auth.workspaceId, "messages", batchSize);
 
       // Modo lote direto (API-to-API) com teto seguro
       if (Array.isArray(body.recipients) && body.recipients.length > 0) {

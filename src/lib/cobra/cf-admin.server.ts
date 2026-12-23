@@ -14,6 +14,11 @@ const planSchema = z.object({
   member_limit: z.number().int().nonnegative().nullable(),
   client_limit: z.number().int().nonnegative().nullable(),
   monthly_message_limit: z.number().int().nonnegative().nullable(),
+  charge_limit: z.number().int().nonnegative().nullable().optional(),
+  billing_type: z.enum(["trial", "monthly", "lifetime"]).optional(),
+  trial_days: z.number().int().nonnegative().optional(),
+  is_unlimited: z.boolean().optional(),
+  active: z.boolean().optional(),
 });
 const subscriptionSchema = z.object({
   workspace_id: idSchema,
@@ -44,21 +49,25 @@ export async function handleRequest(req: Request) {
     const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page")) || 1));
     if (
       req.method === "GET" &&
-      ["companies", "users", "plans", "subscriptions", "audit"].includes(action)
+      ["companies", "users", "plans", "subscriptions", "payments", "audit"].includes(action)
     ) {
       const tables: Record<string, string> = {
         companies: "cf_workspaces",
         users: "profiles",
         plans: "cf_platform_plans",
         subscriptions: "cf_workspace_subscriptions",
+        payments: "cf_subscription_payments",
         audit: "cf_platform_audit_logs",
       };
       const columns: Record<string, string> = {
         companies: "id,name,slug,email,created_at",
         users: "id,display_name,created_at,cf_workspace_members(workspace_id,role)",
         plans:
-          "id,name,monthly_price_cents,member_limit,client_limit,monthly_message_limit,active,created_at",
-        subscriptions: "id,workspace_id,plan_id,status,starts_at,ends_at,updated_at",
+          "id,name,slug,monthly_price_cents,billing_type,member_limit,client_limit,charge_limit,monthly_message_limit,trial_days,is_unlimited,active,created_at",
+        subscriptions:
+          "id,workspace_id,plan_id,status,billing_type,price_cents,starts_at,ends_at,next_due_at,updated_at",
+        payments:
+          "id,workspace_id,plan_slug,plan_name,billing_type,amount_cents,status,mp_payment_id,mp_status_detail,payer_email,created_at,paid_at",
         audit: "id,actor_user_id,action,details,created_at",
       };
       const { data, error, count } = await client
@@ -89,6 +98,13 @@ export async function handleRequest(req: Request) {
     if (req.method === "POST" && action === "plans") {
       const body = planSchema.parse(await req.json());
       const { error } = await client.from("cf_platform_plans").insert(body);
+      check(error);
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
+    if (req.method === "PUT" && action === "plans") {
+      const planId = idSchema.parse(url.searchParams.get("id") ?? "");
+      const body = planSchema.partial().parse(await req.json());
+      const { error } = await client.from("cf_platform_plans").update(body).eq("id", planId);
       check(error);
       return jsonResponse(req, { data: { saved: true }, error: null });
     }
@@ -140,7 +156,7 @@ export async function handleRequest(req: Request) {
       const subscription = await client
         .from("cf_workspace_subscriptions")
         .select(
-          "status,ends_at,cf_platform_plans(name,member_limit,client_limit,monthly_message_limit)",
+          "status,ends_at,billing_type,price_cents,next_due_at,cf_platform_plans(name,slug,member_limit,client_limit,charge_limit,monthly_message_limit,billing_type)",
         )
         .eq("workspace_id", workspaceId)
         .maybeSingle();

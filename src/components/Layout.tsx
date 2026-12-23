@@ -24,6 +24,7 @@ import {
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
 import { CommandPalette } from "./CommandPalette";
+import { PlanCheckoutGate } from "./PlanCheckoutGate";
 import {
   animateClipPathPill,
   isReducedMotion,
@@ -67,6 +68,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Config.",
     icon: Settings,
   },
+  {
+    to: "/assinatura",
+    id: "assinatura",
+    label: "Minha Assinatura",
+    shortLabel: "Plano",
+    icon: CreditCard,
+  },
 ];
 
 const MOBILE_PRIMARY_IDS = ["dashboard", "cobrancas", "financeiro", "crm"];
@@ -80,6 +88,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/agenda": "Agenda & Retornos",
   "/automacao": "Automação WhatsApp & Agente IA",
   "/integracoes": "Integrações & Configurações",
+  "/assinatura": "Minha Assinatura",
   "/administracao": "Administração",
   "/administracao/integracoes/evolution": "Administração · Evolution API",
 };
@@ -498,6 +507,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <PlanCheckoutGate />
 
       {/* =====================================================================
           MOBILE BOTTOM NAVBAR (< 768px) + GAVETA "MAIS"

@@ -62,6 +62,27 @@ export async function requireAuthContext(req: Request): Promise<{
     .maybeSingle();
 
   if (error || !membership) {
+    // Duplo contexto: administrador global sem empresa própria recebe uma automaticamente
+    const { data: isAdmin } = await admin.rpc("has_role", {
+      _user_id: userId,
+      _role: "global_admin",
+    });
+    if (isAdmin === true) {
+      const { data: ensured } = await admin.rpc("cf_ensure_admin_workspace");
+      const ws = (ensured as { workspace?: { id?: string } } | null)?.workspace;
+      if (ws?.id) {
+        return {
+          admin,
+          auth: {
+            userId,
+            email,
+            workspaceId: String(ws.id),
+            role: "owner",
+            displayName: email.split("@")[0] || "Administrador",
+          },
+        };
+      }
+    }
     throw new ResponseError("Workspace não encontrado para esta conta.", 403);
   }
 

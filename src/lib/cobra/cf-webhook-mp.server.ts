@@ -28,6 +28,19 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     const admin = await createAdminClient();
+
+    // ETAPA 2 — pagamentos de assinatura de plano (reutiliza o mesmo webhook)
+    const { processSubscriptionWebhook } = await import("./subscription-webhook.server");
+    const subResult = await processSubscriptionWebhook({
+      admin,
+      dataId,
+      xSignature: req.headers.get("x-signature"),
+      xRequestId: req.headers.get("x-request-id"),
+    }).catch(() => ({ handled: false as const }));
+    if (subResult.handled) {
+      return jsonResponse(req, { data: { processed: true, scope: "subscription", ...subResult }, error: null });
+    }
+
     const { data: charge } = await admin
       .from("cf_charges")
       .select("*, cf_clients(id, name, phone_sanitized)")

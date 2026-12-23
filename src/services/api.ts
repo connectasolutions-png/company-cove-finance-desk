@@ -137,6 +137,13 @@ async function invokeEdge<T>(
   };
 
   if (!resp.ok || payload.error) {
+    if (resp.status === 402 && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("cf:limit-reached", {
+          detail: payload.error || "Limite do plano atingido.",
+        }),
+      );
+    }
     throw new ApiError(payload.error || `Erro HTTP ${resp.status}`, resp.status);
   }
   return renewPrivateMedia(payload.data);

@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { OFFICIAL_PLANS, formatPlanLimit, requestPlanCheckout } from "@/lib/plans";
 import { isReducedMotion, MOTION_DURATION, MOTION_EASE, q } from "../utils/motionConfig";
 
 export const LoginPage: React.FC = () => {
@@ -530,28 +531,50 @@ export const LoginPage: React.FC = () => {
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 my-8">
-            {[
-              { name: "Gratuito", price: "R$ 0,00", period: "7 dias" },
-              { name: "Básico", price: "R$ 29,90", period: "Mensal" },
-              { name: "Pro", price: "R$ 39,90", period: "Mensal" },
-              { name: "Business", price: "R$ 69,90", period: "Mensal" },
-              { name: "Vitalício", price: "R$ 99,90", period: "Pagamento único" },
-            ].map((plan) => (
-<article key={plan.name} aria-label={`Plano ${plan.name}`} className="cf-card p-5 min-w-0">
-  <h3 className="font-display text-lg font-semibold mb-5">{plan.name}</h3>
-  <p className="text-2xl font-bold whitespace-nowrap">{plan.price}</p>
-  <p className="text-sm mt-2" style={{ color: "var(--ink-2)" }}>{plan.period}</p>
-  <button
-    type="button"
-    onClick={() => {
-      localStorage.setItem('selectedPlan', plan.name);
-      openAccess("signup");
-    }}
-    className="cf-btn-primary px-5 py-3 mt-3"
-  >
-    Criar minha conta
-  </button>
-</article>
+            {OFFICIAL_PLANS.map((plan) => (
+              <article
+                key={plan.slug}
+                aria-label={`Plano ${plan.name}`}
+                className="cf-card p-5 min-w-0 flex flex-col"
+              >
+                <h3 className="font-display text-lg font-semibold mb-2">{plan.name}</h3>
+                <p className="text-2xl font-bold whitespace-nowrap">{plan.priceLabel}</p>
+                <p className="text-sm mt-1" style={{ color: "var(--ink-2)" }}>
+                  {plan.periodLabel}
+                </p>
+                <ul className="mt-3 space-y-1 text-xs flex-1" style={{ color: "var(--ink-2)" }}>
+                  <li>
+                    {plan.clientLimit === null
+                      ? "Clientes ilimitados"
+                      : `Até ${formatPlanLimit(plan.clientLimit)} clientes`}
+                  </li>
+                  <li>
+                    {plan.chargeLimit === null
+                      ? "Cobranças ilimitadas"
+                      : `${formatPlanLimit(plan.chargeLimit)} cobranças`}
+                  </li>
+                  <li>
+                    {plan.messageLimit === null
+                      ? "Mensagens ilimitadas"
+                      : `${formatPlanLimit(plan.messageLimit)} mensagens`}
+                  </li>
+                  <li>
+                    {plan.memberLimit === null
+                      ? "Usuários ilimitados"
+                      : `${formatPlanLimit(plan.memberLimit)} usuário(s)`}
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => {
+                    requestPlanCheckout(plan.slug);
+                    openAccess("signup");
+                  }}
+                  className="cf-btn-primary px-4 py-2.5 mt-4 text-sm"
+                >
+                  {plan.ctaLabel}
+                </button>
+              </article>
             ))}
           </div>
           <div className="space-y-5">
@@ -602,7 +625,7 @@ export const LoginPage: React.FC = () => {
           ],
           [
             "Onde encontro os preços?",
-            "Na seção Planos: Gratuito por 7 dias a R$ 0,00; Básico a R$ 29,90 mensais; Pro a R$ 39,90 mensais; Business a R$ 69,90 mensais; e Vitalício a R$ 99,90 em pagamento único. Não há contratação ou pagamento automático nesta página.",
+            "Na seção Planos: Gratuito por 7 dias a R$ 0,00 (até 10 clientes); Básico a R$ 29,90 mensais; Pro a R$ 39,90 mensais; Business a R$ 69,90 mensais; e Vitalício a R$ 99,90 em pagamento único, com recursos ilimitados e sem renovação. Ao escolher um plano, você entra ou cria sua conta e segue para o resumo da contratação e o pagamento PIX pelo Mercado Pago.",
           ],
         ].map(([title, text]) => (
           <details key={title} className="cf-public-faq">

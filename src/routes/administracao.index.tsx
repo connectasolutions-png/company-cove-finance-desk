@@ -17,6 +17,7 @@ const sections = [
   ["companies", "Empresas", Building2],
   ["users", "Usuários e acessos", Users],
   ["plans", "Planos e assinaturas", CreditCard],
+  ["payments", "Pagamentos das assinaturas", CreditCard],
   ["usage", "Utilização dos limites", Gauge],
   ["integrations", "Integrações", Plug],
   ["settings", "Configurações gerais", Settings],
@@ -53,6 +54,9 @@ function AdminPage() {
         <p className="text-muted-foreground mt-2">
           Gestão global separada da administração de cada empresa.
         </p>
+        <Link to="/" className="cf-btn-secondary inline-flex px-4 py-2 text-sm mt-3">
+          Alternar para o contexto da minha empresa
+        </Link>
       </div>
       <nav aria-label="Áreas administrativas" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {sections.map(([key, label, Icon]) => (
@@ -138,6 +142,19 @@ const labels: Record<string, string> = {
   workspace_id: "Empresa (ID)",
   user_id: "Usuário (ID)",
   monthly_price_cents: "Valor mensal (centavos)",
+  billing_type: "Periodicidade",
+  charge_limit: "Limite de cobranças",
+  trial_days: "Dias de teste",
+  is_unlimited: "Ilimitado",
+  price_cents: "Valor contratado (centavos)",
+  next_due_at: "Próximo vencimento",
+  plan_slug: "Plano (slug)",
+  plan_name: "Plano",
+  amount_cents: "Valor (centavos)",
+  mp_payment_id: "Pagamento Mercado Pago",
+  mp_status_detail: "Detalhe Mercado Pago",
+  payer_email: "E-mail do pagador",
+  paid_at: "Pago em",
   member_limit: "Limite de usuários",
   client_limit: "Limite de clientes",
   monthly_message_limit: "Mensagens/mês",
@@ -251,7 +268,9 @@ function PlanForm() {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [price, setPrice] = useState("0");
-  const [limits, setLimits] = useState(["", "", ""]);
+  const [limits, setLimits] = useState(["", "", "", ""]);
+  const [billingType, setBillingType] = useState("monthly");
+  const [trialDays, setTrialDays] = useState("0");
   const m = useMutation({
     mutationFn: () =>
       adminRequest("plans", {
@@ -259,9 +278,13 @@ function PlanForm() {
         body: {
           name,
           monthly_price_cents: Number(price),
+          billing_type: billingType,
+          trial_days: Number(trialDays) || 0,
+          is_unlimited: billingType === "lifetime",
           member_limit: limits[0] === "" ? null : Number(limits[0]),
           client_limit: limits[1] === "" ? null : Number(limits[1]),
           monthly_message_limit: limits[2] === "" ? null : Number(limits[2]),
+          charge_limit: limits[3] === "" ? null : Number(limits[3]),
         },
       }),
     onSuccess: () => {
@@ -297,7 +320,32 @@ function PlanForm() {
           value={price}
           onChange={(e) => setPrice(e.target.value)}
         />
-        {["Limite de usuários", "Limite de clientes", "Limite mensal de mensagens"].map(
+        <label className="block text-sm space-y-1">
+          <span>Periodicidade</span>
+          <select
+            className="cf-input w-full px-3 py-2"
+            value={billingType}
+            onChange={(e) => setBillingType(e.target.value)}
+          >
+            <option value="trial">Trial (gratuito)</option>
+            <option value="monthly">Mensal</option>
+            <option value="lifetime">Pagamento único (Vitalício)</option>
+          </select>
+        </label>
+        <Field
+          label="Dias de teste (trial)"
+          type="number"
+          min={0}
+          step={1}
+          value={trialDays}
+          onChange={(e) => setTrialDays(e.target.value)}
+        />
+        {[
+          "Limite de usuários",
+          "Limite de clientes",
+          "Limite mensal de mensagens",
+          "Limite mensal de cobranças",
+        ].map(
           (label, i) => (
             <Field
               key={label}

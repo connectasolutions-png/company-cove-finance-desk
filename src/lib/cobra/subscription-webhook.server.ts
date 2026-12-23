@@ -1,0 +1,141 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { verifyMercadoPagoSignature } from "./crypto.server";
+import { extractMercadoPagoError } from "./mercadopago.server";
+import { loadPlatformMercadoPagoCredentials, mapMpStatusToPaymentStatus } from "./subscription.server";
+
+/**
+ * Processa webhook do Mercado Pago para pagamentos de ASSINATURA de plano.
+ * Reconsulta o pagamento oficialmente, valida valor/moeda/recebedor/referência e
+ * ativa o plano de forma idempotente (apenas quando status = approved).
+ */
+export async function processSubscriptionWebhook(params: {
+  admin: SupabaseClient;
+  dataId: string;
+  xSignature: string | null;
+  xRequestId: string | null;
+  skipSignatureCheck?: boolean;
+}): Promise<{ handled: boolean; reason?: string; status?: string }> {
+  const { admin, dataId } = params;
+  const { data: payment } = await admin
+    .from("cf_subscription_payments")
+    .select("*")
+    .eq("mp_payment_id", dataId)
+    .maybeSingle();
+  if (!payment) return { handled: false, reason: "not_subscription_payment" };
+
+  const creds = await loadPlatformMercadoPagoCredentials(admin);
+  if (!creds) return { handled: true, reason: "missing_credentials" };
+
+  if (creds.webhookSecret && !params.skipSignatureCheck) {
+    const valid = await verifyMercadoPagoSignature({
+      xSignature: params.xSignature,
+      xRequestId: params.xRequestId,
+      dataId,
+      webhookSecret: creds.webhookSecret,
+    });
+    if (!valid) return { handled: true, reason: "invalid_signature" };
+  }
+
+  const resp = await fetch(
+    `https://api.mercadopago.com/v1/payments/${encodeURIComponent(dataId)}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${creds.accessToken}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(12_000),
+    },
+  );
+  const mpData = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!resp.ok) {
+    return { handled: true, reason: extractMercadoPagoError(mpData) };
+  }
+
+  const mpStatus = String(mpData.status ?? "pending");
+  const mpStatusDetail = String(mpData.status_detail ?? "");
+  const mpAmountCents = Math.round(Number(mpData.transaction_amount ?? 0) * 100);
+  const currency = String(mpData.currency_id ?? "BRL");
+  const externalRef = String(mpData.external_reference ?? "");
+  const collectorId = String(mpData.collector_id ?? "");
+
+  if (currency !== "BRL") return { handled: true, reason: "invalid_currency" };
+  if (externalRef && externalRef !== String(payment.mp_external_reference ?? "")) {
+    return { handled: true, reason: "reference_mismatch" };
+  }
+  if (mpAmountCents !== Number(payment.amount_cents ?? 0)) {
+    return { handled: true, reason: "amount_mismatch" };
+  }
+  if (creds.sourceWorkspaceId && collectorId) {
+    const { data: mpCred } = await admin
+      .from("cf_mp_credentials")
+      .select("mp_user_id")
+      .eq("workspace_id", creds.sourceWorkspaceId)
+      .maybeSingle();
+    const expectedCollector = String(mpCred?.mp_user_id ?? "");
+    if (expectedCollector && collectorId !== expectedCollector) {
+      return { handled: true, reason: "collector_mismatch" };
+    }
+  }
+
+  const nextStatus = mapMpStatusToPaymentStatus(mpStatus);
+  const alreadyApproved = String(payment.status ?? "") === "approved";
+
+  await admin
+    .from("cf_subscription_payments")
+    .update({
+      status: nextStatus,
+      mp_status_detail: mpStatusDetail,
+      paid_at: nextStatus === "approved" ? (payment.paid_at ?? new Date().toISOString()) : payment.paid_at,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", payment.id);
+
+  if (nextStatus !== "approved" || alreadyApproved) {
+    return { handled: true, status: nextStatus };
+  }
+
+  // Ativação idempotente: só ativa se ainda não houver pagamento aprovado aplicado
+  const { data: fresh } = await admin
+    .from("cf_subscription_payments")
+    .select("status,plan_id,plan_slug,billing_type,amount_cents,workspace_id")
+    .eq("id", payment.id)
+    .maybeSingle();
+  if (!fresh || fresh.status !== "approved") return { handled: true, status: nextStatus };
+
+  const now = new Date();
+  const isLifetime = String(fresh.billing_type ?? "") === "lifetime";
+  const nextDue = isLifetime ? null : new Date(now.getTime() + 30 * 86400000).toISOString();
+
+  const { error: subError } = await admin.from("cf_workspace_subscriptions").upsert(
+    {
+      workspace_id: fresh.workspace_id,
+      plan_id: fresh.plan_id,
+      status: "active",
+      billing_type: String(fresh.billing_type ?? "monthly"),
+      price_cents: Number(fresh.amount_cents ?? 0),
+      starts_at: now.toISOString(),
+      ends_at: isLifetime ? null : nextDue,
+      next_due_at: nextDue,
+      cancelled_at: null,
+      mp_payment_id: dataId,
+      mp_external_reference: externalRef,
+      mp_status_detail: mpStatusDetail,
+      last_payment_id: payment.id,
+      updated_at: now.toISOString(),
+    },
+    { onConflict: "workspace_id" },
+  );
+  if (subError) return { handled: true, reason: "subscription_upsert_failed" };
+
+  await admin.from("cf_platform_audit_logs").insert({
+    actor_user_id: payment.created_by ?? null,
+    action: "subscription.activated",
+    details: {
+      workspace_id: fresh.workspace_id,
+      plan_slug: fresh.plan_slug,
+      billing_type: fresh.billing_type,
+      amount_cents: fresh.amount_cents,
+      mp_payment_id: dataId,
+    },
+  });
+
+  return { handled: true, status: "approved" };
+}

@@ -8,6 +8,7 @@ import {
   ResponseError,
 } from "./supabase.server";
 import { isValidCpf, maskCpfDisplay, sanitizePhoneNumber } from "./validators.server";
+import { assertWithinLimit } from "./plan-limits.server";
 
 const ALLOWED_OPENAI_MODELS = new Set(["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"]);
 const ALLOWED_LEAD_STAGES = new Set([
@@ -228,6 +229,17 @@ export async function handleRequest(req: Request): Promise<Response> {
               .filter(Boolean)
               .slice(0, 8)
           : [];
+
+        // Limite de clientes do plano (backend)
+        {
+          const { data: existingClient } = await admin
+            .from("cf_clients")
+            .select("id")
+            .eq("workspace_id", auth.workspaceId)
+            .eq("phone_sanitized", phoneCheck.sanitized)
+            .maybeSingle();
+          if (!existingClient) await assertWithinLimit(admin, auth.workspaceId, "clients", 1);
+        }
 
         const upsertPayload: Record<string, unknown> = {
           workspace_id: auth.workspaceId,
@@ -457,6 +469,9 @@ export async function handleRequest(req: Request): Promise<Response> {
             404,
           );
         }
+
+        // Limite de cobranças do plano (backend)
+        await assertWithinLimit(admin, auth.workspaceId, "charges", installments);
 
         const createdCharges: Record<string, unknown>[] = [];
         const baseDate = new Date(`${dueDate}T12:00:00Z`);
