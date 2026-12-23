@@ -438,6 +438,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     // POST ?action=verify — consulta GET /v1/payments/:id e sincroniza via RPC atômica
     // =========================================================================
     if (req.method === "POST" && action === "verify") {
+      // Etapa 26: verificação de pagamento exige a mesma permissão de cobrança do backend.
+      {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "edit",
+        );
+      }
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const chargeId = String(body.charge_id ?? "").trim();
       const { data: charge } = await admin
@@ -485,6 +494,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     // POST ?action=send-whatsapp — dispara cobrança PIX (QR Code + Chave Copia e Cola)
     // =========================================================================
     if (req.method === "POST" && action === "send-whatsapp") {
+      // Etapa 26: disparo de cobrança no WhatsApp exige permissão de edição de cobranças.
+      {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "edit",
+        );
+      }
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const chargeId = String(body.charge_id ?? "").trim();
       const { data: charge } = await admin
