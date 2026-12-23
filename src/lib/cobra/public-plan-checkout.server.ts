@@ -1,0 +1,325 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { handleCorsPreflight, jsonResponse } from "./cors.server";
+import { createAdminClient, ResponseError } from "./supabase.server";
+import {
+  createSubscriptionPixPayment,
+  loadPlatformMercadoPagoCredentials,
+  mapMpStatusToPaymentStatus,
+} from "./subscription.server";
+import { extractMercadoPagoError } from "./mercadopago.server";
+import { sha256Hex, verifyMercadoPagoSignature } from "./crypto.server";
+
+const PLAN_SLUGS = ["gratuito", "basico", "pro", "business", "vitalicio"] as const;
+
+function normalizeSlug(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function generateToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+async function loadPlanBySlug(admin: SupabaseClient, slug: string) {
+  const { data } = await admin
+    .from("cf_platform_plans")
+    .select("*")
+    .eq("slug", slug)
+    .eq("active", true)
+    .maybeSingle();
+  return data as Record<string, unknown> | null;
+}
+
+/**
+ * Processa webhook do Mercado Pago para compras públicas de plano (feitas antes da criação da conta).
+ * Reconsulta o pagamento oficialmente e valida valor, moeda, referência e recebedor.
+ */
+export async function processPublicPurchaseWebhook(params: {
+  admin: SupabaseClient;
+  dataId: string;
+  xSignature: string | null;
+  xRequestId: string | null;
+  skipSignatureCheck?: boolean;
+}): Promise<{ handled: boolean; reason?: string; status?: string }> {
+  const { admin, dataId } = params;
+  const { data: purchase } = await admin
+    .from("cf_plan_purchases")
+    .select("*")
+    .eq("mp_payment_id", dataId)
+    .maybeSingle();
+  if (!purchase) return { handled: false, reason: "not_plan_purchase" };
+
+  const creds = await loadPlatformMercadoPagoCredentials(admin);
+  if (!creds) return { handled: true, reason: "missing_credentials" };
+
+  if (creds.webhookSecret && !params.skipSignatureCheck) {
+    const valid = await verifyMercadoPagoSignature({
+      xSignature: params.xSignature,
+      xRequestId: params.xRequestId,
+      dataId,
+      webhookSecret: creds.webhookSecret,
+    });
+    if (!valid) return { handled: true, reason: "invalid_signature" };
+  }
+
+  const resp = await fetch(
+    `https://api.mercadopago.com/v1/payments/${encodeURIComponent(dataId)}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${creds.accessToken}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(12_000),
+    },
+  );
+  const mpData = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!resp.ok) return { handled: true, reason: extractMercadoPagoError(mpData) };
+
+  const mpStatus = String(mpData.status ?? "pending");
+  const mpStatusDetail = String(mpData.status_detail ?? "");
+  const mpAmountCents = Math.round(Number(mpData.transaction_amount ?? 0) * 100);
+  const currency = String(mpData.currency_id ?? "BRL");
+  const externalRef = String(mpData.external_reference ?? "");
+  const collectorId = String(mpData.collector_id ?? "");
+
+  if (currency !== "BRL") return { handled: true, reason: "invalid_currency" };
+  if (externalRef && externalRef !== String(purchase.mp_external_reference ?? "")) {
+    return { handled: true, reason: "reference_mismatch" };
+  }
+  if (mpAmountCents !== Number(purchase.amount_cents ?? 0)) {
+    return { handled: true, reason: "amount_mismatch" };
+  }
+  if (creds.sourceWorkspaceId && collectorId) {
+    const { data: mpCred } = await admin
+      .from("cf_mp_credentials")
+      .select("mp_user_id")
+      .eq("workspace_id", creds.sourceWorkspaceId)
+      .maybeSingle();
+    const expectedCollector = String(mpCred?.mp_user_id ?? "");
+    if (expectedCollector && collectorId !== expectedCollector) {
+      return { handled: true, reason: "collector_mismatch" };
+    }
+  }
+
+  const nextStatus = mapMpStatusToPaymentStatus(mpStatus);
+  const alreadyApproved = String(purchase.status ?? "") === "approved";
+  if (alreadyApproved && nextStatus === "approved") {
+    return { handled: true, status: "approved" };
+  }
+
+  await admin
+    .from("cf_plan_purchases")
+    .update({
+      status: nextStatus,
+      mp_status_detail: mpStatusDetail,
+      paid_at:
+        nextStatus === "approved" ? (purchase.paid_at ?? new Date().toISOString()) : purchase.paid_at,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", purchase.id);
+
+  return { handled: true, status: nextStatus };
+}
+
+export async function handleRequest(req: Request): Promise<Response> {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
+  try {
+    const url = new URL(req.url);
+    const action = url.searchParams.get("action") ?? "";
+    const admin = await createAdminClient();
+
+    // POST ?action=create — inicia a compra do plano (gera PIX) antes da criação da conta
+    if (req.method === "POST" && action === "create") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const slug = normalizeSlug(String(body.plan_slug ?? ""));
+      if (!PLAN_SLUGS.includes(slug as (typeof PLAN_SLUGS)[number])) {
+        throw new ResponseError("Plano selecionado inválido.", 400);
+      }
+      const name = String(body.name ?? "").trim().slice(0, 120);
+      const email = String(body.email ?? "").trim().toLowerCase().slice(0, 160);
+      const cpf = String(body.cpf ?? "").replace(/\D/g, "").slice(0, 11);
+      if (name.length < 2) throw new ResponseError("Informe seu nome completo.", 400);
+      if (!isValidEmail(email)) throw new ResponseError("Informe um e-mail válido.", 400);
+
+      const plan = await loadPlanBySlug(admin, slug);
+      if (!plan) throw new ResponseError("Plano não encontrado ou inativo.", 404);
+
+      const billingType = String(plan.billing_type ?? "monthly");
+      const priceCents = Number(plan.monthly_price_cents ?? 0);
+      const planName = String(plan.name ?? slug);
+      const accessToken = generateToken();
+      const tokenHash = await sha256Hex(accessToken);
+      const purchaseId = crypto.randomUUID();
+
+      // Plano gratuito (trial): não há pagamento, segue direto para a criação da conta
+      if (slug === "gratuito" || priceCents <= 0) {
+        const { error } = await admin.from("cf_plan_purchases").insert({
+          id: purchaseId,
+          plan_id: plan.id,
+          plan_slug: slug,
+          plan_name: planName,
+          billing_type: "trial",
+          amount_cents: 0,
+          status: "approved",
+          mp_external_reference: `pub_${purchaseId}`,
+          payer_name: name,
+          payer_email: email,
+          payer_cpf: cpf,
+          access_token_hash: tokenHash,
+          paid_at: new Date().toISOString(),
+        });
+        if (error) throw new ResponseError("Não foi possível iniciar o teste gratuito.", 500);
+        return jsonResponse(req, {
+          data: {
+            mode: "trial",
+            purchase_id: purchaseId,
+            access_token: accessToken,
+            plan_slug: slug,
+            plan_name: planName,
+            billing_type: "trial",
+            amount_cents: 0,
+          },
+          error: null,
+        });
+      }
+
+      const creds = await loadPlatformMercadoPagoCredentials(admin);
+      if (!creds) {
+        throw new ResponseError(
+          "O pagamento PIX da plataforma ainda não está configurado. Fale com o suporte.",
+          503,
+        );
+      }
+
+      const externalReference = `pub_${purchaseId}`;
+      const { error: insertError } = await admin.from("cf_plan_purchases").insert({
+        id: purchaseId,
+        plan_id: plan.id,
+        plan_slug: slug,
+        plan_name: planName,
+        billing_type: billingType,
+        amount_cents: priceCents,
+        status: "pending",
+        mp_external_reference: externalReference,
+        payer_name: name,
+        payer_email: email,
+        payer_cpf: cpf,
+        access_token_hash: tokenHash,
+      });
+      if (insertError) {
+        throw new ResponseError("Não foi possível registrar a compra do plano.", 500);
+      }
+
+      const pix = await createSubscriptionPixPayment({
+        creds,
+        paymentRowId: purchaseId,
+        externalReference,
+        amountCents: priceCents,
+        description: `Connect Finance · Plano ${planName}${billingType === "lifetime" ? " (pagamento único)" : " (mensal)"}`,
+        payerEmail: email,
+        payerName: name,
+        payerCpf: cpf,
+        origin: url.origin,
+      });
+
+      await admin
+        .from("cf_plan_purchases")
+        .update({
+          mp_payment_id: pix.mpPaymentId,
+          pix_qr_code: pix.qrCode,
+          pix_qr_code_base64: pix.qrCodeBase64,
+          pix_ticket_url: pix.ticketUrl,
+          pix_expires_at: pix.expiresAt,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", purchaseId);
+
+      return jsonResponse(req, {
+        data: {
+          mode: "checkout",
+          purchase_id: purchaseId,
+          access_token: accessToken,
+          plan_slug: slug,
+          plan_name: planName,
+          billing_type: billingType,
+          amount_cents: priceCents,
+          pix_qr_code: pix.qrCode,
+          pix_qr_code_base64: pix.qrCodeBase64,
+          pix_ticket_url: pix.ticketUrl,
+          pix_expires_at: pix.expiresAt,
+        },
+        error: null,
+      });
+    }
+
+    // GET ?action=status&id=...&token=... — consulta pública do status da compra
+    if (req.method === "GET" && action === "status") {
+      const id = url.searchParams.get("id") ?? "";
+      const token = url.searchParams.get("token") ?? "";
+      if (!id || !token) throw new ResponseError("Compra não informada.", 400);
+      const tokenHash = await sha256Hex(token);
+      const { data: purchase } = await admin
+        .from("cf_plan_purchases")
+        .select("id,status,mp_payment_id,plan_slug,plan_name,billing_type,amount_cents,paid_at,workspace_id")
+        .eq("id", id)
+        .eq("access_token_hash", tokenHash)
+        .maybeSingle();
+      if (!purchase) throw new ResponseError("Compra não encontrada.", 404);
+
+      if (purchase.status !== "approved" && purchase.mp_payment_id) {
+        await processPublicPurchaseWebhook({
+          admin,
+          dataId: String(purchase.mp_payment_id),
+          xSignature: null,
+          xRequestId: null,
+          skipSignatureCheck: true,
+        }).catch(() => null);
+      }
+
+      const { data: fresh } = await admin
+        .from("cf_plan_purchases")
+        .select("id,status,plan_slug,plan_name,billing_type,amount_cents,paid_at,workspace_id")
+        .eq("id", id)
+        .maybeSingle();
+
+      return jsonResponse(req, {
+        data: {
+          purchase_id: id,
+          status: fresh?.status ?? purchase.status,
+          plan_slug: fresh?.plan_slug ?? purchase.plan_slug,
+          plan_name: fresh?.plan_name ?? purchase.plan_name,
+          billing_type: fresh?.billing_type ?? purchase.billing_type,
+          amount_cents: fresh?.amount_cents ?? purchase.amount_cents,
+          paid_at: fresh?.paid_at ?? purchase.paid_at,
+          claimed: Boolean(fresh?.workspace_id ?? purchase.workspace_id),
+        },
+        error: null,
+      });
+    }
+
+    throw new ResponseError("Operação de compra inválida.", 400);
+  } catch (err) {
+    const status = err instanceof ResponseError ? err.status : 500;
+    return jsonResponse(
+      req,
+      {
+        data: null,
+        error:
+          err instanceof ResponseError
+            ? err.message
+            : "Não foi possível concluir a operação de compra do plano.",
+      },
+      status,
+    );
+  }
+}

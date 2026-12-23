@@ -16,12 +16,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { OFFICIAL_PLANS, formatPlanLimit, requestPlanCheckout } from "@/lib/plans";
+import { OFFICIAL_PLANS, formatPlanLimit } from "@/lib/plans";
+import { PublicPlanPurchaseModal } from "./PublicPlanPurchaseModal";
 import { isReducedMotion, MOTION_DURATION, MOTION_EASE, q } from "../utils/motionConfig";
 
 export const LoginPage: React.FC = () => {
   const { signIn, signUpWorkspace, enterDemoMode, theme, toggleTheme } = useApp();
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [purchasePlan, setPurchasePlan] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -566,10 +568,7 @@ export const LoginPage: React.FC = () => {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => {
-                    requestPlanCheckout(plan.slug);
-                    openAccess("signup");
-                  }}
+                  onClick={() => setPurchasePlan(plan.slug)}
                   className="cf-btn-primary px-4 py-2.5 mt-4 text-sm"
                 >
                   {plan.ctaLabel}
@@ -598,7 +597,8 @@ export const LoginPage: React.FC = () => {
               Criar minha conta
             </button>
             <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-              O cadastro não realiza cobranças nesta página.
+              Escolha um plano para abrir a compra. A conta da sua empresa é criada logo após o
+              pagamento.
             </p>
           </div>
         </div>
@@ -625,7 +625,7 @@ export const LoginPage: React.FC = () => {
           ],
           [
             "Onde encontro os preços?",
-            "Na seção Planos: Gratuito por 7 dias a R$ 0,00 (até 10 clientes); Básico a R$ 29,90 mensais; Pro a R$ 39,90 mensais; Business a R$ 69,90 mensais; e Vitalício a R$ 99,90 em pagamento único, com recursos ilimitados e sem renovação. Ao escolher um plano, você entra ou cria sua conta e segue para o resumo da contratação e o pagamento PIX pelo Mercado Pago.",
+            "Na seção Planos: Gratuito por 7 dias a R$ 0,00 (até 10 clientes); Básico a R$ 29,90 mensais; Pro a R$ 39,90 mensais; Business a R$ 69,90 mensais; e Vitalício a R$ 99,90 em pagamento único, com recursos ilimitados e sem renovação. Ao clicar em um plano, abre a compra com pagamento PIX pelo Mercado Pago; a conta da sua empresa é criada logo após a confirmação do pagamento.",
           ],
         ].map(([title, text]) => (
           <details key={title} className="cf-public-faq">
@@ -653,6 +653,15 @@ export const LoginPage: React.FC = () => {
           </button>
         </div>
       </footer>
+      <PublicPlanPurchaseModal
+        open={Boolean(purchasePlan)}
+        planSlug={purchasePlan}
+        onClose={() => setPurchasePlan(null)}
+        onProceedToSignup={() => {
+          setPurchasePlan(null);
+          openAccess("signup");
+        }}
+      />
     </div>
   );
 };

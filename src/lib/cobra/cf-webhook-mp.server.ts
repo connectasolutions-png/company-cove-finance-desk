@@ -41,6 +41,18 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: { processed: true, scope: "subscription", ...subResult }, error: null });
     }
 
+    // Compra pública de plano (antes da criação da conta)
+    const { processPublicPurchaseWebhook } = await import("./public-plan-checkout.server");
+    const purchaseResult = await processPublicPurchaseWebhook({
+      admin,
+      dataId,
+      xSignature: req.headers.get("x-signature"),
+      xRequestId: req.headers.get("x-request-id"),
+    }).catch(() => ({ handled: false as const }));
+    if (purchaseResult.handled) {
+      return jsonResponse(req, { data: { processed: true, scope: "plan_purchase", ...purchaseResult }, error: null });
+    }
+
     const { data: charge } = await admin
       .from("cf_charges")
       .select("*, cf_clients(id, name, phone_sanitized)")

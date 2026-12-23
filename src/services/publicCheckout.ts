@@ -1,0 +1,45 @@
+export interface PublicCheckoutResult {
+  mode: "trial" | "checkout";
+  purchase_id: string;
+  access_token: string;
+  plan_slug: string;
+  plan_name: string;
+  billing_type: string;
+  amount_cents: number;
+  pix_qr_code?: string;
+  pix_qr_code_base64?: string;
+  pix_ticket_url?: string;
+  pix_expires_at?: string;
+}
+
+export interface PublicPurchaseStatus {
+  purchase_id: string;
+  status: "pending" | "approved" | "rejected" | "cancelled" | "refunded" | "in_process";
+  plan_slug: string;
+  plan_name: string;
+  billing_type: string;
+  amount_cents: number;
+  paid_at: string | null;
+  claimed: boolean;
+}
+
+async function request<T>(action: string, options: { method?: "GET" | "POST"; body?: unknown; params?: Record<string, string> } = {}): Promise<T> {
+  const query = new URLSearchParams({ action, ...(options.params ?? {}) });
+  const response = await fetch(`/api/public/cf-plan-checkout?${query}`, {
+    method: options.method ?? "GET",
+    headers: { "Content-Type": "application/json" },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.error) {
+    throw new Error(payload.error ?? "Não foi possível concluir a compra do plano.");
+  }
+  return payload.data as T;
+}
+
+export const publicCheckoutApi = {
+  create: (input: { plan_slug: string; name: string; email: string; cpf?: string }) =>
+    request<PublicCheckoutResult>("create", { method: "POST", body: input }),
+  status: (id: string, token: string) =>
+    request<PublicPurchaseStatus>("status", { params: { id, token } }),
+};

@@ -142,6 +142,59 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: summary, error: null });
     }
 
+    // POST ?action=claim — vincula à empresa recém-criada uma compra pública já paga
+    if (req.method === "POST" && action === "claim") {
+      assertAdminRole(auth);
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const purchaseId = String(body.purchase_id ?? "").trim();
+      const accessToken = String(body.access_token ?? "").trim();
+      if (!purchaseId || !accessToken) {
+        throw new ResponseError("Compra não informada.", 400);
+      }
+      const { sha256Hex } = await import("./crypto.server");
+      const tokenHash = await sha256Hex(accessToken);
+      const { data: purchase } = await admin
+        .from("cf_plan_purchases")
+        .select("id,plan_id,plan_slug,plan_name,billing_type,amount_cents,status,workspace_id,access_token_hash")
+        .eq("id", purchaseId)
+        .maybeSingle();
+      if (!purchase || String(purchase.access_token_hash ?? "") !== tokenHash) {
+        throw new ResponseError("Compra não encontrada.", 404);
+      }
+      if (purchase.status !== "approved") {
+        throw new ResponseError("O pagamento desta compra ainda não foi confirmado.", 402);
+      }
+      if (purchase.workspace_id && String(purchase.workspace_id) !== auth.workspaceId) {
+        throw new ResponseError("Esta compra já foi vinculada a outra empresa.", 409);
+      }
+      const now = new Date();
+      const isLifetime = String(purchase.billing_type ?? "") === "lifetime";
+      const isTrial = String(purchase.billing_type ?? "") === "trial";
+      const nextDue = isLifetime ? null : new Date(now.getTime() + (isTrial ? 7 : 30) * 86400000).toISOString();
+      const { error: subError } = await admin.from("cf_workspace_subscriptions").upsert(
+        {
+          workspace_id: auth.workspaceId,
+          plan_id: purchase.plan_id,
+          status: isTrial ? "trial" : "active",
+          billing_type: String(purchase.billing_type ?? "monthly"),
+          price_cents: Number(purchase.amount_cents ?? 0),
+          starts_at: now.toISOString(),
+          ends_at: nextDue,
+          next_due_at: nextDue,
+          cancelled_at: null,
+          updated_at: now.toISOString(),
+        },
+        { onConflict: "workspace_id" },
+      );
+      if (subError) throw new ResponseError("Não foi possível ativar o plano na sua empresa.", 500);
+      await admin
+        .from("cf_plan_purchases")
+        .update({ workspace_id: auth.workspaceId, claimed_at: now.toISOString(), updated_at: now.toISOString() })
+        .eq("id", purchaseId);
+      const summary = await buildSubscriptionSummary(admin, auth.workspaceId);
+      return jsonResponse(req, { data: summary, error: null });
+    }
+
     if (req.method === "POST" && action === "checkout") {
       assertAdminRole(auth);
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

@@ -1,0 +1,346 @@
+import React, { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import { CheckCircle2, Clock, Copy, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { Modal } from "./Modal";
+import { publicCheckoutApi, type PublicCheckoutResult } from "@/services/publicCheckout";
+import { getOfficialPlan, formatPlanLimit } from "@/lib/plans";
+import { formatCurrencyBRL } from "@/utils/validators";
+
+export interface PendingPurchase {
+  purchase_id: string;
+  access_token: string;
+  plan_slug: string;
+  plan_name: string;
+  billing_type: string;
+  amount_cents: number;
+}
+
+const PENDING_PURCHASE_KEY = "cf_pending_purchase";
+
+export function readPendingPurchase(): PendingPurchase | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_PURCHASE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingPurchase;
+    return parsed?.purchase_id && parsed?.access_token ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storePendingPurchase(purchase: PendingPurchase) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PENDING_PURCHASE_KEY, JSON.stringify(purchase));
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function clearPendingPurchase() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(PENDING_PURCHASE_KEY);
+  } catch {
+    // ignore storage failures
+  }
+}
+
+interface Props {
+  open: boolean;
+  planSlug: string | null;
+  onClose: () => void;
+  onProceedToSignup: (purchase: PendingPurchase) => void;
+}
+
+type Phase = "form" | "creating" | "pix" | "approved" | "rejected" | "cancelled";
+
+export const PublicPlanPurchaseModal: React.FC<Props> = ({
+  open,
+  planSlug,
+  onClose,
+  onProceedToSignup,
+}) => {
+  const plan = getOfficialPlan(planSlug);
+  const [phase, setPhase] = useState<Phase>("form");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [checkout, setCheckout] = useState<PublicCheckoutResult | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setPhase("form");
+      setCheckout(null);
+      setQrImage("");
+      setError(null);
+      setCopied(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!checkout?.pix_qr_code) return;
+    if (checkout.pix_qr_code_base64) {
+      setQrImage(`data:image/png;base64,${checkout.pix_qr_code_base64}`);
+      return;
+    }
+    QRCode.toDataURL(checkout.pix_qr_code, { width: 240, margin: 1 })
+      .then(setQrImage)
+      .catch(() => setQrImage(""));
+  }, [checkout]);
+
+  useEffect(() => {
+    if (phase !== "pix" || !checkout) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await publicCheckoutApi.status(checkout.purchase_id, checkout.access_token);
+        if (res.status === "approved") setPhase("approved");
+        else if (res.status === "rejected") setPhase("rejected");
+        else if (res.status === "cancelled") setPhase("cancelled");
+      } catch {
+        // mantém aguardando
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [phase, checkout]);
+
+  async function startPurchase(e: React.FormEvent) {
+    e.preventDefault();
+    if (!plan) return;
+    setError(null);
+    if (name.trim().length < 2) {
+      setError("Informe seu nome completo.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Informe um e-mail válido para receber a confirmação.");
+      return;
+    }
+    setPhase("creating");
+    try {
+      const res = await publicCheckoutApi.create({
+        plan_slug: plan.slug,
+        name: name.trim(),
+        email: email.trim(),
+        cpf: cpf.replace(/\D/g, ""),
+      });
+      setCheckout(res);
+      if (res.mode === "trial") {
+        setPhase("approved");
+        return;
+      }
+      setPhase("pix");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível iniciar a compra do plano.");
+      setPhase("form");
+    }
+  }
+
+  function proceedToSignup() {
+    if (!checkout) return;
+    const pending: PendingPurchase = {
+      purchase_id: checkout.purchase_id,
+      access_token: checkout.access_token,
+      plan_slug: checkout.plan_slug,
+      plan_name: checkout.plan_name,
+      billing_type: checkout.billing_type,
+      amount_cents: checkout.amount_cents,
+    };
+    storePendingPurchase(pending);
+    onProceedToSignup(pending);
+  }
+
+  if (!open || !plan) return null;
+
+  return (
+    <Modal open={open} onClose={onClose} title={`Comprar plano ${plan.name}`} size="lg">
+      <div className="space-y-4">
+        {phase === "form" && (
+          <form onSubmit={startPurchase} className="space-y-4">
+            <div className="cf-card p-4 flex items-start justify-between gap-4">
+              <div>
+                <p className="font-display text-lg font-bold">{plan.name}</p>
+                <p className="text-sm text-muted-foreground">{plan.description}</p>
+                <ul className="text-xs mt-2 space-y-0.5 text-muted-foreground">
+                  <li>Clientes: {formatPlanLimit(plan.clientLimit)}</li>
+                  <li>Cobranças: {formatPlanLimit(plan.chargeLimit)}</li>
+                  <li>Mensagens: {formatPlanLimit(plan.messageLimit)}</li>
+                  <li>Usuários: {formatPlanLimit(plan.memberLimit)}</li>
+                </ul>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-2xl font-bold whitespace-nowrap">{plan.priceLabel}</p>
+                <p className="text-xs text-muted-foreground">{plan.periodLabel}</p>
+              </div>
+            </div>
+
+            {plan.billingType === "lifetime" && (
+              <p className="text-sm font-medium" style={{ color: "var(--good)" }}>
+                Pagamento único de {formatCurrencyBRL(plan.priceCents)}. Sem mensalidade, renovação ou
+                cobrança recorrente.
+              </p>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 sm:col-span-2">
+                <span className="text-xs font-semibold text-muted-foreground">Nome completo</span>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Seu nome completo"
+                  className="w-full text-sm px-3 py-2 rounded-lg border bg-transparent"
+                  style={{ borderColor: "var(--line)" }}
+                  autoComplete="name"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-semibold text-muted-foreground">E-mail</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="voce@empresa.com.br"
+                  className="w-full text-sm px-3 py-2 rounded-lg border bg-transparent"
+                  style={{ borderColor: "var(--line)" }}
+                  autoComplete="email"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-semibold text-muted-foreground">CPF (opcional)</span>
+                <input
+                  value={cpf}
+                  onChange={(e) => setCpf(e.target.value)}
+                  placeholder="000.000.000-00"
+                  className="w-full text-sm px-3 py-2 rounded-lg border bg-transparent"
+                  style={{ borderColor: "var(--line)" }}
+                  inputMode="numeric"
+                />
+              </label>
+            </div>
+
+            <p className="text-xs flex items-center gap-1.5 text-muted-foreground">
+              <ShieldCheck className="w-3.5 h-3.5" /> Pagamento processado pelo Mercado Pago. A conta
+              da sua empresa é criada logo após a confirmação.
+            </p>
+
+            {error && (
+              <p role="alert" className="text-sm" style={{ color: "var(--bad)" }}>
+                {error}
+              </p>
+            )}
+
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={onClose} className="cf-btn-secondary px-4 py-2 text-sm">
+                Cancelar
+              </button>
+              <button type="submit" className="cf-btn-primary px-4 py-2 text-sm">
+                {plan.billingType === "trial"
+                  ? "Iniciar teste gratuito"
+                  : `Pagar ${plan.priceLabel} via PIX`}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {phase === "creating" && (
+          <div className="flex items-center gap-2 text-sm">
+            <Loader2 className="w-4 h-4 animate-spin" /> Gerando cobrança PIX no Mercado Pago...
+          </div>
+        )}
+
+        {phase === "pix" && checkout && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Escaneie o QR Code ou use o PIX copia e cola. A confirmação é feita pelo Mercado Pago e
+              a criação da conta é liberada automaticamente.
+            </p>
+            {qrImage && (
+              <img
+                src={qrImage}
+                alt="QR Code PIX do plano"
+                className="mx-auto rounded-xl border"
+                style={{ borderColor: "var(--line)" }}
+              />
+            )}
+            <div className="flex gap-2">
+              <input
+                readOnly
+                value={checkout.pix_qr_code ?? ""}
+                className="flex-1 text-xs px-3 py-2 rounded-lg border bg-transparent"
+                style={{ borderColor: "var(--line)" }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(checkout.pix_qr_code ?? "");
+                  setCopied(true);
+                }}
+                className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1"
+              >
+                <Copy className="w-3.5 h-3.5" /> {copied ? "Copiado" : "Copiar"}
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5" /> Aguardando pagamento...
+            </p>
+          </>
+        )}
+
+        {phase === "approved" && (
+          <>
+            <div className="flex items-start gap-2 text-sm" style={{ color: "var(--good)" }}>
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span>
+                {plan.billingType === "trial"
+                  ? "Teste gratuito de 7 dias liberado. Agora crie a conta da sua empresa para começar."
+                  : "Pagamento aprovado! Agora crie a conta da sua empresa para ativar o plano."}
+              </span>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={onClose} className="cf-btn-secondary px-4 py-2 text-sm">
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={proceedToSignup}
+                className="cf-btn-primary px-4 py-2 text-sm"
+              >
+                Criar minha conta
+              </button>
+            </div>
+          </>
+        )}
+
+        {phase === "rejected" && (
+          <div className="flex items-start gap-2 text-sm" style={{ color: "var(--bad)" }}>
+            <XCircle className="w-5 h-5 shrink-0" /> Pagamento recusado. Tente novamente.
+          </div>
+        )}
+        {phase === "cancelled" && (
+          <div className="flex items-start gap-2 text-sm" style={{ color: "var(--bad)" }}>
+            <XCircle className="w-5 h-5 shrink-0" /> Pagamento cancelado.
+          </div>
+        )}
+
+        {(phase === "rejected" || phase === "cancelled") && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setPhase("form");
+                setCheckout(null);
+              }}
+              className="cf-btn-primary px-4 py-2 text-sm"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};

@@ -12,21 +12,31 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdministracaoRouteImport } from './routes/administracao'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AutomacaoRouteImport } from './routes/automacao'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CobrancasRouteImport } from './routes/cobrancas'
+import { Route as ContratosRouteImport } from './routes/contratos'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
+import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SugestoesRouteImport } from './routes/sugestoes'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
 import { Route as ApiCfAdminRouteImport } from './routes/api.cf-admin'
 import { Route as ApiCfApiRouteImport } from './routes/api.cf-api'
 import { Route as ApiCfAuthRouteImport } from './routes/api.cf-auth'
+import { Route as ApiCfCollectionRouteImport } from './routes/api.cf-collection'
 import { Route as ApiCfEvolutionRouteImport } from './routes/api.cf-evolution'
 import { Route as ApiCfPixRouteImport } from './routes/api.cf-pix'
+import { Route as ApiCfSubscriptionRouteImport } from './routes/api.cf-subscription'
+import { Route as ApiCfSupportRouteImport } from './routes/api.cf-support'
 import { Route as ApiCfUploadRouteImport } from './routes/api.cf-upload'
+import { Route as PortalTokenRouteImport } from './routes/portal.$token'
 import { Route as AdministracaoIntegracoesEvolutionRouteImport } from './routes/administracao.integracoes.evolution'
+import { Route as ApiPublicCfCronCollectionRouteImport } from './routes/api.public.cf-cron-collection'
+import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
 
@@ -45,6 +55,11 @@ const AgendaRoute = AgendaRouteImport.update({
   path: '/agenda',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssinaturaRoute = AssinaturaRouteImport.update({
+  id: '/assinatura',
+  path: '/assinatura',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AutomacaoRoute = AutomacaoRouteImport.update({
   id: '/automacao',
   path: '/automacao',
@@ -58,6 +73,11 @@ const ClientesRoute = ClientesRouteImport.update({
 const CobrancasRoute = CobrancasRouteImport.update({
   id: '/cobrancas',
   path: '/cobrancas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContratosRoute = ContratosRouteImport.update({
+  id: '/contratos',
+  path: '/contratos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CrmRoute = CrmRouteImport.update({
@@ -75,9 +95,19 @@ const IntegracoesRoute = IntegracoesRouteImport.update({
   path: '/integracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MensagensRoute = MensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SugestoesRoute = SugestoesRouteImport.update({
+  id: '/sugestoes',
+  path: '/sugestoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoIndexRoute = AdministracaoIndexRouteImport.update({
@@ -100,6 +130,11 @@ const ApiCfAuthRoute = ApiCfAuthRouteImport.update({
   path: '/api/cf-auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCfCollectionRoute = ApiCfCollectionRouteImport.update({
+  id: '/api/cf-collection',
+  path: '/api/cf-collection',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCfEvolutionRoute = ApiCfEvolutionRouteImport.update({
   id: '/api/cf-evolution',
   path: '/api/cf-evolution',
@@ -110,9 +145,24 @@ const ApiCfPixRoute = ApiCfPixRouteImport.update({
   path: '/api/cf-pix',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCfSubscriptionRoute = ApiCfSubscriptionRouteImport.update({
+  id: '/api/cf-subscription',
+  path: '/api/cf-subscription',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCfSupportRoute = ApiCfSupportRouteImport.update({
+  id: '/api/cf-support',
+  path: '/api/cf-support',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCfUploadRoute = ApiCfUploadRouteImport.update({
   id: '/api/cf-upload',
   path: '/api/cf-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalTokenRoute = PortalTokenRouteImport.update({
+  id: '/portal/$token',
+  path: '/portal/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoIntegracoesEvolutionRoute =
@@ -121,6 +171,17 @@ const AdministracaoIntegracoesEvolutionRoute =
     path: '/integracoes/evolution',
     getParentRoute: () => AdministracaoRoute,
   } as any)
+const ApiPublicCfCronCollectionRoute =
+  ApiPublicCfCronCollectionRouteImport.update({
+    id: '/api/public/cf-cron-collection',
+    path: '/api/public/cf-cron-collection',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicCfPortalRoute = ApiPublicCfPortalRouteImport.update({
+  id: '/api/public/cf-portal',
+  path: '/api/public/cf-portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
   id: '/api/public/cf-webhook-evo',
   path: '/api/public/cf-webhook-evo',
@@ -136,42 +197,62 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/assinatura': typeof AssinaturaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
+  '/contratos': typeof ContratosRoute
   '/crm': typeof CrmRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
+  '/mensagens': typeof MensagensRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sugestoes': typeof SugestoesRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
+  '/api/cf-collection': typeof ApiCfCollectionRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
   '/api/cf-pix': typeof ApiCfPixRoute
+  '/api/cf-subscription': typeof ApiCfSubscriptionRoute
+  '/api/cf-support': typeof ApiCfSupportRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/portal/$token': typeof PortalTokenRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
+  '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
+  '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/assinatura': typeof AssinaturaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
+  '/contratos': typeof ContratosRoute
   '/crm': typeof CrmRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
+  '/mensagens': typeof MensagensRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sugestoes': typeof SugestoesRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
+  '/api/cf-collection': typeof ApiCfCollectionRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
   '/api/cf-pix': typeof ApiCfPixRoute
+  '/api/cf-subscription': typeof ApiCfSubscriptionRoute
+  '/api/cf-support': typeof ApiCfSupportRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/portal/$token': typeof PortalTokenRoute
   '/administracao': typeof AdministracaoIndexRoute
   '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
+  '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
+  '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
@@ -180,21 +261,31 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/assinatura': typeof AssinaturaRoute
   '/automacao': typeof AutomacaoRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
+  '/contratos': typeof ContratosRoute
   '/crm': typeof CrmRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
+  '/mensagens': typeof MensagensRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sugestoes': typeof SugestoesRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
+  '/api/cf-collection': typeof ApiCfCollectionRoute
   '/api/cf-evolution': typeof ApiCfEvolutionRoute
   '/api/cf-pix': typeof ApiCfPixRoute
+  '/api/cf-subscription': typeof ApiCfSubscriptionRoute
+  '/api/cf-support': typeof ApiCfSupportRoute
   '/api/cf-upload': typeof ApiCfUploadRoute
+  '/portal/$token': typeof PortalTokenRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/administracao/integracoes/evolution': typeof AdministracaoIntegracoesEvolutionRoute
+  '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
+  '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
 }
@@ -204,42 +295,62 @@ export interface FileRouteTypes {
     | '/'
     | '/administracao'
     | '/agenda'
+    | '/assinatura'
     | '/automacao'
     | '/clientes'
     | '/cobrancas'
+    | '/contratos'
     | '/crm'
     | '/financeiro'
     | '/integracoes'
+    | '/mensagens'
     | '/reset-password'
+    | '/sugestoes'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
+    | '/api/cf-collection'
     | '/api/cf-evolution'
     | '/api/cf-pix'
+    | '/api/cf-subscription'
+    | '/api/cf-support'
     | '/api/cf-upload'
+    | '/portal/$token'
     | '/administracao/'
     | '/administracao/integracoes/evolution'
+    | '/api/public/cf-cron-collection'
+    | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/agenda'
+    | '/assinatura'
     | '/automacao'
     | '/clientes'
     | '/cobrancas'
+    | '/contratos'
     | '/crm'
     | '/financeiro'
     | '/integracoes'
+    | '/mensagens'
     | '/reset-password'
+    | '/sugestoes'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
+    | '/api/cf-collection'
     | '/api/cf-evolution'
     | '/api/cf-pix'
+    | '/api/cf-subscription'
+    | '/api/cf-support'
     | '/api/cf-upload'
+    | '/portal/$token'
     | '/administracao'
     | '/administracao/integracoes/evolution'
+    | '/api/public/cf-cron-collection'
+    | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
   id:
@@ -247,21 +358,31 @@ export interface FileRouteTypes {
     | '/'
     | '/administracao'
     | '/agenda'
+    | '/assinatura'
     | '/automacao'
     | '/clientes'
     | '/cobrancas'
+    | '/contratos'
     | '/crm'
     | '/financeiro'
     | '/integracoes'
+    | '/mensagens'
     | '/reset-password'
+    | '/sugestoes'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
+    | '/api/cf-collection'
     | '/api/cf-evolution'
     | '/api/cf-pix'
+    | '/api/cf-subscription'
+    | '/api/cf-support'
     | '/api/cf-upload'
+    | '/portal/$token'
     | '/administracao/'
     | '/administracao/integracoes/evolution'
+    | '/api/public/cf-cron-collection'
+    | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
   fileRoutesById: FileRoutesById
@@ -270,19 +391,29 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdministracaoRoute: typeof AdministracaoRouteWithChildren
   AgendaRoute: typeof AgendaRoute
+  AssinaturaRoute: typeof AssinaturaRoute
   AutomacaoRoute: typeof AutomacaoRoute
   ClientesRoute: typeof ClientesRoute
   CobrancasRoute: typeof CobrancasRoute
+  ContratosRoute: typeof ContratosRoute
   CrmRoute: typeof CrmRoute
   FinanceiroRoute: typeof FinanceiroRoute
   IntegracoesRoute: typeof IntegracoesRoute
+  MensagensRoute: typeof MensagensRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SugestoesRoute: typeof SugestoesRoute
   ApiCfAdminRoute: typeof ApiCfAdminRoute
   ApiCfApiRoute: typeof ApiCfApiRoute
   ApiCfAuthRoute: typeof ApiCfAuthRoute
+  ApiCfCollectionRoute: typeof ApiCfCollectionRoute
   ApiCfEvolutionRoute: typeof ApiCfEvolutionRoute
   ApiCfPixRoute: typeof ApiCfPixRoute
+  ApiCfSubscriptionRoute: typeof ApiCfSubscriptionRoute
+  ApiCfSupportRoute: typeof ApiCfSupportRoute
   ApiCfUploadRoute: typeof ApiCfUploadRoute
+  PortalTokenRoute: typeof PortalTokenRoute
+  ApiPublicCfCronCollectionRoute: typeof ApiPublicCfCronCollectionRoute
+  ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
   ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
 }
@@ -310,6 +441,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgendaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assinatura': {
+      id: '/assinatura'
+      path: '/assinatura'
+      fullPath: '/assinatura'
+      preLoaderRoute: typeof AssinaturaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/automacao': {
       id: '/automacao'
       path: '/automacao'
@@ -329,6 +467,13 @@ declare module '@tanstack/react-router' {
       path: '/cobrancas'
       fullPath: '/cobrancas'
       preLoaderRoute: typeof CobrancasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contratos': {
+      id: '/contratos'
+      path: '/contratos'
+      fullPath: '/contratos'
+      preLoaderRoute: typeof ContratosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/crm': {
@@ -352,11 +497,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IntegracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mensagens': {
+      id: '/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof MensagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sugestoes': {
+      id: '/sugestoes'
+      path: '/sugestoes'
+      fullPath: '/sugestoes'
+      preLoaderRoute: typeof SugestoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/': {
@@ -387,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCfAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cf-collection': {
+      id: '/api/cf-collection'
+      path: '/api/cf-collection'
+      fullPath: '/api/cf-collection'
+      preLoaderRoute: typeof ApiCfCollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cf-evolution': {
       id: '/api/cf-evolution'
       path: '/api/cf-evolution'
@@ -401,11 +567,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCfPixRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cf-subscription': {
+      id: '/api/cf-subscription'
+      path: '/api/cf-subscription'
+      fullPath: '/api/cf-subscription'
+      preLoaderRoute: typeof ApiCfSubscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cf-support': {
+      id: '/api/cf-support'
+      path: '/api/cf-support'
+      fullPath: '/api/cf-support'
+      preLoaderRoute: typeof ApiCfSupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cf-upload': {
       id: '/api/cf-upload'
       path: '/api/cf-upload'
       fullPath: '/api/cf-upload'
       preLoaderRoute: typeof ApiCfUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal/$token': {
+      id: '/portal/$token'
+      path: '/portal/$token'
+      fullPath: '/portal/$token'
+      preLoaderRoute: typeof PortalTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/integracoes/evolution': {
@@ -414,6 +601,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/administracao/integracoes/evolution'
       preLoaderRoute: typeof AdministracaoIntegracoesEvolutionRouteImport
       parentRoute: typeof AdministracaoRoute
+    }
+    '/api/public/cf-cron-collection': {
+      id: '/api/public/cf-cron-collection'
+      path: '/api/public/cf-cron-collection'
+      fullPath: '/api/public/cf-cron-collection'
+      preLoaderRoute: typeof ApiPublicCfCronCollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cf-portal': {
+      id: '/api/public/cf-portal'
+      path: '/api/public/cf-portal'
+      fullPath: '/api/public/cf-portal'
+      preLoaderRoute: typeof ApiPublicCfPortalRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/cf-webhook-evo': {
       id: '/api/public/cf-webhook-evo'
@@ -451,19 +652,29 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdministracaoRoute: AdministracaoRouteWithChildren,
   AgendaRoute: AgendaRoute,
+  AssinaturaRoute: AssinaturaRoute,
   AutomacaoRoute: AutomacaoRoute,
   ClientesRoute: ClientesRoute,
   CobrancasRoute: CobrancasRoute,
+  ContratosRoute: ContratosRoute,
   CrmRoute: CrmRoute,
   FinanceiroRoute: FinanceiroRoute,
   IntegracoesRoute: IntegracoesRoute,
+  MensagensRoute: MensagensRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SugestoesRoute: SugestoesRoute,
   ApiCfAdminRoute: ApiCfAdminRoute,
   ApiCfApiRoute: ApiCfApiRoute,
   ApiCfAuthRoute: ApiCfAuthRoute,
+  ApiCfCollectionRoute: ApiCfCollectionRoute,
   ApiCfEvolutionRoute: ApiCfEvolutionRoute,
   ApiCfPixRoute: ApiCfPixRoute,
+  ApiCfSubscriptionRoute: ApiCfSubscriptionRoute,
+  ApiCfSupportRoute: ApiCfSupportRoute,
   ApiCfUploadRoute: ApiCfUploadRoute,
+  PortalTokenRoute: PortalTokenRoute,
+  ApiPublicCfCronCollectionRoute: ApiPublicCfCronCollectionRoute,
+  ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
   ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,
 }

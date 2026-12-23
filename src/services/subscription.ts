@@ -91,4 +91,9 @@ export const subscriptionApi = {
       params: { payment_id: paymentId },
     }),
   cancel: () => request<SubscriptionSummary>("cancel", { method: "POST" }),
+  claim: (purchaseId: string, accessToken: string) =>
+    request<SubscriptionSummary>("claim", {
+      method: "POST",
+      body: { purchase_id: purchaseId, access_token: accessToken },
+    }),
 };

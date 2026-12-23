@@ -8,10 +8,13 @@ import {
   getOfficialPlan,
   readSelectedPlan,
 } from "@/lib/plans";
+import { subscriptionApi } from "@/services/subscription";
+import { clearPendingPurchase, readPendingPurchase } from "./PublicPlanPurchaseModal";
 
 /**
- * Preserva o plano escolhido na página institucional durante login/cadastro
- * e abre o resumo da contratação assim que o usuário está autenticado.
+ * Preserva o plano escolhido na página institucional durante login/cadastro,
+ * ativa a compra pública já paga na empresa recém-criada e abre o resumo da
+ * contratação quando o usuário está autenticado.
  */
 export const PlanCheckoutGate: React.FC = () => {
   const { authenticated, isDemo, notify } = useApp();
@@ -28,6 +31,28 @@ export const PlanCheckoutGate: React.FC = () => {
     window.addEventListener("cf:limit-reached", onLimit);
     return () => window.removeEventListener("cf:limit-reached", onLimit);
   }, []);
+
+  // Ativa na empresa recém-criada a compra pública já paga (fluxo compra -> conta)
+  useEffect(() => {
+    if (!authenticated || isDemo) return;
+    const pending = readPendingPurchase();
+    if (!pending) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await subscriptionApi.claim(pending.purchase_id, pending.access_token);
+        if (cancelled) return;
+        clearPendingPurchase();
+        queryClient.invalidateQueries({ queryKey: ["subscription-summary"] });
+        notify(`Plano ${pending.plan_name} ativado na sua empresa.`, "good");
+      } catch {
+        // mantém a compra pendente para nova tentativa
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated, isDemo, notify, queryClient]);
 
   useEffect(() => {
     const sync = () => {
