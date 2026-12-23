@@ -2,6 +2,7 @@ import { handleCorsPreflight, jsonResponse } from "./cors.server";
 import { createAdminClient, ResponseError } from "./supabase.server";
 import { resolvePortalToken } from "./portal.server";
 import { generateProtocol, sendSupportEmail, SUPPORT_ADMIN_EMAIL } from "./support.server";
+import { checkPortalRateLimit, clientIpFromRequest, PORTAL_RATE_RULES } from "./portal-guard.server";
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/png": "png",
@@ -32,6 +33,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "GET") {
       const portal = await resolvePortalToken(admin, token, "view");
       if (!portal) {
+        // Etapa 21 — limita tentativas com token inválido por IP (anti-força bruta).
+        const ip = clientIpFromRequest(req);
+        await checkPortalRateLimit(admin, {
+          key: `ip:${ip}`,
+          rule: PORTAL_RATE_RULES["invalid_token"]!,
+        });
         const { recordAccessAudit } = await import("./advanced/ops.server");
         await recordAccessAudit(admin, {
           actorType: "portal",
@@ -57,11 +64,24 @@ export async function handleRequest(req: Request): Promise<Response> {
         });
       }
 
+      // Etapa 21 — rate limiting por token nas leituras do portal.
+      const viewLimit = await checkPortalRateLimit(admin, {
+        key: `token:${portal.tokenId}`,
+        rule: PORTAL_RATE_RULES["view"]!,
+      });
+      if (!viewLimit.allowed) {
+        return jsonResponse(
+          req,
+          { data: null, error: "Muitas consultas em pouco tempo. Aguarde alguns instantes e tente novamente." },
+          429,
+        );
+      }
+
       const [chargesRes, contractsRes, paymentsRes, brandingRes] = await Promise.all([
         admin
           .from("cf_charges")
           .select(
-            "id, charge_code, title, description, amount_cents, paid_amount_cents, approved_discount_cents, portal_requests_enabled, portal_request_id, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at",
+            "id, charge_code, title, description, amount_cents, paid_amount_cents, approved_discount_cents, portal_requests_enabled, portal_request_id, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at, fine_pct, interest_pct_month, discount_pct, discount_until",
           )
           .eq("workspace_id", portal.workspaceId)
           .eq("client_id", portal.clientId)
@@ -174,6 +194,22 @@ export async function handleRequest(req: Request): Promise<Response> {
         .order("created_at", { ascending: false })
         .limit(60);
 
+      // Etapa 21 — meios de pagamento realmente habilitados na conta Mercado Pago da empresa.
+      let paymentMethods = { pix: false, card: false, boleto: false };
+      try {
+        const { loadMercadoPagoCredentials } = await import("./mercadopago.server");
+        const creds = await loadMercadoPagoCredentials(admin, portal.workspaceId);
+        if (creds) {
+          paymentMethods = {
+            pix: creds.pixEnabled,
+            card: creds.pixEnabled,
+            boleto: creds.pixEnabled,
+          };
+        }
+      } catch {
+        // sem credenciais: nenhum meio online habilitado
+      }
+
       return jsonResponse(req, {
         data: {
           workspace: {
@@ -199,6 +235,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           request_history: portalRequestHistory,
           notifications: notificationsRes ?? [],
           settings: portalSettings,
+          payment_methods: paymentMethods,
         },
         error: null,
       });
@@ -213,6 +250,20 @@ export async function handleRequest(req: Request): Promise<Response> {
           { data: null, error: "Link do portal inválido, expirado ou revogado." },
           401,
         );
+
+      // Etapa 21 — rate limiting por token e por ação nas escritas do portal.
+      const rule = PORTAL_RATE_RULES[action] ?? PORTAL_RATE_RULES["create-request"]!;
+      const actionLimit = await checkPortalRateLimit(admin, {
+        key: `token:${portal.tokenId}`,
+        rule,
+      });
+      if (!actionLimit.allowed) {
+        return jsonResponse(
+          req,
+          { data: null, error: "Muitas solicitações em pouco tempo. Aguarde alguns instantes e tente novamente." },
+          429,
+        );
+      }
 
       if (action === "upload-receipt") {
         const formData = await req.formData();

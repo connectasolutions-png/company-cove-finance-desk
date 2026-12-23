@@ -453,10 +453,20 @@ export async function handlePortalRequests(ctx: AdvCtx): Promise<Response> {
     });
 
     // 3) Parcelas seguintes viram cobranças próprias (a original permanece como parcela 1)
+    // Etapa 21 — idempotência: não recria parcelas já geradas para esta solicitação.
+    const { data: existingInstallments } = await admin
+      .from("cf_charges")
+      .select("charge_code")
+      .eq("workspace_id", auth.workspaceId)
+      .eq("portal_request_id", requestId);
+    const existingCodes = new Set(
+      ((existingInstallments ?? []) as Array<Record<string, unknown>>).map((c) => String(c["charge_code"] ?? "")),
+    );
     let createdCharges = 0;
     for (const inst of schedule.slice(1)) {
       if (inst.amount_cents < 100) continue;
       const code = `${String(charge["charge_code"] ?? "CF")}-P${inst.number}`;
+      if (existingCodes.has(code)) continue;
       const { error: insErr } = await admin.from("cf_charges").insert({
         workspace_id: auth.workspaceId,
         client_id: String(charge["client_id"]),
@@ -471,6 +481,14 @@ export async function handlePortalRequests(ctx: AdvCtx): Promise<Response> {
         portal_request_id: requestId,
       });
       if (!insErr) createdCharges += 1;
+    }
+
+    // 4) Etapa 21 — régua de cobrança acompanha a nova condição (sem disparar mensagens).
+    try {
+      const { rescheduleChargeMessages } = await import("../collection.server");
+      await rescheduleChargeMessages(admin, auth.workspaceId, String(charge["id"]));
+    } catch {
+      // falha ao reagendar nunca desfaz a aprovação
     }
 
     await logPortalRequestHistory(admin, {

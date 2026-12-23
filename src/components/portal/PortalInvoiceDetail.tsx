@@ -21,6 +21,7 @@ import {
   type PortalSettings,
 } from "@/services/collection";
 import { formatCurrencyBRL, formatDateBR, formatDateTimeBR } from "@/utils/validators";
+import { computeChargeAmounts } from "@/utils/chargeCalc";
 import { PortalRequestForm, type PortalRequestKind } from "./PortalRequestForm";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -104,6 +105,26 @@ export const PortalInvoiceDetail: React.FC<{
   );
   const approvedRequest = chargeRequests.find((r) => r.status === "approved");
   const method = String(charge["payment_method"] ?? "pix");
+  // Etapa 21 — encargos (multa/juros) e desconto pontual calculados no servidor.
+  const amounts = useMemo(
+    () =>
+      computeChargeAmounts(
+        {
+          amount_cents: amount,
+          paid_amount_cents: paidAmount,
+          due_date: String(charge["due_date"] ?? ""),
+          status,
+          fine_pct: Number(charge["fine_pct"] ?? 0),
+          interest_pct_month: Number(charge["interest_pct_month"] ?? 0),
+          discount_pct: Number(charge["discount_pct"] ?? 0),
+          discount_until: charge["discount_until"] ? String(charge["discount_until"]) : null,
+        },
+        todayIso,
+      ),
+    [amount, paidAmount, charge, status, todayIso],
+  );
+  const hasAdjustments =
+    amounts.fine_cents > 0 || amounts.interest_cents > 0 || amounts.discount_applied;
 
   async function handleCopy(code: string) {
     try {
@@ -242,6 +263,39 @@ export const PortalInvoiceDetail: React.FC<{
             ? ` · desconto aprovado de ${formatCurrencyBRL(Number(charge["approved_discount_cents"]))}`
             : ""}
         </p>
+
+        {isOpen && hasAdjustments ? (
+          <div
+            className="rounded-lg p-3 text-xs space-y-1"
+            style={{ backgroundColor: "var(--card-2)" }}
+          >
+            <p className="font-semibold">Valores atualizados desta fatura</p>
+            {amounts.fine_cents > 0 ? (
+              <p style={{ color: "var(--ink-2)" }}>
+                Multa por atraso: {formatCurrencyBRL(amounts.fine_cents)}
+              </p>
+            ) : null}
+            {amounts.interest_cents > 0 ? (
+              <p style={{ color: "var(--ink-2)" }}>
+                Juros de mora ({amounts.days_late} dia(s) em atraso):{" "}
+                {formatCurrencyBRL(amounts.interest_cents)}
+              </p>
+            ) : null}
+            {amounts.discount_applied ? (
+              <p style={{ color: "var(--good)" }}>
+                Desconto pontual até {formatDateBR(String(charge["discount_until"] ?? ""))}: -
+                {formatCurrencyBRL(amounts.discount_cents)}
+              </p>
+            ) : null}
+            <p className="font-mono-num font-bold">
+              Total para pagamento hoje: {formatCurrencyBRL(amounts.total_due_cents)}
+            </p>
+            <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+              Valores calculados pela empresa conforme as regras da cobrança. O pagamento online desta fatura
+              segue o valor original registrado no Mercado Pago.
+            </p>
+          </div>
+        ) : null}
 
         {approvedRequest ? (
           <div

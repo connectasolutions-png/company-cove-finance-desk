@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { dispatchEvolutionMessage } from "./evolution.server";
 import { formatCurrencyBRL, formatDateBR } from "./validators.server";
 import type { ResolvedPortal } from "./portal.server";
+import { ensurePortalLink } from "./portal.server";
 
 export type PortalRequestKind = "discount" | "installment" | "due_date_change" | "agreement";
 export type PortalRequestStatus =
@@ -151,11 +152,21 @@ export async function notifyPortalClient(
       });
       return;
     }
+    // Etapa 21 — toda notificação de solicitação leva o link individual do portal.
+    let messageWithPortal = input.message;
+    try {
+      const link = await ensurePortalLink(admin, input.workspaceId, input.clientId);
+      if (link.url && !messageWithPortal.includes(link.url)) {
+        messageWithPortal = `${messageWithPortal}\n\nAcompanhe pelo seu portal: ${link.url}`;
+      }
+    } catch {
+      // sem URL pública configurada: mantém a mensagem original
+    }
     const dispatch = await dispatchEvolutionMessage({
       admin,
       workspaceId: input.workspaceId,
       phoneRaw: phone,
-      message: input.message,
+      message: messageWithPortal,
       eventType: "manual",
       clientId: input.clientId,
       maxRetries: 1,

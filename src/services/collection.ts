@@ -394,6 +394,7 @@ export interface PortalData {
   request_history?: Array<Record<string, unknown>>;
   notifications?: PortalNotification[];
   settings?: PortalSettings | null;
+  payment_methods?: { pix: boolean; card: boolean; boleto: boolean };
 }
 
 export async function fetchPortal(token: string): Promise<PortalData> {
