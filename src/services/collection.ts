@@ -395,6 +395,7 @@ export interface PortalData {
   notifications?: PortalNotification[];
   settings?: PortalSettings | null;
   payment_methods?: { pix: boolean; card: boolean; boleto: boolean };
+  features?: { contracts: boolean; receipts: boolean; payments: boolean; support: boolean };
 }
 
 export async function fetchPortal(token: string): Promise<PortalData> {

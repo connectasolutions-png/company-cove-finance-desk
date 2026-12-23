@@ -31,7 +31,7 @@ export function AdminFeaturesPanel() {
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="cf-eyebrow">Central Administrativa</p>
-          <h2 className="text-xl font-semibold">Planos e Permissões</h2>
+          <h2 className="text-xl font-semibold">Gestão de planos e funcionalidades</h2>
           <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
             Defina o que cada plano oferece, libere ou bloqueie recursos por empresa e configure permissões individuais
             de usuários. Preços, limites e regras comerciais dos planos não são alterados por esta tela.

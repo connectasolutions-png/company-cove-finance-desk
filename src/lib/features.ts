@@ -9,7 +9,9 @@ export type FeatureOverrideState = "granted" | "revoked";
 export type FeatureCategory =
   | "Financeiro"
   | "Cobranças e automação"
+  | "Comunicação"
   | "Integrações"
+  | "Inteligência artificial"
   | "Portal do Cliente"
   | "White Label e parceiros"
   | "Administração";
@@ -26,7 +28,9 @@ export interface FeatureDef {
 export const FEATURE_CATEGORIES: FeatureCategory[] = [
   "Financeiro",
   "Cobranças e automação",
+  "Comunicação",
   "Integrações",
+  "Inteligência artificial",
   "Portal do Cliente",
   "White Label e parceiros",
   "Administração",
@@ -53,6 +57,7 @@ export const FEATURE_CATALOG: FeatureDef[] = [
   { key: "col_contracts", category: "Cobranças e automação", label: "Contratos", description: "Contratos de serviço com documentos e assinatura.", special: false, dependsOn: [] },
   { key: "col_recurrence", category: "Cobranças e automação", label: "Recorrência automática", description: "Geração recorrente de cobranças a partir de contratos.", special: false, dependsOn: ["col_contracts"] },
   { key: "col_scheduling", category: "Cobranças e automação", label: "Agendamento de mensagens", description: "Agendamento e fila de envio de mensagens.", special: false, dependsOn: ["col_dunning"] },
+  { key: "col_notifications", category: "Comunicação", label: "Notificações", description: "Notificações e avisos automáticos para clientes e equipe.", special: false, dependsOn: [] },
 
   { key: "int_mercadopago", category: "Integrações", label: "Mercado Pago", description: "Geração de PIX e baixa automática via Mercado Pago.", special: false, dependsOn: [] },
   { key: "int_evolution", category: "Integrações", label: "Evolution API", description: "Conexão de instância WhatsApp pela Evolution API.", special: false, dependsOn: [] },
@@ -61,6 +66,9 @@ export const FEATURE_CATALOG: FeatureDef[] = [
   { key: "int_webhooks", category: "Integrações", label: "Webhooks", description: "Webhooks de saída para eventos da empresa.", special: false, dependsOn: [] },
   { key: "int_external", category: "Integrações", label: "Integrações externas", description: "Conectores e integrações adicionais de terceiros.", special: false, dependsOn: [] },
   { key: "int_ai", category: "Integrações", label: "Inteligência artificial", description: "Análises, previsões e assistente com IA.", special: false, dependsOn: [] },
+  { key: "int_ai_delinquency", category: "Inteligência artificial", label: "Previsão de inadimplência", description: "Estimativa de risco de atraso por cliente.", special: false, dependsOn: ["int_ai"] },
+  { key: "int_ai_receipts", category: "Inteligência artificial", label: "Análise de recebimentos", description: "Padrões e melhores horários de recebimento.", special: false, dependsOn: ["int_ai"] },
+  { key: "int_ai_reports", category: "Inteligência artificial", label: "Relatórios inteligentes", description: "Relatórios gerenciais gerados com apoio de IA.", special: false, dependsOn: ["int_ai"] },
 
   { key: "portal_basic", category: "Portal do Cliente", label: "Portal básico", description: "Link público do Portal do Cliente por cliente.", special: false, dependsOn: [] },
   { key: "portal_charges", category: "Portal do Cliente", label: "Consulta de cobranças", description: "Cliente consulta cobranças em aberto e histórico.", special: false, dependsOn: ["portal_basic"] },
@@ -70,6 +78,8 @@ export const FEATURE_CATALOG: FeatureDef[] = [
   { key: "portal_installment_requests", category: "Portal do Cliente", label: "Solicitação de parcelamento", description: "Pedido de parcelamento de débitos.", special: false, dependsOn: ["portal_basic"] },
   { key: "portal_support", category: "Portal do Cliente", label: "Atendimento", description: "Canal de atendimento e solicitações pelo portal.", special: false, dependsOn: ["portal_basic"] },
   { key: "portal_customization", category: "Portal do Cliente", label: "Personalização do portal", description: "Marca, cores e textos próprios no Portal do Cliente.", special: false, dependsOn: ["portal_basic"] },
+  { key: "portal_contracts", category: "Portal do Cliente", label: "Contratos no portal", description: "Consulta de contratos e documentos pelo Portal do Cliente.", special: false, dependsOn: ["portal_basic"] },
+  { key: "portal_receipts", category: "Portal do Cliente", label: "Comprovantes", description: "Emissão e consulta de comprovantes de pagamento no portal.", special: false, dependsOn: ["portal_basic"] },
 
   { key: "wl_logo", category: "White Label e parceiros", label: "Personalização de logotipo", description: "Logotipo próprio na plataforma e no portal.", special: true, dependsOn: [] },
   { key: "wl_colors", category: "White Label e parceiros", label: "Personalização de cores", description: "Paleta de cores própria na interface.", special: true, dependsOn: [] },

@@ -61,6 +61,7 @@ export const FEATURE_COMPARISON_CATEGORY: Record<string, ComparisonCategory> = {
   col_campaigns: "Automação e campanhas",
   col_recovery: "Automação e campanhas",
   col_scheduling: "Automação e campanhas",
+  col_notifications: "Automação e campanhas",
   int_mercadopago: "Integrações",
   int_evolution: "Integrações",
   int_whatsapp: "Integrações",
@@ -73,9 +74,14 @@ export const FEATURE_COMPARISON_CATEGORY: Record<string, ComparisonCategory> = {
   portal_installment_requests: "Portal do Cliente",
   portal_support: "Portal do Cliente",
   portal_customization: "Portal do Cliente",
+  portal_contracts: "Portal do Cliente",
+  portal_receipts: "Portal do Cliente",
   fin_reports_advanced: "Relatórios",
   adm_exports: "Relatórios",
   int_ai: "Inteligência artificial",
+  int_ai_delinquency: "Inteligência artificial",
+  int_ai_receipts: "Inteligência artificial",
+  int_ai_reports: "Inteligência artificial",
   wl_logo: "White Label",
   wl_colors: "White Label",
   wl_white_label: "White Label",
@@ -150,17 +156,18 @@ const BASICO_INCLUDED = [
   "fin_dashboard", "fin_clients", "fin_charges", "fin_receipts", "fin_payables", "fin_cashflow",
   "fin_reconciliation", "fin_export", "col_manual_charges", "col_dunning", "col_auto_reminders",
   "col_contracts", "col_recurrence", "int_mercadopago", "int_whatsapp", "portal_basic",
-  "portal_charges", "portal_payments", "portal_support", "adm_users", "adm_audit",
+  "portal_charges", "portal_payments", "portal_support", "portal_receipts", "adm_users", "adm_audit",
 ];
 
 const PRO_INCLUDED = [
   "fin_dashboard", "fin_clients", "fin_charges", "fin_receipts", "fin_payables", "fin_cashflow",
   "fin_dre", "fin_reconciliation", "fin_reports_advanced", "fin_export", "col_manual_charges",
   "col_dunning", "col_auto_reminders", "col_campaigns", "col_recovery", "col_negotiations",
-  "col_contracts", "col_recurrence", "col_scheduling", "int_mercadopago", "int_evolution",
-  "int_whatsapp", "int_ai", "portal_basic", "portal_charges", "portal_payments",
+  "col_contracts", "col_recurrence", "col_scheduling", "col_notifications", "int_mercadopago",
+  "int_evolution", "int_whatsapp", "int_ai", "int_ai_delinquency", "int_ai_receipts",
+  "int_ai_reports", "portal_basic", "portal_charges", "portal_payments",
   "portal_discount_requests", "portal_due_date_requests", "portal_installment_requests",
-  "portal_support", "adm_users", "adm_audit", "adm_exports",
+  "portal_support", "portal_contracts", "portal_receipts", "adm_users", "adm_audit", "adm_exports",
 ];
 
 const BUSINESS_INCLUDED = [

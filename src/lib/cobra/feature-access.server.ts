@@ -25,6 +25,8 @@ export interface EffectiveFeature {
   special: boolean;
   planState: FeatureState;
   override: FeatureOverrideState | null;
+  overrideExpiresAt: string | null;
+  temporary: boolean;
   userEffect: "allow" | "deny" | null;
   enabled: boolean;
   reason: string;
@@ -148,7 +150,7 @@ export async function loadWorkspaceFeatureContext(
     admin.from("cf_plan_features").select("feature_key, state").eq("plan_slug", plan.slug),
     admin
       .from("cf_workspace_feature_overrides")
-      .select("feature_key, state")
+      .select("feature_key, state, expires_at")
       .eq("workspace_id", workspaceId),
     userId
       ? admin
@@ -177,10 +179,18 @@ export async function loadWorkspaceFeatureContext(
       planState.set(String(row["feature_key"]), state);
     }
   }
-  const overrides = new Map<string, FeatureOverrideState>();
+  // Etapa 33 — liberações temporárias: override com expires_at no passado deixa de valer.
+  const nowMs = Date.now();
+  const overrides = new Map<string, { state: FeatureOverrideState; expiresAt: string | null }>();
   for (const row of (overridesRes.data ?? []) as Array<Record<string, unknown>>) {
     const state = String(row["state"]);
-    if (state === "granted" || state === "revoked") overrides.set(String(row["feature_key"]), state);
+    if (state !== "granted" && state !== "revoked") continue;
+    const rawExpires = row["expires_at"] ? String(row["expires_at"]) : null;
+    if (rawExpires) {
+      const expiresMs = new Date(rawExpires).getTime();
+      if (Number.isFinite(expiresMs) && expiresMs <= nowMs) continue;
+    }
+    overrides.set(String(row["feature_key"]), { state, expiresAt: rawExpires });
   }
   const userEffects = new Map<string, "allow" | "deny">();
   for (const row of (userPermsRes.data ?? []) as Array<Record<string, unknown>>) {
@@ -191,7 +201,9 @@ export async function loadWorkspaceFeatureContext(
   const features: Record<string, EffectiveFeature> = {};
   for (const def of FEATURE_CATALOG) {
     const pState: FeatureState = planState.get(def.key) ?? "blocked";
-    const override = overrides.get(def.key) ?? null;
+    const overrideEntry = overrides.get(def.key) ?? null;
+    const override = overrideEntry?.state ?? null;
+    const overrideExpiresAt = overrideEntry?.expiresAt ?? null;
     const userEffect = userEffects.get(def.key) ?? null;
     const globallyActive = catalogActive.get(def.key) !== false;
 
@@ -216,7 +228,9 @@ export async function loadWorkspaceFeatureContext(
       reason = "Recurso bloqueado manualmente pelo administrador da plataforma.";
     } else if (override === "granted") {
       enabled = true;
-      reason = "Recurso liberado manualmente pelo administrador da plataforma.";
+      reason = overrideExpiresAt
+        ? `Recurso liberado temporariamente pelo administrador da plataforma até ${new Date(overrideExpiresAt).toLocaleString("pt-BR")}.`
+        : "Recurso liberado manualmente pelo administrador da plataforma.";
     } else if (pState === "included") {
       enabled = true;
       reason = "Recurso incluído no plano contratado.";
@@ -240,6 +254,8 @@ export async function loadWorkspaceFeatureContext(
       special: def.special,
       planState: pState,
       override,
+      overrideExpiresAt,
+      temporary: Boolean(overrideExpiresAt),
       userEffect,
       enabled,
       reason,

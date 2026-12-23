@@ -89,6 +89,21 @@ export async function handleRequest(req: Request): Promise<Response> {
         );
       }
 
+      // Etapa 33 — o Portal do Cliente respeita a matriz de planos da empresa.
+      // Recursos não habilitados não expõem dados (contratos, comprovantes) nem ações.
+      const { loadWorkspaceFeatureContext } = await import("./feature-access.server");
+      const featureCtx = await loadWorkspaceFeatureContext(admin, portal.workspaceId);
+      const portalEnabled = (key: string) => Boolean(featureCtx.features[key]?.enabled);
+      if (!portalEnabled("portal_basic")) {
+        return jsonResponse(
+          req,
+          { data: null, error: "O Portal do Cliente não está disponível no plano atual desta empresa." },
+          403,
+        );
+      }
+      const allowContracts = portalEnabled("portal_contracts");
+      const allowReceipts = portalEnabled("portal_receipts");
+
       const [chargesRes, contractsRes, paymentsRes, brandingRes] = await Promise.all([
         admin
           .from("cf_charges")
@@ -99,12 +114,14 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("client_id", portal.clientId)
           .order("due_date", { ascending: false })
           .limit(120),
-        admin
-          .from("cf_contracts")
-          .select("id, name, description, amount_cents, periodicity, start_date, end_date, due_day, next_billing_date, status")
-          .eq("workspace_id", portal.workspaceId)
-          .eq("client_id", portal.clientId)
-          .order("created_at", { ascending: false }),
+        allowContracts
+          ? admin
+              .from("cf_contracts")
+              .select("id, name, description, amount_cents, periodicity, start_date, end_date, due_day, next_billing_date, status")
+              .eq("workspace_id", portal.workspaceId)
+              .eq("client_id", portal.clientId)
+              .order("created_at", { ascending: false })
+          : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         admin
           .from("cf_charge_payments")
           .select("id, charge_id, amount_cents, paid_at, method, source, status, receipt_path, receipt_url, notes, created_at")
@@ -122,17 +139,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       const charges = await Promise.all(
         (chargesRes.data ?? []).map(async (ch) => ({
           ...ch,
-          receipt_signed_url: ch.receipt_path
-            ? await signedUrl(admin, String(ch.receipt_path), portal.workspaceId)
-            : ch.receipt_url || "",
+          receipt_signed_url: allowReceipts
+            ? ch.receipt_path
+              ? await signedUrl(admin, String(ch.receipt_path), portal.workspaceId)
+              : ch.receipt_url || ""
+            : "",
         })),
       );
       const payments = await Promise.all(
         (paymentsRes.data ?? []).map(async (p) => ({
           ...p,
-          receipt_signed_url: p.receipt_path
-            ? await signedUrl(admin, String(p.receipt_path), portal.workspaceId)
-            : p.receipt_url || "",
+          receipt_signed_url: allowReceipts
+            ? p.receipt_path
+              ? await signedUrl(admin, String(p.receipt_path), portal.workspaceId)
+              : p.receipt_url || ""
+            : "",
         })),
       );
 
@@ -251,6 +272,13 @@ export async function handleRequest(req: Request): Promise<Response> {
           notifications: notificationsRes ?? [],
           settings: portalSettings,
           payment_methods: paymentMethods,
+          // Etapa 33 — recursos do portal habilitados no plano da empresa.
+          features: {
+            contracts: allowContracts,
+            receipts: allowReceipts,
+            payments: portalEnabled("portal_payments"),
+            support: portalEnabled("portal_support"),
+          },
         },
         error: null,
       });
@@ -278,6 +306,29 @@ export async function handleRequest(req: Request): Promise<Response> {
           { data: null, error: "Muitas solicitações em pouco tempo. Aguarde alguns instantes e tente novamente." },
           429,
         );
+      }
+
+      // Etapa 33 — ações do portal também respeitam a matriz de planos da empresa.
+      {
+        const { loadWorkspaceFeatureContext } = await import("./feature-access.server");
+        const ctx = await loadWorkspaceFeatureContext(admin, portal.workspaceId);
+        const enabled = (key: string) => Boolean(ctx.features[key]?.enabled);
+        const ACTION_FEATURES: Record<string, string[]> = {
+          "upload-receipt": ["portal_payments"],
+          "generate-pix": ["portal_payments"],
+          "verify-pix": ["portal_payments"],
+          "upload-request-attachment": ["portal_support"],
+          "create-request": ["portal_support"],
+          "request-support": ["portal_support"],
+        };
+        const required = ACTION_FEATURES[action];
+        if (required && !required.some(enabled)) {
+          return jsonResponse(
+            req,
+            { data: null, error: "Esta ação não está disponível no plano atual desta empresa." },
+            403,
+          );
+        }
       }
 
       if (action === "upload-receipt") {

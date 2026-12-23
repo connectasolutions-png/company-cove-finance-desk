@@ -276,7 +276,10 @@ export const centralApi = {
     feature_key: string;
     state: "granted" | "revoked" | "clear";
     justification: string;
+    expires_at?: string | null;
   }) => adminRequest<{ saved: boolean }>("central-features-workspace", { method: "POST", body }),
+  expireWorkspaceFeatures: (body: { justification: string }) =>
+    adminRequest<{ removed: number }>("central-features-expire", { method: "POST", body }),
   saveWorkspaceLimits: (body: {
     workspace_id: string;
     member_limit: number | null;
@@ -329,6 +332,8 @@ export interface FeatureOverrideRow {
   feature_key: string;
   state: "granted" | "revoked";
   justification: string;
+  expires_at: string | null;
+  granted_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -364,7 +369,15 @@ export interface FeaturesOverview {
   catalog_keys: string[];
   plans: FeaturePlanRow[];
   plan_matrix: Record<string, Record<string, string>>;
-  workspaces: Array<{ id: string; name: string; slug: string; admin_status: string }>;
+  workspaces: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    admin_status: string;
+    plan_slug: string;
+    plan_name: string;
+    subscription_status: string;
+  }>;
   overrides: FeatureOverrideRow[];
   limits: FeatureLimitRow[];
   history: FeatureHistoryRow[];
@@ -377,6 +390,8 @@ export interface EffectiveFeatureRow {
   special: boolean;
   planState: string;
   override: string | null;
+  overrideExpiresAt: string | null;
+  temporary: boolean;
   userEffect: string | null;
   enabled: boolean;
   reason: string;
@@ -413,6 +428,8 @@ export interface FeatureWorkspaceDetail {
     feature_key: string;
     state: "granted" | "revoked";
     justification: string;
+    expires_at: string | null;
+    granted_by: string | null;
     updated_at: string;
   }>;
   limits: {

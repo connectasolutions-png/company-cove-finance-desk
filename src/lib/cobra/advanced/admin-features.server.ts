@@ -71,7 +71,7 @@ async function logChange(
 }
 
 async function loadOverview(admin: SupabaseClient) {
-  const [catalogRes, planFeaturesRes, plansRes, overridesRes, limitsRes, logRes, wsRes] =
+  const [catalogRes, planFeaturesRes, plansRes, overridesRes, limitsRes, logRes, wsRes, subsRes] =
     await Promise.all([
       admin
         .from("cf_feature_catalog")
@@ -84,7 +84,7 @@ async function loadOverview(admin: SupabaseClient) {
         .order("sort_order", { ascending: true }),
       admin
         .from("cf_workspace_feature_overrides")
-        .select("id, workspace_id, feature_key, state, justification, created_at, updated_at")
+        .select("id, workspace_id, feature_key, state, justification, expires_at, granted_by, created_at, updated_at")
         .order("updated_at", { ascending: false })
         .limit(500),
       admin
@@ -97,6 +97,10 @@ async function loadOverview(admin: SupabaseClient) {
         .order("created_at", { ascending: false })
         .limit(200),
       admin.from("cf_workspaces").select("id, name, slug, admin_status").order("name").limit(2000),
+      admin
+        .from("cf_workspace_subscriptions")
+        .select("workspace_id, status, cf_platform_plans(slug, name)")
+        .limit(2000),
     ]);
 
   const catalog = (catalogRes.data ?? []) as Array<Record<string, unknown>>;
@@ -110,6 +114,16 @@ async function loadOverview(admin: SupabaseClient) {
   const workspaces = (wsRes.data ?? []) as Array<Record<string, unknown>>;
   const wsName = new Map<string, string>();
   for (const w of workspaces) wsName.set(String(w["id"]), String(w["name"] ?? ""));
+  // Etapa 33 — plano contratado por empresa (para consulta de empresas por plano).
+  const wsPlan = new Map<string, { slug: string; name: string; status: string }>();
+  for (const row of (subsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const plan = row["cf_platform_plans"] as { slug?: string; name?: string } | null;
+    wsPlan.set(String(row["workspace_id"]), {
+      slug: String(plan?.slug ?? "gratuito"),
+      name: String(plan?.name ?? "Gratuito"),
+      status: String(row["status"] ?? "trial"),
+    });
+  }
 
   const overrides = ((overridesRes.data ?? []) as Array<Record<string, unknown>>).map((o) => ({
     ...o,
@@ -131,12 +145,18 @@ async function loadOverview(admin: SupabaseClient) {
     catalog_defaults: FEATURE_CATALOG,
     plans: plansRes.data ?? [],
     plan_matrix: planMatrix,
-    workspaces: workspaces.map((w) => ({
-      id: w["id"],
-      name: w["name"],
-      slug: w["slug"],
-      admin_status: w["admin_status"],
-    })),
+    workspaces: workspaces.map((w) => {
+      const plan = wsPlan.get(String(w["id"]));
+      return {
+        id: w["id"],
+        name: w["name"],
+        slug: w["slug"],
+        admin_status: w["admin_status"],
+        plan_slug: plan?.slug ?? "gratuito",
+        plan_name: plan?.name ?? "Gratuito",
+        subscription_status: plan?.status ?? "trial",
+      };
+    }),
     overrides,
     limits,
     history,
@@ -159,7 +179,7 @@ async function loadWorkspaceDetail(admin: SupabaseClient, workspaceId: string) {
         .order("created_at", { ascending: true }),
       admin
         .from("cf_workspace_feature_overrides")
-        .select("feature_key, state, justification, updated_at")
+        .select("feature_key, state, justification, expires_at, granted_by, updated_at")
         .eq("workspace_id", workspaceId),
       admin
         .from("cf_workspace_limit_overrides")
@@ -323,9 +343,22 @@ export async function handleAdminFeatures(
       throw new ResponseError("Estado inválido para a empresa.", 400);
     }
     const justification = requireJustification(body.justification);
+    // Etapa 33 — liberação temporária: expires_at opcional (ISO). Vazio = sem expiração.
+    let expiresAt: string | null = null;
+    const rawExpires = body.expires_at;
+    if (rawExpires !== null && rawExpires !== undefined && String(rawExpires).trim() !== "") {
+      const parsed = new Date(String(rawExpires));
+      if (Number.isNaN(parsed.getTime())) {
+        throw new ResponseError("Data de expiração inválida.", 400);
+      }
+      if (parsed.getTime() <= Date.now()) {
+        throw new ResponseError("A data de expiração deve estar no futuro.", 400);
+      }
+      expiresAt = parsed.toISOString();
+    }
     const { data: previous } = await admin
       .from("cf_workspace_feature_overrides")
-      .select("state")
+      .select("state, expires_at")
       .eq("workspace_id", workspaceId)
       .eq("feature_key", featureKey)
       .maybeSingle();
@@ -344,6 +377,8 @@ export async function handleAdminFeatures(
           feature_key: featureKey,
           state,
           justification,
+          expires_at: state === "granted" ? expiresAt : null,
+          granted_by: state === "granted" ? userId : null,
           created_by: userId,
           updated_at: new Date().toISOString(),
         },
@@ -355,8 +390,8 @@ export async function handleAdminFeatures(
       scope: "workspace",
       workspace_id: workspaceId,
       feature_key: featureKey,
-      previous_state: String(previous?.state ?? ""),
-      new_state: state,
+      previous_state: `${String(previous?.state ?? "")}${previous?.expires_at ? ` (até ${String(previous.expires_at)})` : ""}`,
+      new_state: `${state}${state === "granted" && expiresAt ? ` (temporário até ${expiresAt})` : ""}`,
       justification,
     });
     invalidateFeatureCache(workspaceId);
@@ -467,6 +502,39 @@ export async function handleAdminFeatures(
     });
     invalidateFeatureCache(workspaceId);
     return jsonResponse(req, { data: { saved: true }, error: null });
+  }
+
+  // Aba 3 — limpeza de liberações temporárias expiradas
+  if (action === "central-features-expire" && req.method === "POST") {
+    const justification = requireJustification(body.justification);
+    const nowIso = new Date().toISOString();
+    const { data: expired } = await admin
+      .from("cf_workspace_feature_overrides")
+      .select("workspace_id, feature_key, state, expires_at")
+      .not("expires_at", "is", null)
+      .lte("expires_at", nowIso)
+      .limit(500);
+    const rows = (expired ?? []) as Array<Record<string, unknown>>;
+    if (rows.length > 0) {
+      const { error } = await admin
+        .from("cf_workspace_feature_overrides")
+        .delete()
+        .not("expires_at", "is", null)
+        .lte("expires_at", nowIso);
+      if (error) throw new ResponseError("Não foi possível limpar as liberações expiradas.", 500);
+      for (const row of rows) {
+        await logChange(admin, userId, {
+          scope: "workspace",
+          workspace_id: String(row["workspace_id"] ?? ""),
+          feature_key: String(row["feature_key"] ?? ""),
+          previous_state: `${String(row["state"] ?? "")} (expirado em ${String(row["expires_at"] ?? "")})`,
+          new_state: "clear",
+          justification,
+        });
+      }
+      invalidateFeatureCache();
+    }
+    return jsonResponse(req, { data: { removed: rows.length }, error: null });
   }
 
   throw new ResponseError("Operação de planos e permissões inválida.", 400);

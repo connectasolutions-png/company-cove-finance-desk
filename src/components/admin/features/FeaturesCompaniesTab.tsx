@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Save, RotateCcw } from "lucide-react";
+import { Search, Save, RotateCcw, Clock, Trash2 } from "lucide-react";
 import { centralApi, type FeaturesOverview } from "@/services/admin";
 import { FEATURE_CATEGORIES, FEATURE_OVERRIDE_LABEL, FEATURE_STATE_LABEL } from "@/lib/features";
 
@@ -11,16 +11,25 @@ function limitValue(value: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+function dateTimeBR(value: string | null | undefined): string {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString("pt-BR");
+}
+
 export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [planFilter, setPlanFilter] = useState("");
   const [workspaceId, setWorkspaceId] = useState("");
   const [justifications, setJustifications] = useState<Record<string, string>>({});
+  const [expiresDraft, setExpiresDraft] = useState<Record<string, string>>({});
   const [limitDraft, setLimitDraft] = useState<Record<string, string>>({});
   const [limitJustification, setLimitJustification] = useState("");
   const [message, setMessage] = useState("");
 
   const filtered = data.workspaces.filter((w) => {
+    if (planFilter && w.plan_slug !== planFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return w.name.toLowerCase().includes(q) || w.slug.toLowerCase().includes(q);
@@ -34,10 +43,26 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
   });
 
   const saveOverride = useMutation({
-    mutationFn: (input: { feature_key: string; state: "granted" | "revoked" | "clear"; justification: string }) =>
-      centralApi.saveWorkspaceFeature({ workspace_id: workspaceId, ...input }),
+    mutationFn: (input: {
+      feature_key: string;
+      state: "granted" | "revoked" | "clear";
+      justification: string;
+      expires_at?: string | null;
+    }) => centralApi.saveWorkspaceFeature({ workspace_id: workspaceId, ...input }),
     onSuccess: () => {
       setMessage("Liberação atualizada. O cache de permissões da empresa foi invalidado.");
+      qc.invalidateQueries({ queryKey: ["admin-features"] });
+    },
+    onError: (err: Error) => setMessage(err.message),
+  });
+
+  const expireNow = useMutation({
+    mutationFn: () =>
+      centralApi.expireWorkspaceFeatures({
+        justification: "Limpeza administrativa de liberações temporárias expiradas.",
+      }),
+    onSuccess: (res) => {
+      setMessage(`${res.removed} liberação(ões) temporária(s) expirada(s) removida(s).`);
       qc.invalidateQueries({ queryKey: ["admin-features"] });
     },
     onError: (err: Error) => setMessage(err.message),
@@ -74,6 +99,25 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPlanFilter("")}
+            className={planFilter === "" ? "cf-btn-primary px-2.5 py-1 text-[11px]" : "cf-btn-secondary px-2.5 py-1 text-[11px]"}
+          >
+            Todos os planos
+          </button>
+          {data.plans.map((p) => (
+            <button
+              key={p.slug}
+              type="button"
+              onClick={() => setPlanFilter(p.slug)}
+              className={planFilter === p.slug ? "cf-btn-primary px-2.5 py-1 text-[11px]" : "cf-btn-secondary px-2.5 py-1 text-[11px]"}
+            >
+              {p.name} ({data.workspaces.filter((w) => w.plan_slug === p.slug).length})
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
           {filtered.slice(0, 60).map((w) => (
             <button
@@ -84,14 +128,26 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
                 setMessage("");
                 setLimitDraft({});
                 setLimitJustification("");
+                setExpiresDraft({});
               }}
               className={w.id === workspaceId ? "cf-btn-primary px-2.5 py-1 text-[11px]" : "cf-btn-secondary px-2.5 py-1 text-[11px]"}
             >
-              {w.name}
+              {w.name} · {w.plan_name}
               {w.admin_status === "suspended" ? " (suspensa)" : ""}
             </button>
           ))}
           {filtered.length === 0 ? <p className="text-xs text-muted-foreground">Nenhuma empresa encontrada.</p> : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            disabled={expireNow.isPending}
+            onClick={() => expireNow.mutate()}
+            className="cf-btn-secondary px-2.5 py-1 text-[11px] inline-flex items-center gap-1"
+            title="Remove liberações temporárias cuja data de expiração já passou"
+          >
+            <Trash2 className="h-3 w-3" /> Limpar liberações temporárias expiradas
+          </button>
         </div>
       </section>
 
@@ -175,6 +231,24 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
                 <ul className="space-y-2">
                   {items.map((f) => {
                     const justification = justifications[f.key] ?? "";
+                    const expiresLocal = expiresDraft[f.key] ?? "";
+                    const expiresIso = expiresLocal ? new Date(expiresLocal).toISOString() : null;
+                    const badge = f.temporary
+                      ? "temporário"
+                      : f.override === "granted"
+                        ? "liberado adicionalmente"
+                        : f.override === "revoked"
+                          ? "bloqueado"
+                          : f.planState === "included"
+                            ? "disponível"
+                            : f.planState === "admin_only"
+                              ? "não contratado"
+                              : "bloqueado";
+                    const badgeColor = f.enabled
+                      ? f.temporary
+                        ? "var(--warn)"
+                        : "var(--good)"
+                      : "var(--bad)";
                     return (
                       <li
                         key={f.key}
@@ -195,6 +269,7 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
                             {f.override
                               ? ` · ${FEATURE_OVERRIDE_LABEL[f.override as keyof typeof FEATURE_OVERRIDE_LABEL] ?? f.override}`
                               : ""}
+                            {f.overrideExpiresAt ? ` · até ${dateTimeBR(f.overrideExpiresAt)}` : ""}
                             {f.userEffect ? ` · Usuário: ${f.userEffect}` : ""}
                           </p>
                           <p className="text-[11px]" style={{ color: f.enabled ? "var(--good)" : "var(--ink-3)" }}>
@@ -202,28 +277,45 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
                           </p>
                         </div>
                         <span
-                          className="text-[10px] font-semibold uppercase tracking-wide"
-                          style={{ color: f.enabled ? "var(--good)" : "var(--bad)" }}
+                          className="text-[10px] font-semibold uppercase tracking-wide inline-flex items-center gap-1"
+                          style={{ color: badgeColor }}
                         >
-                          {f.enabled ? "ativo" : "bloqueado"}
+                          {f.temporary ? <Clock className="h-3 w-3" /> : null}
+                          {badge}
                         </span>
-                        <input
-                          className="cf-input text-xs"
-                          placeholder="Justificativa (obrigatória)"
-                          value={justification}
-                          onChange={(e) => setJustifications((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                          maxLength={600}
-                        />
-                        <div className="flex gap-1">
+                        <div className="space-y-1">
+                          <input
+                            className="cf-input text-xs"
+                            placeholder="Justificativa (obrigatória)"
+                            value={justification}
+                            onChange={(e) => setJustifications((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                            maxLength={600}
+                          />
+                          <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                            <span>Expira em (opcional):</span>
+                            <input
+                              type="datetime-local"
+                              className="cf-input text-[10px] py-0.5"
+                              value={expiresLocal}
+                              onChange={(e) => setExpiresDraft((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                            />
+                          </label>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
                           <button
                             type="button"
                             disabled={justification.trim().length < 5 || saveOverride.isPending}
                             onClick={() =>
-                              saveOverride.mutate({ feature_key: f.key, state: "granted", justification: justification.trim() })
+                              saveOverride.mutate({
+                                feature_key: f.key,
+                                state: "granted",
+                                justification: justification.trim(),
+                                expires_at: expiresIso,
+                              })
                             }
                             className="cf-btn-primary px-2 py-1 text-[10px]"
                           >
-                            Liberar
+                            {expiresIso ? "Liberar temporário" : "Liberar"}
                           </button>
                           <button
                             type="button"

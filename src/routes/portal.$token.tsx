@@ -194,13 +194,18 @@ function PortalPage() {
   const brandAccent = branding?.accent_color || "";
   const brandPrimary = branding?.primary_color || "";
 
+  const portalFeatures = data.features ?? { contracts: true, receipts: true, payments: true, support: true };
   const tabs: Array<{ key: TabKey; label: string; count?: number }> = [
     { key: "home", label: "Início" },
     { key: "invoices", label: "Minhas faturas", count: charges.length },
-    { key: "requests", label: "Solicitações", count: pendingRequests.length },
-    { key: "contracts", label: "Contratos", count: data.contracts.length },
+    ...(portalFeatures.support
+      ? [{ key: "requests" as TabKey, label: "Solicitações", count: pendingRequests.length }]
+      : []),
+    ...(portalFeatures.contracts
+      ? [{ key: "contracts" as TabKey, label: "Contratos", count: data.contracts.length }]
+      : []),
     { key: "history", label: "Pagamentos", count: data.payments.length },
-    { key: "support", label: "Atendimento" },
+    ...(portalFeatures.support ? [{ key: "support" as TabKey, label: "Atendimento" }] : []),
   ];
 
   const renderChargeCard = (ch: Record<string, unknown>) => {

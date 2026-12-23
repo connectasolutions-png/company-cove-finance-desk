@@ -33,7 +33,7 @@ const sections = [
   ["companies", "Empresas", Building2],
   ["users", "Usuários e acessos", Users],
   ["plans", "Planos e assinaturas", CreditCard],
-  ["features", "Planos e Permissões", ShieldCheck],
+  ["features", "Planos e funcionalidades", ShieldCheck],
   ["subscriptions", "Gestão de assinaturas", CreditCard],
   ["payments", "Pagamentos das assinaturas", CreditCard],
   ["finance", "Financeiro da plataforma", Gauge],

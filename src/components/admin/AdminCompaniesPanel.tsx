@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { centralApi, type CentralCompanyRow } from "@/services/admin";
+import { CompanyFeaturesPanel } from "./CompanyFeaturesPanel";
 
 function money(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -256,6 +257,8 @@ export function AdminCompaniesPanel() {
               </div>
             </div>
           ) : null}
+
+          <CompanyFeaturesPanel workspaceId={selected.id} />
 
           <div className="border-t pt-3 space-y-2" style={{ borderColor: "var(--border)" }}>
             <p className="text-sm font-semibold">Suspender ou reativar empresa</p>
