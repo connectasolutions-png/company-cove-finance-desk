@@ -140,6 +140,191 @@ export async function handleRequest(req: Request) {
         return jsonResponse(req, { data: { saved: true }, error: null });
       }
     }
+    if (action === "commercial" && req.method === "GET") {
+      const { loadCommercialSettings } = await import("./commercial.server");
+      const [settings, coupons, campaigns, redemptions, referrals, benefits, subs, purchases, payments] =
+        await Promise.all([
+          loadCommercialSettings(admin),
+          admin.from("cf_coupons").select("*").order("created_at", { ascending: false }).limit(200),
+          admin.from("cf_coupon_campaigns").select("*").order("created_at", { ascending: false }).limit(100),
+          admin
+            .from("cf_coupon_redemptions")
+            .select("id, coupon_code, workspace_id, payer_email, original_amount_cents, discount_cents, final_amount_cents, status, created_at")
+            .order("created_at", { ascending: false })
+            .limit(200),
+          admin
+            .from("cf_referrals")
+            .select("id, referrer_workspace_id, referral_code, referred_email, status, fraud_flag, converted_at, created_at")
+            .order("created_at", { ascending: false })
+            .limit(200),
+          admin
+            .from("cf_referral_benefits")
+            .select("id, workspace_id, kind, amount_cents, days, status, note, created_at")
+            .order("created_at", { ascending: false })
+            .limit(200),
+          admin.from("cf_workspace_subscriptions").select("status, plan_id, price_cents, billing_type, cf_platform_plans(slug, name)"),
+          admin.from("cf_plan_purchases").select("status, amount_cents, discount_cents, created_at"),
+          admin.from("cf_subscription_payments").select("status, amount_cents, discount_cents, created_at"),
+        ]);
+      check(coupons.error);
+      check(campaigns.error);
+      check(redemptions.error);
+      check(referrals.error);
+      check(benefits.error);
+      check(subs.error);
+      check(purchases.error);
+      check(payments.error);
+      const { count: companies } = await admin
+        .from("cf_workspaces")
+        .select("id", { count: "exact", head: true });
+      const subRows = (subs.data ?? []) as Array<Record<string, unknown>>;
+      const distribution: Record<string, number> = {};
+      for (const row of subRows) {
+        const plan = row.cf_platform_plans as { slug?: string; name?: string } | null;
+        const key = String(plan?.name ?? plan?.slug ?? "Sem plano");
+        distribution[key] = (distribution[key] ?? 0) + 1;
+      }
+      const approvedPayments = (payments.data ?? []).filter((p) => p.status === "approved");
+      const approvedPurchases = (purchases.data ?? []).filter((p) => p.status === "approved");
+      const platformRevenueCents =
+        approvedPayments.reduce((acc, p) => acc + Number(p.amount_cents ?? 0), 0) +
+        approvedPurchases.reduce((acc, p) => acc + Number(p.amount_cents ?? 0), 0);
+      const failedPayments =
+        (payments.data ?? []).filter((p) => p.status === "rejected").length +
+        (purchases.data ?? []).filter((p) => p.status === "rejected").length;
+      const referralRows = (referrals.data ?? []) as Array<Record<string, unknown>>;
+      const convertedReferrals = referralRows.filter((r) => r.status === "converted").length;
+      const redemptionRows = (redemptions.data ?? []) as Array<Record<string, unknown>>;
+      return jsonResponse(req, {
+        data: {
+          settings,
+          coupons: coupons.data ?? [],
+          campaigns: campaigns.data ?? [],
+          redemptions: redemptionRows,
+          referrals: referralRows,
+          benefits: benefits.data ?? [],
+          metrics: {
+            companies: companies ?? 0,
+            active_subscriptions: subRows.filter((r) => r.status === "active").length,
+            trial_subscriptions: subRows.filter((r) => r.status === "trial").length,
+            cancelled_subscriptions: subRows.filter((r) => r.status === "cancelled").length,
+            plan_distribution: distribution,
+            platform_revenue_cents: platformRevenueCents,
+            failed_payments: failedPayments,
+            referrals_total: referralRows.length,
+            referrals_converted: convertedReferrals,
+            referral_conversion_pct: referralRows.length
+              ? Math.round((convertedReferrals / referralRows.length) * 100)
+              : 0,
+            coupons_total: (coupons.data ?? []).length,
+            coupon_redemptions: redemptionRows.filter((r) => r.status !== "cancelled").length,
+            coupon_discount_cents: redemptionRows
+              .filter((r) => r.status !== "cancelled")
+              .reduce((acc, r) => acc + Number(r.discount_cents ?? 0), 0),
+          },
+          note: "Receita da plataforma (assinaturas do Connect Finance) — separada da receita operacional das empresas clientes.",
+        },
+        error: null,
+      });
+    }
+    if (action === "commercial-settings" && req.method === "PUT") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const { error } = await admin.from("cf_platform_commercial_settings").upsert({
+        id: "commercial",
+        referral_program_enabled: Boolean(body.referral_program_enabled),
+        referral_commission_pct: Math.max(0, Math.min(100, Number(body.referral_commission_pct) || 0)),
+        referral_benefit_days: Math.max(0, Math.floor(Number(body.referral_benefit_days) || 0)),
+        referral_benefit_cents: Math.max(0, Math.floor(Number(body.referral_benefit_cents) || 0)),
+        referral_rules: String(body.referral_rules ?? "").slice(0, 2000),
+        coupons_enabled: Boolean(body.coupons_enabled),
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      });
+      check(error);
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "commercial.settings_updated",
+        details: {
+          referral_program_enabled: Boolean(body.referral_program_enabled),
+          coupons_enabled: Boolean(body.coupons_enabled),
+        },
+      });
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
+    if (action === "coupons" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const { normalizeCode } = await import("./commercial.server");
+      const code = normalizeCode(body.code);
+      if (code.length < 3) throw new ResponseError("Informe um código de cupom com pelo menos 3 caracteres.", 400);
+      const discountType = body.discount_type === "fixed" ? "fixed" : "percent";
+      const discountValue = Math.max(0, Math.floor(Number(body.discount_value) || 0));
+      if (discountType === "percent" && discountValue > 100) {
+        throw new ResponseError("O desconto percentual não pode passar de 100%.", 400);
+      }
+      const { error } = await admin.from("cf_coupons").insert({
+        code,
+        description: String(body.description ?? "").slice(0, 300),
+        discount_type: discountType,
+        discount_value: discountValue,
+        plan_slugs: Array.isArray(body.plan_slugs) ? body.plan_slugs.map(String) : [],
+        billing_types: Array.isArray(body.billing_types) ? body.billing_types.map(String) : [],
+        max_uses: Math.max(0, Math.floor(Number(body.max_uses) || 0)),
+        max_uses_per_workspace: Math.max(1, Math.floor(Number(body.max_uses_per_workspace) || 1)),
+        valid_from: body.valid_from ? String(body.valid_from) : null,
+        valid_until: body.valid_until ? String(body.valid_until) : null,
+        campaign_id: body.campaign_id ? String(body.campaign_id) : null,
+        is_active: body.is_active !== false,
+        created_by: userId,
+      });
+      check(error);
+      return jsonResponse(req, { data: { saved: true, code }, error: null });
+    }
+    if (action === "coupons-toggle" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const couponId = idSchema.parse(String(body.coupon_id ?? ""));
+      const { error } = await admin
+        .from("cf_coupons")
+        .update({ is_active: Boolean(body.is_active), updated_at: new Date().toISOString() })
+        .eq("id", couponId);
+      check(error);
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
+    if (action === "campaigns" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const name = String(body.name ?? "").trim().slice(0, 120);
+      if (name.length < 2) throw new ResponseError("Informe o nome da campanha.", 400);
+      const { error } = await admin.from("cf_coupon_campaigns").insert({
+        name,
+        description: String(body.description ?? "").slice(0, 500),
+        starts_at: body.starts_at ? String(body.starts_at) : null,
+        ends_at: body.ends_at ? String(body.ends_at) : null,
+        is_active: body.is_active !== false,
+        created_by: userId,
+      });
+      check(error);
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
+    if (action === "referral-benefit" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const benefitId = idSchema.parse(String(body.benefit_id ?? ""));
+      const status = ["approved", "applied", "cancelled"].includes(String(body.status))
+        ? String(body.status)
+        : "approved";
+      const { error } = await admin
+        .from("cf_referral_benefits")
+        .update({
+          status,
+          applied_at: status === "applied" ? new Date().toISOString() : null,
+        })
+        .eq("id", benefitId);
+      check(error);
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "referral.benefit_" + status,
+        details: { benefit_id: benefitId },
+      });
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
     if (action === "support" && req.method === "GET") {
       // Auditoria Etapa 5: a Central Administrativa precisa ver solicitações de TODAS as empresas.
       // A RLS de cf_support_requests restringe o usuário à própria empresa, então usamos o cliente

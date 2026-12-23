@@ -93,6 +93,17 @@ export async function processSubscriptionWebhook(params: {
     .eq("id", payment.id);
 
   if (nextStatus !== "approved") {
+    if (nextStatus === "rejected" || nextStatus === "cancelled") {
+      const { cancelCouponRedemption, logSubscriptionEvent } = await import("./commercial.server");
+      await cancelCouponRedemption(admin, { paymentId: String(payment.id) }).catch(() => null);
+      await logSubscriptionEvent(admin, {
+        workspaceId: String(payment.workspace_id),
+        eventType: "payment_failed",
+        toPlanSlug: String(payment.plan_slug ?? ""),
+        amountCents: Number(payment.amount_cents ?? 0),
+        metadata: { payment_id: payment.id, mp_status: mpStatus, detail: mpStatusDetail },
+      }).catch(() => null);
+    }
     return { handled: true, status: nextStatus };
   }
 
@@ -140,6 +151,17 @@ export async function processSubscriptionWebhook(params: {
       mp_payment_id: dataId,
     },
   });
+
+  const { confirmCouponRedemption, logSubscriptionEvent } = await import("./commercial.server");
+  await confirmCouponRedemption(admin, { paymentId: String(payment.id) }).catch(() => null);
+  await logSubscriptionEvent(admin, {
+    workspaceId: String(fresh.workspace_id),
+    eventType: "payment_approved",
+    toPlanSlug: String(fresh.plan_slug ?? ""),
+    amountCents: Number(fresh.amount_cents ?? 0),
+    metadata: { payment_id: payment.id, mp_payment_id: dataId },
+    actorUserId: payment.created_by ?? null,
+  }).catch(() => null);
 
   return { handled: true, status: "approved" };
 }

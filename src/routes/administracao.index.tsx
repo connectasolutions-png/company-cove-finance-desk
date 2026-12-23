@@ -11,15 +11,18 @@ import {
   CreditCard,
   Gauge,
   LifeBuoy,
+  Gift,
 } from "lucide-react";
 import { adminRequest, type AdminList, type AdminRow } from "@/services/admin";
 import { AdminSupportPanel } from "@/components/AdminSupportPanel";
+import { AdminCommercialPanel } from "@/components/AdminCommercialPanel";
 const sections = [
   ["overview", "Visão geral", Activity],
   ["companies", "Empresas", Building2],
   ["users", "Usuários e acessos", Users],
   ["plans", "Planos e assinaturas", CreditCard],
   ["payments", "Pagamentos das assinaturas", CreditCard],
+  ["commercial", "Comercial, indicações e cupons", Gift],
   ["usage", "Utilização dos limites", Gauge],
   ["support", "Sugestões e atendimento", LifeBuoy],
   ["integrations", "Integrações", Plug],
@@ -95,6 +98,8 @@ function AdminPage() {
         <Usage />
       ) : current === "support" ? (
         <AdminSupportPanel />
+      ) : current === "commercial" ? (
+        <AdminCommercialPanel />
       ) : (
         <AdminCollection section={current} page={page} />
       )}

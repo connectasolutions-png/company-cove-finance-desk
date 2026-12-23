@@ -33,6 +33,7 @@ import {
   Target,
   Megaphone,
   HeartHandshake,
+  Gift,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
@@ -174,6 +175,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: CreditCard,
   },
   {
+    to: "/comercial",
+    id: "comercial",
+    label: "Central Comercial",
+    shortLabel: "Comercial",
+    icon: Gift,
+  },
+  {
     to: "/sugestoes",
     id: "sugestoes",
     label: "Sugestões e Atendimento",
@@ -200,6 +208,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/inteligencia": "Inteligência Artificial Consultiva",
   "/equipe": "Equipe e Permissões",
   "/desenvolvedor": "API e Webhooks",
+  "/comercial": "Central Comercial",
   "/convite": "Convite de Equipe",
   "/crm": "CRM & Gestão de Leads",
   "/agenda": "Agenda & Retornos",

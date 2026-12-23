@@ -38,7 +38,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           401,
         );
 
-      const [chargesRes, contractsRes, paymentsRes] = await Promise.all([
+      const [chargesRes, contractsRes, paymentsRes, brandingRes] = await Promise.all([
         admin
           .from("cf_charges")
           .select(
@@ -61,6 +61,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("client_id", portal.clientId)
           .order("created_at", { ascending: false })
           .limit(120),
+        admin
+          .from("cf_workspace_branding")
+          .select("commercial_name, logo_url, primary_color, accent_color, surface_color, portal_title, portal_welcome, document_footer, receipt_header")
+          .eq("workspace_id", portal.workspaceId)
+          .maybeSingle(),
       ]);
 
       const charges = await Promise.all(
@@ -88,6 +93,19 @@ export async function handleRequest(req: Request): Promise<Response> {
             email: String(portal.workspace["email"] ?? ""),
             pix_key_label: String(portal.workspace["pix_key_label"] ?? ""),
           },
+          branding: brandingRes.data
+            ? {
+                commercial_name: String(brandingRes.data.commercial_name ?? ""),
+                logo_url: String(brandingRes.data.logo_url ?? ""),
+                primary_color: String(brandingRes.data.primary_color ?? "#111827"),
+                accent_color: String(brandingRes.data.accent_color ?? "#2563eb"),
+                surface_color: String(brandingRes.data.surface_color ?? "#ffffff"),
+                portal_title: String(brandingRes.data.portal_title ?? ""),
+                portal_welcome: String(brandingRes.data.portal_welcome ?? ""),
+                document_footer: String(brandingRes.data.document_footer ?? ""),
+                receipt_header: String(brandingRes.data.receipt_header ?? ""),
+              }
+            : null,
           client: {
             id: String(portal.client["id"] ?? ""),
             name: String(portal.client["name"] ?? ""),

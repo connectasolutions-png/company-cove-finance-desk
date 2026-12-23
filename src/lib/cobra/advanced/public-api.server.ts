@@ -11,6 +11,15 @@ interface KeyRow {
   rate_limit_per_min: number;
   is_active: boolean;
   request_count: number;
+  api_version?: string;
+}
+
+const SUPPORTED_API_VERSIONS = ["v1"];
+
+function withVersion(resp: Response, version: string): Response {
+  const headers = new Headers(resp.headers);
+  headers.set("X-CF-API-Version", version);
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers });
 }
 
 function hasScope(key: KeyRow, scope: string): boolean {
@@ -25,7 +34,7 @@ async function authenticate(req: Request) {
   const hash = await sha256Hex(raw);
   const { data } = await admin
     .from("cf_api_keys")
-    .select("id, workspace_id, scopes, rate_limit_per_min, is_active, request_count")
+    .select("id, workspace_id, scopes, rate_limit_per_min, is_active, request_count, api_version")
     .eq("key_hash", hash)
     .maybeSingle();
   if (!data || !data.is_active) throw new ResponseError("Chave de API inválida ou revogada.", 401);
@@ -69,6 +78,50 @@ async function logUsage(
 export async function handleRequest(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);
   if (preflight) return preflight;
+  const response = await handleInner(req);
+  const idempotencyKey = (req.headers.get("idempotency-key") ?? "").trim().slice(0, 120);
+  if (req.method === "POST" && idempotencyKey && response.status < 500) {
+    try {
+      const rawKey = (req.headers.get("x-api-key") ?? "").trim();
+      if (rawKey) {
+        const admin = await createAdminClient();
+        const hash = await sha256Hex(rawKey);
+        const { data: keyRow } = await admin
+          .from("cf_api_keys")
+          .select("id, workspace_id")
+          .eq("key_hash", hash)
+          .maybeSingle();
+        if (keyRow) {
+          const cloned = response.clone();
+          const bodyText = await cloned.text();
+          let parsed: unknown = {};
+          try {
+            parsed = JSON.parse(bodyText);
+          } catch {
+            parsed = { raw: bodyText.slice(0, 2000) };
+          }
+          await admin.from("cf_api_idempotency_keys").upsert(
+            {
+              workspace_id: keyRow.workspace_id,
+              api_key_id: keyRow.id,
+              idempotency_key: idempotencyKey,
+              method: req.method,
+              path: new URL(req.url).pathname,
+              status_code: response.status,
+              response_body: parsed,
+            },
+            { onConflict: "workspace_id,idempotency_key" },
+          );
+        }
+      }
+    } catch {
+      // Falha ao registrar idempotência não deve quebrar a resposta já produzida.
+    }
+  }
+  return response;
+}
+
+async function handleInner(req: Request): Promise<Response> {
 
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/v1\/?/, "").replace(/\/+$/, "");
@@ -80,11 +133,42 @@ export async function handleRequest(req: Request): Promise<Response> {
     admin = auth.admin;
     key = auth.key;
     const ws = auth.key.workspace_id;
+    const apiVersion = String(key.api_version ?? "v1");
+    if (!SUPPORTED_API_VERSIONS.includes(apiVersion)) {
+      throw new ResponseError(`Versão de API não suportada: ${apiVersion}.`, 400);
+    }
+
+    // Idempotência: POST com header Idempotency-Key devolve a resposta original sem reexecutar.
+    const idempotencyKey = (req.headers.get("idempotency-key") ?? "").trim().slice(0, 120);
+    if (req.method === "POST" && idempotencyKey) {
+      const { data: cached } = await admin
+        .from("cf_api_idempotency_keys")
+        .select("status_code, response_body")
+        .eq("workspace_id", ws)
+        .eq("idempotency_key", idempotencyKey)
+        .maybeSingle();
+      if (cached) {
+        const headers = new Headers({ "Content-Type": "application/json", "X-CF-Idempotent-Replay": "true" });
+        return new Response(JSON.stringify(cached.response_body ?? {}), {
+          status: Number(cached.status_code ?? 200),
+          headers,
+        });
+      }
+    }
 
     if (path === "openapi.json" && req.method === "GET") {
       const { openApiDocument } = await import("./developer.server");
       await logUsage(admin, key, req, path, 200);
-      return jsonResponse(req, { data: openApiDocument(url.origin), error: null });
+      return withVersion(jsonResponse(req, { data: openApiDocument(url.origin), error: null }), apiVersion);
+    }
+
+    if (path === "versions" && req.method === "GET") {
+      const { data } = await admin
+        .from("cf_api_versions")
+        .select("version, status, changelog, released_at")
+        .order("released_at", { ascending: false });
+      await logUsage(admin, key, req, path, 200);
+      return withVersion(jsonResponse(req, { data: data ?? [], error: null }), apiVersion);
     }
 
     if (path === "clients" && req.method === "GET") {

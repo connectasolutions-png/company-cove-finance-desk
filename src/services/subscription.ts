@@ -51,6 +51,9 @@ export interface CheckoutResult {
   plan_name?: string;
   billing_type?: string;
   amount_cents?: number;
+  original_amount_cents?: number;
+  discount_cents?: number;
+  coupon_code?: string;
   pix_qr_code?: string;
   pix_qr_code_base64?: string;
   pix_ticket_url?: string;
@@ -84,8 +87,11 @@ async function request<T>(
 
 export const subscriptionApi = {
   summary: () => request<SubscriptionSummary>("summary"),
-  checkout: (planSlug: string, cpf?: string) =>
-    request<CheckoutResult>("checkout", { method: "POST", body: { plan_slug: planSlug, cpf } }),
+  checkout: (planSlug: string, cpf?: string, couponCode?: string) =>
+    request<CheckoutResult>("checkout", {
+      method: "POST",
+      body: { plan_slug: planSlug, cpf, coupon_code: couponCode || undefined },
+    }),
   verify: (paymentId: string) =>
     request<SubscriptionSummary & { payment: SubscriptionPaymentRow | null }>("verify", {
       params: { payment_id: paymentId },

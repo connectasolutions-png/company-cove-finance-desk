@@ -164,6 +164,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleService } = await import("./advanced/service/index.server");
         return await handleService(advCtx);
       }
+      if (sub === "commercial") {
+        const { handleCommercial } = await import("./advanced/commercial.server");
+        return await handleCommercial(advCtx);
+      }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
 

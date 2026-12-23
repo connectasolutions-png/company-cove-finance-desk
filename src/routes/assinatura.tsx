@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
+import { CreditCard, Gift, RefreshCw, ShieldCheck } from "lucide-react";
 import { subscriptionApi } from "@/services/subscription";
 import { OFFICIAL_PLANS, formatPlanLimit, requestPlanCheckout } from "@/lib/plans";
 import { formatCurrencyBRL } from "@/utils/validators";
@@ -111,13 +111,18 @@ function SubscriptionPage() {
           <p className="cf-eyebrow">CONTA · PLANO E PAGAMENTOS</p>
           <h1 className="font-display text-3xl font-bold">Minha Assinatura</h1>
         </div>
-        <button
-          type="button"
-          onClick={() => summary.refetch()}
-          className="cf-btn-secondary px-4 py-2 text-sm inline-flex items-center gap-2"
-        >
-          <RefreshCw className="w-4 h-4" /> Atualizar
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => summary.refetch()}
+            className="cf-btn-secondary px-4 py-2 text-sm inline-flex items-center gap-2"
+          >
+            <RefreshCw className="w-4 h-4" /> Atualizar
+          </button>
+          <Link to="/comercial" className="cf-btn-secondary px-4 py-2 text-sm inline-flex items-center gap-2">
+            <Gift className="w-4 h-4" /> Central Comercial
+          </Link>
+        </div>
       </div>
 
       {summary.isLoading && <p className="text-sm text-muted-foreground">Carregando assinatura...</p>}

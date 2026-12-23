@@ -410,8 +410,20 @@ function DeveloperPage() {
                   <li>GET /api/v1/charges · POST /api/v1/charges</li>
                   <li>GET /api/v1/transactions</li>
                   <li>GET /api/v1/summary</li>
+                  <li>GET /api/v1/versions</li>
                   <li>GET /api/v1/openapi.json</li>
                 </ul>
+              </div>
+              <div className="p-3 rounded-xl border space-y-1" style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}>
+                <p className="font-semibold">Versão, idempotência e limites</p>
+                <p style={{ color: "var(--ink-2)" }}>
+                  Cada chave opera na versão <code className="font-mono-num">v1</code> e recebe o header{" "}
+                  <code className="font-mono-num">X-CF-API-Version</code> nas respostas. Envie{" "}
+                  <code className="font-mono-num">Idempotency-Key</code> em requisições POST para que a mesma
+                  operação não seja executada duas vezes (a resposta original é devolvida com{" "}
+                  <code className="font-mono-num">X-CF-Idempotent-Replay: true</code>). O limite de requisições por
+                  minuto é definido em cada chave e excedentes recebem HTTP 429.
+                </p>
               </div>
               <div className="p-3 rounded-xl border space-y-1" style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}>
                 <p className="font-semibold">Assinatura dos webhooks</p>
@@ -420,6 +432,10 @@ function DeveloperPage() {
                   <code className="font-mono-num">X-CF-Delivery</code> e{" "}
                   <code className="font-mono-num">X-CF-Signature</code>, calculado como{" "}
                   <code className="font-mono-num">sha256(segredo + "." + corpo)</code>. Valide a assinatura antes de processar.
+                </p>
+                <p style={{ color: "var(--ink-2)" }}>
+                  Integrações futuras avaliadas: sistemas contábeis (exportação de lançamentos e notas) e ferramentas
+                  de gestão (CRM/ERP) via webhooks assinados e chaves com escopo restrito por empresa.
                 </p>
               </div>
             </section>

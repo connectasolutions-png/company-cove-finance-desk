@@ -22,6 +22,7 @@ export const PlanCheckoutModal: React.FC<Props> = ({ open, planSlug, onClose, on
   const [qrImage, setQrImage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
 
   useEffect(() => {
     if (!open) {
@@ -30,6 +31,7 @@ export const PlanCheckoutModal: React.FC<Props> = ({ open, planSlug, onClose, on
       setQrImage("");
       setError(null);
       setCopied(false);
+      setCouponCode("");
     }
   }, [open]);
 
@@ -67,7 +69,7 @@ export const PlanCheckoutModal: React.FC<Props> = ({ open, planSlug, onClose, on
     setError(null);
     setPhase("creating");
     try {
-      const res = await subscriptionApi.checkout(plan.slug);
+      const res = await subscriptionApi.checkout(plan.slug, undefined, couponCode.trim().toUpperCase() || undefined);
       if (res.mode === "trial") {
         setPhase("approved");
         onActivated();
@@ -104,6 +106,18 @@ export const PlanCheckoutModal: React.FC<Props> = ({ open, planSlug, onClose, on
                 Pagamento único de {formatCurrencyBRL(plan.priceCents)}. Sem mensalidade, renovação ou
                 cobrança recorrente.
               </p>
+            )}
+            {plan.billingType !== "trial" && (
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-muted-foreground">Cupom de desconto (opcional)</span>
+                <input
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Informe o código do cupom"
+                  className="w-full text-sm px-3 py-2 rounded-lg border bg-transparent"
+                  style={{ borderColor: "var(--line)" }}
+                />
+              </label>
             )}
             {error && (
               <p role="alert" className="text-sm" style={{ color: "var(--bad)" }}>

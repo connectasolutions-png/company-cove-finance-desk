@@ -6,10 +6,24 @@ export interface PublicCheckoutResult {
   plan_name: string;
   billing_type: string;
   amount_cents: number;
+  original_amount_cents?: number;
+  discount_cents?: number;
+  coupon_code?: string;
   pix_qr_code?: string;
   pix_qr_code_base64?: string;
   pix_ticket_url?: string;
   pix_expires_at?: string;
+}
+
+export interface CouponCheckResult {
+  valid: boolean;
+  error: string | null;
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  original_amount_cents: number;
+  discount_cents: number;
+  final_amount_cents: number;
 }
 
 export interface PublicPurchaseStatus {
@@ -38,8 +52,16 @@ async function request<T>(action: string, options: { method?: "GET" | "POST"; bo
 }
 
 export const publicCheckoutApi = {
-  create: (input: { plan_slug: string; name: string; email: string; cpf?: string }) =>
-    request<PublicCheckoutResult>("create", { method: "POST", body: input }),
+  create: (input: {
+    plan_slug: string;
+    name: string;
+    email: string;
+    cpf?: string;
+    coupon_code?: string;
+    referral_code?: string;
+  }) => request<PublicCheckoutResult>("create", { method: "POST", body: input }),
   status: (id: string, token: string) =>
     request<PublicPurchaseStatus>("status", { params: { id, token } }),
+  coupon: (code: string, planSlug: string) =>
+    request<CouponCheckResult>("coupon", { params: { code, plan_slug: planSlug } }),
 };

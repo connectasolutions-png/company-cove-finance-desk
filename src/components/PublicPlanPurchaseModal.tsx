@@ -67,6 +67,11 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [cpf, setCpf] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [couponInfo, setCouponInfo] = useState<{ code: string; discountCents: number; finalCents: number } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [referralCode, setReferralCode] = useState("");
   const [checkout, setCheckout] = useState<PublicCheckoutResult | null>(null);
   const [qrImage, setQrImage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -79,8 +84,40 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
       setQrImage("");
       setError(null);
       setCopied(false);
+      setCouponCode("");
+      setCouponInfo(null);
+      setCouponError(null);
+      setReferralCode("");
     }
   }, [open]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref") ?? params.get("indicacao") ?? "";
+    if (ref) setReferralCode(ref.toUpperCase().slice(0, 32));
+  }, [open]);
+
+  async function applyCoupon() {
+    if (!plan) return;
+    const code = couponCode.trim().toUpperCase();
+    setCouponError(null);
+    setCouponInfo(null);
+    if (!code) return;
+    setCheckingCoupon(true);
+    try {
+      const res = await publicCheckoutApi.coupon(code, plan.slug);
+      if (!res.valid) {
+        setCouponError(res.error ?? "Cupom inválido.");
+        return;
+      }
+      setCouponInfo({ code: res.code, discountCents: res.discount_cents, finalCents: res.final_amount_cents });
+    } catch (err) {
+      setCouponError(err instanceof Error ? err.message : "Não foi possível validar o cupom.");
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
 
   useEffect(() => {
     if (!checkout?.pix_qr_code) return;
@@ -127,6 +164,8 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
         name: name.trim(),
         email: email.trim(),
         cpf: cpf.replace(/\D/g, ""),
+        coupon_code: couponInfo?.code,
+        referral_code: referralCode.trim() || undefined,
       });
       setCheckout(res);
       if (res.mode === "trial") {
@@ -222,6 +261,51 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
               </label>
             </div>
 
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1">
+                <span className="text-xs font-semibold text-muted-foreground">Cupom de desconto (opcional)</span>
+                <div className="flex gap-2">
+                  <input
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    placeholder="EX: BEMVINDO10"
+                    className="flex-1 text-sm px-3 py-2 rounded-lg border bg-transparent"
+                    style={{ borderColor: "var(--line)" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={applyCoupon}
+                    disabled={checkingCoupon || !couponCode.trim()}
+                    className="cf-btn-secondary px-3 py-2 text-xs"
+                  >
+                    {checkingCoupon ? "Validando..." : "Aplicar"}
+                  </button>
+                </div>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-semibold text-muted-foreground">Código de indicação (opcional)</span>
+                <input
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  placeholder="Código da empresa que indicou"
+                  className="w-full text-sm px-3 py-2 rounded-lg border bg-transparent"
+                  style={{ borderColor: "var(--line)" }}
+                />
+              </label>
+            </div>
+
+            {couponError && (
+              <p role="alert" className="text-xs" style={{ color: "var(--bad)" }}>
+                {couponError}
+              </p>
+            )}
+            {couponInfo && (
+              <p className="text-xs font-medium" style={{ color: "var(--good)" }}>
+                Cupom {couponInfo.code} aplicado: desconto de {formatCurrencyBRL(couponInfo.discountCents)} — total{" "}
+                {formatCurrencyBRL(couponInfo.finalCents)}.
+              </p>
+            )}
+
             <p className="text-xs flex items-center gap-1.5 text-muted-foreground">
               <ShieldCheck className="w-3.5 h-3.5" /> Pagamento processado pelo Mercado Pago. A conta
               da sua empresa é criada logo após a confirmação.
@@ -240,7 +324,9 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
               <button type="submit" className="cf-btn-primary px-4 py-2 text-sm">
                 {plan.billingType === "trial"
                   ? "Iniciar teste gratuito"
-                  : `Pagar ${plan.priceLabel} via PIX`}
+                  : couponInfo
+                    ? `Pagar ${formatCurrencyBRL(couponInfo.finalCents)} via PIX`
+                    : `Pagar ${plan.priceLabel} via PIX`}
               </button>
             </div>
           </form>

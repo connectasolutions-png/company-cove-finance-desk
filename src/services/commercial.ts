@@ -1,0 +1,190 @@
+import { supabaseAuthClient, supabasePublishableKey } from "./supabaseClient";
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabaseAuthClient.auth.getSession();
+  const headers: Record<string, string> = { apikey: supabasePublishableKey };
+  if (data.session?.access_token) headers["Authorization"] = `Bearer ${data.session.access_token}`;
+  return headers;
+}
+
+async function request<T>(
+  options: {
+    method?: "GET" | "POST";
+    query?: Record<string, string | undefined>;
+    body?: unknown;
+  } = {},
+): Promise<T> {
+  const url = new URL("/api/cf-collection", window.location.origin);
+  url.searchParams.set("resource", "advanced");
+  url.searchParams.set("sub", "commercial");
+  for (const [k, v] of Object.entries(options.query ?? {})) {
+    if (v !== undefined && v !== "") url.searchParams.set(k, v);
+  }
+  const headers = await authHeaders();
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const resp = await fetch(url.toString(), {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const payload = (await resp.json().catch(() => ({}))) as { data?: T; error?: string | null };
+  if (!resp.ok || payload.error) {
+    throw new Error(payload.error ?? `Erro na requisição (${resp.status}).`);
+  }
+  return payload.data as T;
+}
+
+export interface CommercialSettings {
+  referralProgramEnabled: boolean;
+  referralCommissionPct: number;
+  referralBenefitDays: number;
+  referralBenefitCents: number;
+  referralRules: string;
+  couponsEnabled: boolean;
+}
+
+export interface ReferralRow {
+  id: string;
+  referral_code: string;
+  referred_email: string;
+  status: string;
+  fraud_flag: boolean;
+  fraud_reason: string;
+  converted_at: string | null;
+  created_at: string;
+}
+
+export interface ReferralBenefitRow {
+  id: string;
+  kind: string;
+  amount_cents: number;
+  days: number;
+  status: string;
+  note: string;
+  created_at: string;
+  applied_at: string | null;
+}
+
+export interface BrandingRow {
+  workspace_id: string;
+  commercial_name: string;
+  logo_url: string;
+  primary_color: string;
+  accent_color: string;
+  surface_color: string;
+  portal_title: string;
+  portal_welcome: string;
+  document_footer: string;
+  message_signature: string;
+  receipt_header: string;
+}
+
+export interface DomainRow {
+  id: string;
+  domain: string;
+  verification_token: string;
+  status: string;
+  ssl_status: string;
+  ownership_verified: boolean;
+  last_checked_at: string | null;
+  last_error: string;
+  created_at: string;
+}
+
+export interface SubscriptionEventRow {
+  id: string;
+  event_type: string;
+  from_plan_slug: string;
+  to_plan_slug: string;
+  amount_cents: number;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PurchaseRow {
+  id: string;
+  plan_slug: string;
+  plan_name: string;
+  amount_cents: number;
+  status: string;
+  payer_email: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UsageWarningRow {
+  key: string;
+  label: string;
+  used: number;
+  limit: number | null;
+  pct: number | null;
+  warning: boolean;
+}
+
+export interface CommercialOverview {
+  settings: CommercialSettings;
+  referral_code: string | null;
+  referral_active: boolean;
+  referrals: ReferralRow[];
+  referral_stats: { total: number; converted: number; conversion_pct: number; blocked: number };
+  benefits: ReferralBenefitRow[];
+  branding: BrandingRow | null;
+  domains: DomainRow[];
+  subscription_events: SubscriptionEventRow[];
+  purchases: PurchaseRow[];
+  abandoned_checkouts: PurchaseRow[];
+  usage_warnings: UsageWarningRow[];
+}
+
+export const commercialApi = {
+  overview: () => request<CommercialOverview>(),
+  ensureReferralCode: (is_active?: boolean) =>
+    request<{ code: string }>({
+      method: "POST",
+      query: { section: "referral-code" },
+      body: is_active === undefined ? {} : { is_active },
+    }),
+  saveBranding: (payload: Partial<BrandingRow>) =>
+    request<BrandingRow>({ method: "POST", query: { section: "branding" }, body: payload }),
+  addDomain: (domain: string) =>
+    request<DomainRow>({ method: "POST", query: { section: "domains" }, body: { domain } }),
+  verifyDomain: (domain_id: string) =>
+    request<DomainRow>({ method: "POST", query: { section: "domains", action: "verify" }, body: { domain_id } }),
+  removeDomain: (domain_id: string) =>
+    request<{ deleted: boolean }>({
+      method: "POST",
+      query: { section: "domains", action: "remove" },
+      body: { domain_id },
+    }),
+  recoverCheckout: (purchase_id: string) =>
+    request<{ recovered: boolean; plan_slug: string; checkout_url: string }>({
+      method: "POST",
+      query: { section: "recover-checkout" },
+      body: { purchase_id },
+    }),
+};
+
+export interface AdminCommercialPayload {
+  settings: CommercialSettings;
+  coupons: Array<Record<string, unknown>>;
+  campaigns: Array<Record<string, unknown>>;
+  redemptions: Array<Record<string, unknown>>;
+  referrals: Array<Record<string, unknown>>;
+  benefits: Array<Record<string, unknown>>;
+  metrics: {
+    companies: number;
+    active_subscriptions: number;
+    trial_subscriptions: number;
+    cancelled_subscriptions: number;
+    plan_distribution: Record<string, number>;
+    platform_revenue_cents: number;
+    failed_payments: number;
+    referrals_total: number;
+    referrals_converted: number;
+    referral_conversion_pct: number;
+    coupons_total: number;
+    coupon_redemptions: number;
+    coupon_discount_cents: number;
+  };
+  note: string;
+}

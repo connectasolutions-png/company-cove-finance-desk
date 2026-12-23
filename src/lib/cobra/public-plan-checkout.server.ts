@@ -127,6 +127,21 @@ export async function processPublicPurchaseWebhook(params: {
     })
     .eq("id", purchase.id);
 
+  if (nextStatus === "approved") {
+    const { confirmCouponRedemption, cancelCouponRedemption, convertReferral } = await import(
+      "./commercial.server"
+    );
+    await confirmCouponRedemption(admin, { purchaseId: String(purchase.id) }).catch(() => null);
+    await convertReferral(admin, {
+      purchaseId: String(purchase.id),
+      workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
+      amountCents: Number(purchase.amount_cents ?? 0),
+    }).catch(() => null);
+  } else if (nextStatus === "rejected" || nextStatus === "cancelled") {
+    const { cancelCouponRedemption } = await import("./commercial.server");
+    await cancelCouponRedemption(admin, { purchaseId: String(purchase.id) }).catch(() => null);
+  }
+
   return { handled: true, status: nextStatus };
 }
 
@@ -161,6 +176,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       const accessToken = generateToken();
       const tokenHash = await sha256Hex(accessToken);
       const purchaseId = crypto.randomUUID();
+      const couponCodeInput = String(body.coupon_code ?? "").trim();
+      const referralCodeInput = String(body.referral_code ?? "").trim();
 
       // Plano gratuito (trial): não há pagamento, segue direto para a criação da conta
       if (slug === "gratuito" || priceCents <= 0) {
@@ -195,6 +212,14 @@ export async function handleRequest(req: Request): Promise<Response> {
           paid_at: new Date().toISOString(),
         });
         if (error) throw new ResponseError("Não foi possível iniciar o teste gratuito.", 500);
+        if (referralCodeInput) {
+          const { registerReferral } = await import("./commercial.server");
+          await registerReferral(admin, {
+            code: referralCodeInput,
+            email,
+            purchaseId,
+          }).catch(() => null);
+        }
         return jsonResponse(req, {
           data: {
             mode: "trial",
@@ -217,6 +242,25 @@ export async function handleRequest(req: Request): Promise<Response> {
         );
       }
 
+      // Cupom de desconto (opcional): validado no servidor; nunca altera o preço oficial do plano.
+      let finalCents = priceCents;
+      let discountCents = 0;
+      let appliedCoupon: import("./commercial.server").CouponRow | undefined;
+      if (couponCodeInput) {
+        const { validateCoupon } = await import("./commercial.server");
+        const check = await validateCoupon(admin, {
+          code: couponCodeInput,
+          planSlug: slug,
+          billingType,
+          amountCents: priceCents,
+          email,
+        });
+        if (!check.ok) throw new ResponseError(check.error ?? "Cupom inválido.", 400);
+        finalCents = check.finalCents;
+        discountCents = check.discountCents;
+        appliedCoupon = check.coupon;
+      }
+
       const externalReference = `pub_${purchaseId}`;
       const { error: insertError } = await admin.from("cf_plan_purchases").insert({
         id: purchaseId,
@@ -224,23 +268,46 @@ export async function handleRequest(req: Request): Promise<Response> {
         plan_slug: slug,
         plan_name: planName,
         billing_type: billingType,
-        amount_cents: priceCents,
+        amount_cents: finalCents,
         status: "pending",
         mp_external_reference: externalReference,
         payer_name: name,
         payer_email: email,
         payer_cpf: cpf,
         access_token_hash: tokenHash,
+        coupon_id: appliedCoupon?.id ?? null,
+        coupon_code: appliedCoupon?.code ?? "",
+        discount_cents: discountCents,
+        referral_code: referralCodeInput,
       });
       if (insertError) {
         throw new ResponseError("Não foi possível registrar a compra do plano.", 500);
+      }
+
+      if (appliedCoupon) {
+        const { reserveCouponRedemption } = await import("./commercial.server");
+        await reserveCouponRedemption(admin, {
+          coupon: appliedCoupon,
+          purchaseId,
+          payerEmail: email,
+          originalCents: priceCents,
+          discountCents,
+        }).catch(() => null);
+      }
+      if (referralCodeInput) {
+        const { registerReferral } = await import("./commercial.server");
+        await registerReferral(admin, {
+          code: referralCodeInput,
+          email,
+          purchaseId,
+        }).catch(() => null);
       }
 
       const pix = await createSubscriptionPixPayment({
         creds,
         paymentRowId: purchaseId,
         externalReference,
-        amountCents: priceCents,
+        amountCents: finalCents,
         description: `Connect Finance · Plano ${planName}${billingType === "lifetime" ? " (pagamento único)" : " (mensal)"}`,
         payerEmail: email,
         payerName: name,
@@ -268,11 +335,42 @@ export async function handleRequest(req: Request): Promise<Response> {
           plan_slug: slug,
           plan_name: planName,
           billing_type: billingType,
-          amount_cents: priceCents,
+          amount_cents: finalCents,
+          original_amount_cents: priceCents,
+          discount_cents: discountCents,
+          coupon_code: appliedCoupon?.code ?? "",
           pix_qr_code: pix.qrCode,
           pix_qr_code_base64: pix.qrCodeBase64,
           pix_ticket_url: pix.ticketUrl,
           pix_expires_at: pix.expiresAt,
+        },
+        error: null,
+      });
+    }
+
+    // GET ?action=coupon&code=...&plan_slug=... — validação pública de cupom (sem revelar dados sensíveis)
+    if (req.method === "GET" && action === "coupon") {
+      const code = url.searchParams.get("code") ?? "";
+      const slug = normalizeSlug(url.searchParams.get("plan_slug") ?? "");
+      const plan = await loadPlanBySlug(admin, slug);
+      if (!plan) throw new ResponseError("Plano não encontrado ou inativo.", 404);
+      const { validateCoupon } = await import("./commercial.server");
+      const check = await validateCoupon(admin, {
+        code,
+        planSlug: slug,
+        billingType: String(plan.billing_type ?? "monthly"),
+        amountCents: Number(plan.monthly_price_cents ?? 0),
+      });
+      return jsonResponse(req, {
+        data: {
+          valid: check.ok,
+          error: check.error ?? null,
+          code: check.coupon?.code ?? "",
+          discount_type: check.coupon?.discount_type ?? "",
+          discount_value: check.coupon?.discount_value ?? 0,
+          original_amount_cents: Number(plan.monthly_price_cents ?? 0),
+          discount_cents: check.discountCents,
+          final_amount_cents: check.finalCents,
         },
         error: null,
       });

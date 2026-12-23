@@ -259,17 +259,29 @@ function PortalPage() {
     );
   };
 
+  const branding = data.branding ?? null;
+  const brandName = branding?.commercial_name || data.workspace.name;
+  const brandAccent = branding?.accent_color || "";
+  const brandPrimary = branding?.primary_color || "";
+
   return (
     <div className="min-h-screen" style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}>
       <header className="border-b" style={{ borderColor: "var(--line)", backgroundColor: "var(--card)" }}>
         <div className="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="cf-eyebrow">Portal do cliente</p>
-            <h1 className="font-display text-xl font-bold">{data.workspace.name}</h1>
-            <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-              Olá, {data.client.name}
-              {data.client.company_name ? ` · ${data.client.company_name}` : ""}
-            </p>
+          <div className="flex items-center gap-3">
+            {branding?.logo_url ? (
+              <img src={branding.logo_url} alt={brandName} className="h-10 w-10 rounded-lg object-contain" />
+            ) : null}
+            <div>
+              <p className="cf-eyebrow">{branding?.portal_title || "Portal do cliente"}</p>
+              <h1 className="font-display text-xl font-bold" style={brandPrimary ? { color: brandPrimary } : undefined}>
+                {brandName}
+              </h1>
+              <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                Olá, {data.client.name}
+                {data.client.company_name ? ` · ${data.client.company_name}` : ""}
+              </p>
+            </div>
           </div>
           <div className="text-right text-xs" style={{ color: "var(--ink-2)" }}>
             <p>Total em aberto</p>
@@ -289,6 +301,18 @@ function PortalPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+        {branding?.portal_welcome ? (
+          <p
+            className="rounded-lg p-3 text-sm"
+            style={{
+              backgroundColor: "var(--card-2)",
+              color: "var(--ink-2)",
+              borderLeft: `3px solid ${brandAccent || "var(--accent)"}`,
+            }}
+          >
+            {branding.portal_welcome}
+          </p>
+        ) : null}
         {feedback && (
           <div
             className="rounded-lg p-3 text-sm flex items-start gap-2"
@@ -545,6 +569,12 @@ function PortalPage() {
           </div>
         </div>
       )}
+
+      {branding?.document_footer ? (
+        <footer className="max-w-5xl mx-auto px-4 pb-8 text-center text-[11px]" style={{ color: "var(--ink-3)" }}>
+          {branding.document_footer}
+        </footer>
+      ) : null}
     </div>
   );
 }

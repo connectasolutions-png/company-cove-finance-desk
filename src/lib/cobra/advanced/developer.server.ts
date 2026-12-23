@@ -131,6 +131,9 @@ export function openApiDocument(origin: string): Record<string, unknown> {
       "/summary": {
         get: { summary: "Resumo financeiro do período", responses: { "200": { description: "OK" } } },
       },
+      "/versions": {
+        get: { summary: "Versões disponíveis da API", responses: { "200": { description: "OK" } } },
+      },
     },
   };
 }
@@ -142,6 +145,14 @@ export async function handleDeveloper(ctx: AdvCtx): Promise<Response> {
     return jsonResponse(req, { data: openApiDocument(ctx.origin), error: null });
   }
 
+  if (req.method === "GET" && action === "versions") {
+    const { data } = await admin
+      .from("cf_api_versions")
+      .select("version, status, changelog, released_at")
+      .order("released_at", { ascending: false });
+    return jsonResponse(req, { data: data ?? [], error: null });
+  }
+
   assertCan(ctx.access, "developer", req.method === "GET" ? "view" : "edit");
 
   // ── Chaves de API ─────────────────────────────────────────────────────────
@@ -150,7 +161,7 @@ export async function handleDeveloper(ctx: AdvCtx): Promise<Response> {
       const [keysRes, usageRes] = await Promise.all([
         admin
           .from("cf_api_keys")
-          .select("id, name, key_prefix, scopes, rate_limit_per_min, is_active, revoked_at, last_used_at, request_count, created_at")
+          .select("id, name, key_prefix, scopes, rate_limit_per_min, is_active, revoked_at, last_used_at, request_count, api_version, created_at")
           .eq("workspace_id", auth.workspaceId)
           .order("created_at", { ascending: false })
           .limit(100),
@@ -184,9 +195,10 @@ export async function handleDeveloper(ctx: AdvCtx): Promise<Response> {
           scopes,
           rate_limit_per_min: rateLimit,
           is_active: true,
+          api_version: "v1",
           created_by: auth.userId,
         })
-        .select("id, name, key_prefix, scopes, rate_limit_per_min, is_active, created_at")
+        .select("id, name, key_prefix, scopes, rate_limit_per_min, is_active, api_version, created_at")
         .single();
       if (error || !data) throw new ResponseError("Erro ao criar chave de API.", 500);
       // A chave completa só é exibida uma única vez.

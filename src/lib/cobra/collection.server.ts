@@ -325,10 +325,24 @@ export async function processDueScheduledMessages(params: {
       link_portal: portal.url,
     }).trim();
     const portalUrl = portal.url;
-    const messageWithPortal =
+    const baseWithPortal =
       portalUrl && !message.includes(portalUrl)
         ? `${message}\n\nAcompanhe sua cobrança no portal: ${portalUrl}`
         : message;
+    // White label: assinatura personalizada da empresa (quando configurada).
+    let signature = "";
+    try {
+      const { data: brand } = await admin
+        .from("cf_workspace_branding")
+        .select("message_signature")
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
+      signature = String(brand?.message_signature ?? "").trim();
+    } catch {
+      signature = "";
+    }
+    const messageWithPortal =
+      signature && !baseWithPortal.includes(signature) ? `${baseWithPortal}\n\n${signature}` : baseWithPortal;
 
     // Auditoria Etapa 5: respeita o limite mensal de mensagens do plano também na régua automática.
     try {

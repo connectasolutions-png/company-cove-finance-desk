@@ -285,8 +285,21 @@ export const collectionApi = {
 };
 
 // ── Portal público (sem sessão) ──────────────────────────────────────────────
+export interface PortalBranding {
+  commercial_name: string;
+  logo_url: string;
+  primary_color: string;
+  accent_color: string;
+  surface_color: string;
+  portal_title: string;
+  portal_welcome: string;
+  document_footer: string;
+  receipt_header: string;
+}
+
 export interface PortalData {
   workspace: { name: string; phone: string; email: string; pix_key_label: string };
+  branding?: PortalBranding | null;
   client: {
     id: string;
     name: string;
