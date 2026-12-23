@@ -171,6 +171,48 @@ export interface CentralOpsHub {
   active_webhooks: number;
 }
 
+// Etapa 31 — Prontidão para publicação (go-live)
+export interface LaunchAutoItem {
+  key: string;
+  area: string;
+  label: string;
+  status: "ok" | "attention" | "blocked" | "manual";
+  blocking: boolean;
+  detail: string;
+  owner: string;
+}
+
+export interface LaunchManualItem {
+  key: string;
+  area: string;
+  label: string;
+  hint: string;
+  blocking: boolean;
+  status: string;
+  notes: string;
+  evidence: string;
+  checked_at: string | null;
+  updated_at: string | null;
+}
+
+export interface LaunchPayload {
+  generated_at: string;
+  auto: LaunchAutoItem[];
+  manual: LaunchManualItem[];
+  summary: {
+    auto_total: number;
+    auto_ok: number;
+    auto_attention: number;
+    auto_blocked: number;
+    manual_total: number;
+    manual_ok: number;
+    manual_pending: number;
+    manual_blocked: number;
+    blocking_pending: string[];
+    ready: boolean;
+  };
+}
+
 export const centralApi = {
   dashboard: () => adminRequest<CentralDashboard>("central-dashboard"),
   companies: (q: string) =>
@@ -204,4 +246,11 @@ export const centralApi = {
   opsHub: () => adminRequest<CentralOpsHub>("central-ops-hub"),
   accessLogs: () =>
     adminRequest<Array<Record<string, unknown>>>("central-access-logs"),
+  launch: () => adminRequest<LaunchPayload>("central-launch"),
+  saveLaunchCheck: (body: {
+    check_key: string;
+    status: string;
+    notes?: string;
+    evidence?: string;
+  }) => adminRequest<LaunchPayload>("central-launch-check", { method: "POST", body }),
 };

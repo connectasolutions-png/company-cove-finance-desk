@@ -333,6 +333,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminSeo } = await import("./advanced/admin-seo.server");
       return await handleAdminSeo(admin, req);
     }
+    // Etapa 31 — Prontidão para publicação (checklist de go-live e verificações automáticas).
+    if (action === "central-launch" || action === "central-launch-check") {
+      const { handleAdminLaunch } = await import("./advanced/admin-launch.server");
+      return await handleAdminLaunch(admin, req, url, userId);
+    }
     // Fase 16 — Central Administrativa avançada (dashboard global, empresas, assinaturas, financeiro, white label, operações).
     if (action.startsWith("central-")) {
       const { handleAdminCentral } = await import("./advanced/admin-central.server");

@@ -26,6 +26,7 @@ import { AdminSubscriptionsPanel } from "@/components/admin/AdminSubscriptionsPa
 import { AdminPlatformFinancePanel } from "@/components/admin/AdminPlatformFinancePanel";
 import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
 import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
+import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -41,6 +42,7 @@ const sections = [
   ["support", "Sugestões e atendimento", LifeBuoy],
   ["ops", "Observabilidade e alertas", Activity],
   ["opshub", "Operações e suporte", LifeBuoy],
+  ["launch", "Prontidão para publicação", ShieldCheck],
   ["seo", "SEO e aquisição orgânica", Activity],
   ["integrations", "Integrações", Plug],
   ["settings", "Configurações gerais", Settings],
@@ -110,6 +112,8 @@ function AdminPage() {
         <AdminWhiteLabelPanel />
       ) : current === "opshub" ? (
         <AdminOpsHubPanel />
+      ) : current === "launch" ? (
+        <AdminLaunchPanel />
       ) : current === "access" ? (
         <AdminAccessLogs />
       ) : current === "integrations" ? (

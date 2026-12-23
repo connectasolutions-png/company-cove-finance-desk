@@ -33,13 +33,16 @@ import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as ParceiroRouteImport } from './routes/parceiro'
 import { Route as PlanejamentoRouteImport } from './routes/planejamento'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as RecuperacaoRouteImport } from './routes/recuperacao'
 import { Route as RelacionamentoRouteImport } from './routes/relacionamento'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SolicitacoesPortalRouteImport } from './routes/solicitacoes-portal'
 import { Route as SugestoesRouteImport } from './routes/sugestoes'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
 import { Route as ApiCfAdminRouteImport } from './routes/api.cf-admin'
 import { Route as ApiCfApiRouteImport } from './routes/api.cf-api'
@@ -188,6 +191,11 @@ const PlanejamentoRoute = PlanejamentoRouteImport.update({
   path: '/planejamento',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecuperacaoRoute = RecuperacaoRouteImport.update({
   id: '/recuperacao',
   path: '/recuperacao',
@@ -208,6 +216,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -221,6 +234,11 @@ const SolicitacoesPortalRoute = SolicitacoesPortalRouteImport.update({
 const SugestoesRoute = SugestoesRouteImport.update({
   id: '/sugestoes',
   path: '/sugestoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoIndexRoute = AdministracaoIndexRouteImport.update({
@@ -386,13 +404,16 @@ export interface FileRoutesByFullPath {
   '/mensagens': typeof MensagensRoute
   '/parceiro': typeof ParceiroRoute
   '/planejamento': typeof PlanejamentoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/recuperacao': typeof RecuperacaoRoute
   '/relacionamento': typeof RelacionamentoRoute
   '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
+  '/termos': typeof TermosRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
@@ -445,13 +466,16 @@ export interface FileRoutesByTo {
   '/mensagens': typeof MensagensRoute
   '/parceiro': typeof ParceiroRoute
   '/planejamento': typeof PlanejamentoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/recuperacao': typeof RecuperacaoRoute
   '/relacionamento': typeof RelacionamentoRoute
   '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
+  '/termos': typeof TermosRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
@@ -506,13 +530,16 @@ export interface FileRoutesById {
   '/mensagens': typeof MensagensRoute
   '/parceiro': typeof ParceiroRoute
   '/planejamento': typeof PlanejamentoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/recuperacao': typeof RecuperacaoRoute
   '/relacionamento': typeof RelacionamentoRoute
   '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
+  '/termos': typeof TermosRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
@@ -568,13 +595,16 @@ export interface FileRouteTypes {
     | '/mensagens'
     | '/parceiro'
     | '/planejamento'
+    | '/privacidade'
     | '/recuperacao'
     | '/relacionamento'
     | '/relatorios'
     | '/reset-password'
+    | '/robots.txt'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
+    | '/termos'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
@@ -627,13 +657,16 @@ export interface FileRouteTypes {
     | '/mensagens'
     | '/parceiro'
     | '/planejamento'
+    | '/privacidade'
     | '/recuperacao'
     | '/relacionamento'
     | '/relatorios'
     | '/reset-password'
+    | '/robots.txt'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
+    | '/termos'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
@@ -687,13 +720,16 @@ export interface FileRouteTypes {
     | '/mensagens'
     | '/parceiro'
     | '/planejamento'
+    | '/privacidade'
     | '/recuperacao'
     | '/relacionamento'
     | '/relatorios'
     | '/reset-password'
+    | '/robots.txt'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
+    | '/termos'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
@@ -748,13 +784,16 @@ export interface RootRouteChildren {
   MensagensRoute: typeof MensagensRoute
   ParceiroRoute: typeof ParceiroRoute
   PlanejamentoRoute: typeof PlanejamentoRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   RecuperacaoRoute: typeof RecuperacaoRoute
   RelacionamentoRoute: typeof RelacionamentoRoute
   RelatoriosRoute: typeof RelatoriosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SolicitacoesPortalRoute: typeof SolicitacoesPortalRoute
   SugestoesRoute: typeof SugestoesRoute
+  TermosRoute: typeof TermosRoute
   ApiCfAdminRoute: typeof ApiCfAdminRoute
   ApiCfApiRoute: typeof ApiCfApiRoute
   ApiCfAuthRoute: typeof ApiCfAuthRoute
@@ -952,6 +991,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlanejamentoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recuperacao': {
       id: '/recuperacao'
       path: '/recuperacao'
@@ -980,6 +1026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -999,6 +1052,13 @@ declare module '@tanstack/react-router' {
       path: '/sugestoes'
       fullPath: '/sugestoes'
       preLoaderRoute: typeof SugestoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/': {
@@ -1233,13 +1293,16 @@ const rootRouteChildren: RootRouteChildren = {
   MensagensRoute: MensagensRoute,
   ParceiroRoute: ParceiroRoute,
   PlanejamentoRoute: PlanejamentoRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   RecuperacaoRoute: RecuperacaoRoute,
   RelacionamentoRoute: RelacionamentoRoute,
   RelatoriosRoute: RelatoriosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SolicitacoesPortalRoute: SolicitacoesPortalRoute,
   SugestoesRoute: SugestoesRoute,
+  TermosRoute: TermosRoute,
   ApiCfAdminRoute: ApiCfAdminRoute,
   ApiCfApiRoute: ApiCfApiRoute,
   ApiCfAuthRoute: ApiCfAuthRoute,
