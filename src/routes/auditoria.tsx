@@ -1,0 +1,59 @@
+import { createFileRoute } from "@tanstack/react-router";
+import React, { useState } from "react";
+import { PageHeader } from "@/components/advanced/PageHeader";
+import { OpsPanel } from "@/components/ops/OpsPanel";
+import { PrivacyPanel } from "@/components/ops/PrivacyPanel";
+
+const TABS = [
+  { key: "ops", label: "Observabilidade" },
+  { key: "privacy", label: "LGPD e privacidade" },
+] as const;
+
+type TabKey = (typeof TABS)[number]["key"];
+
+function AuditPage() {
+  const [tab, setTab] = useState<TabKey>("ops");
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Segurança e auditoria"
+        title="Observabilidade e Privacidade"
+        description="Indicadores operacionais da empresa (erros, integrações, webhooks, filas, agendamentos, consumo de IA e desempenho) e registro das solicitações do titular conforme a LGPD."
+      />
+
+      <div className="cf-card p-2 flex flex-wrap gap-1.5">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={tab === t.key ? "cf-btn-primary px-3 py-1.5 text-xs" : "cf-btn-secondary px-3 py-1.5 text-xs"}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "ops" ? <OpsPanel /> : null}
+      {tab === "privacy" ? <PrivacyPanel /> : null}
+    </div>
+  );
+}
+
+export const Route = createFileRoute("/auditoria")({
+  head: () => ({
+    meta: [
+      { title: "Observabilidade e Privacidade | Connect Finance 2.0" },
+      {
+        name: "description",
+        content: "Indicadores operacionais, alertas administrativos e registro de solicitações LGPD.",
+      },
+      { property: "og:title", content: "Observabilidade e Privacidade | Connect Finance 2.0" },
+      { property: "og:description", content: "Monitoramento operacional e privacidade dos dados." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: AuditPage,
+});

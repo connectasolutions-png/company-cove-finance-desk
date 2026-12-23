@@ -16,6 +16,7 @@ import {
 import { adminRequest, type AdminList, type AdminRow } from "@/services/admin";
 import { AdminSupportPanel } from "@/components/AdminSupportPanel";
 import { AdminCommercialPanel } from "@/components/AdminCommercialPanel";
+import { AdminOpsPanel } from "@/components/AdminOpsPanel";
 const sections = [
   ["overview", "Visão geral", Activity],
   ["companies", "Empresas", Building2],
@@ -25,6 +26,7 @@ const sections = [
   ["commercial", "Comercial, indicações e cupons", Gift],
   ["usage", "Utilização dos limites", Gauge],
   ["support", "Sugestões e atendimento", LifeBuoy],
+  ["ops", "Observabilidade e alertas", Activity],
   ["integrations", "Integrações", Plug],
   ["settings", "Configurações gerais", Settings],
   ["audit", "Histórico administrativo", ShieldCheck],
@@ -100,6 +102,8 @@ function AdminPage() {
         <AdminSupportPanel />
       ) : current === "commercial" ? (
         <AdminCommercialPanel />
+      ) : current === "ops" ? (
+        <AdminOpsPanel />
       ) : (
         <AdminCollection section={current} page={page} />
       )}

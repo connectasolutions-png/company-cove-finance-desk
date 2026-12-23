@@ -188,6 +188,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Suporte",
     icon: LifeBuoy,
   },
+  {
+    to: "/auditoria",
+    id: "auditoria",
+    label: "Observabilidade e Privacidade",
+    shortLabel: "Auditoria",
+    icon: ShieldCheck,
+  },
 ];
 
 const MOBILE_PRIMARY_IDS = ["dashboard", "cobrancas", "financeiro", "crm"];
@@ -199,6 +206,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/contratos": "Contratos e Serviços",
   "/mensagens": "Mensagens e Régua de Cobrança",
   "/sugestoes": "Sugestões e Atendimento",
+  "/auditoria": "Observabilidade e Privacidade",
   "/financeiro": "Financeiro · Entradas e Saídas",
   "/conciliacao": "Conciliação Financeira",
   "/acordos": "Recuperação de Inadimplência",
@@ -256,6 +264,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     agenda: "clients",
     automacao: "charges",
     integracoes: "developer",
+    auditoria: "reports",
   };
   const visibleNav = NAV_ITEMS.filter((item) => {
     const mod = NAV_MODULE[item.id];

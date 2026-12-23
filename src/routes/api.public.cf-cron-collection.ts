@@ -13,14 +13,38 @@ async function handle({ request }: { request: Request }) {
     .eq("auto_send_enabled", true)
     .limit(200);
   const origin = new URL(request.url).origin;
+  const { recordOpsEvent } = await import("@/lib/cobra/advanced/ops.server");
   const results: Array<Record<string, unknown>> = [];
   for (const ws of workspaces ?? []) {
+    const startedAt = Date.now();
     const res = await processDueScheduledMessages({
       admin,
       workspaceId: String(ws.id),
       origin,
       force: true,
     }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
+    const durationMs = Date.now() - startedAt;
+    if ("error" in res) {
+      await recordOpsEvent(admin, {
+        workspaceId: String(ws.id),
+        category: "schedule",
+        severity: "error",
+        source: "cron.collection",
+        message: `Falha ao processar a régua: ${String((res as { error?: unknown }).error ?? "erro")}`,
+        durationMs,
+        dedupeKey: `cron_fail_${ws.id}_${new Date().toISOString().slice(0, 13)}`,
+      });
+    } else if (durationMs >= 1500) {
+      await recordOpsEvent(admin, {
+        workspaceId: String(ws.id),
+        category: "performance",
+        severity: "warn",
+        source: "cron.collection",
+        message: "Processamento da régua acima de 1,5s.",
+        durationMs,
+        dedupeKey: `cron_slow_${ws.id}_${new Date().toISOString().slice(0, 13)}`,
+      });
+    }
     results.push({ workspace_id: ws.id, ...res });
   }
   return new Response(JSON.stringify({ data: { processed_workspaces: results.length, results }, error: null }), {

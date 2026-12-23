@@ -31,12 +31,31 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     if (req.method === "GET") {
       const portal = await resolvePortalToken(admin, token, "view");
-      if (!portal)
+      if (!portal) {
+        const { recordAccessAudit } = await import("./advanced/ops.server");
+        await recordAccessAudit(admin, {
+          actorType: "portal",
+          action: "portal.view",
+          resource: "portal_token",
+          outcome: "denied",
+        });
         return jsonResponse(
           req,
           { data: null, error: "Link do portal inválido, expirado ou revogado." },
           401,
         );
+      }
+      {
+        const { recordAccessAudit } = await import("./advanced/ops.server");
+        await recordAccessAudit(admin, {
+          workspaceId: portal.workspaceId,
+          actorType: "portal",
+          actorId: portal.clientId,
+          action: "portal.view",
+          resource: "cf_clients",
+          resourceId: portal.clientId,
+        });
+      }
 
       const [chargesRes, contractsRes, paymentsRes, brandingRes] = await Promise.all([
         admin

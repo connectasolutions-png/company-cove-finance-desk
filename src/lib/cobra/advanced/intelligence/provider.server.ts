@@ -120,6 +120,18 @@ export async function logUsage(
     error_message: entry.error_message ?? "",
     created_by: ctx.auth.userId,
   });
+  if (entry.status === "error") {
+    const { recordOpsEvent } = await import("../ops.server");
+    await recordOpsEvent(ctx.admin, {
+      workspaceId: ctx.auth.workspaceId,
+      category: "ai",
+      severity: "warn",
+      source: `ai.${entry.feature}`,
+      message: `Falha na chamada de IA (${entry.provider}/${entry.model}): ${entry.error_message ?? "erro"}`,
+      durationMs: entry.latency_ms ?? 0,
+      dedupeKey: `ai_error_${ctx.auth.workspaceId}_${new Date().toISOString().slice(0, 13)}`,
+    });
+  }
 }
 
 export async function monthlyUsageCount(ctx: AdvCtx): Promise<number> {

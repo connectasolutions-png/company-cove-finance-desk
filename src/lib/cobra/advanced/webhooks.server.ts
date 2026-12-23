@@ -91,6 +91,18 @@ export async function dispatchWorkspaceWebhook(params: {
     const ok = !errorText;
     if (ok) delivered += 1;
     else failed += 1;
+    if (!ok) {
+      const { recordOpsEvent } = await import("./ops.server");
+      await recordOpsEvent(admin, {
+        workspaceId,
+        category: "webhook",
+        severity: attempts >= MAX_ATTEMPTS ? "error" : "warn",
+        source: "webhooks.dispatch",
+        message: `Falha ao entregar ${event}: ${errorText || "erro desconhecido"}`,
+        context: { event, delivery_id: deliveryId, attempts, status_code: statusCode },
+        dedupeKey: `webhook_fail_${deliveryId}`,
+      });
+    }
     const nextAttempt =
       !ok && attempts < MAX_ATTEMPTS
         ? new Date(Date.now() + attempts * 5 * 60_000).toISOString()

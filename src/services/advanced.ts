@@ -1074,7 +1074,42 @@ export const advancedApi = {
     deleteAttachment: (id: string) =>
       request<{ deleted: boolean }>("service", { method: "DELETE", query: { section: "attachments", id } }),
   },
+
+  ops: {
+    overview: (hours?: number) =>
+      request<OpsOverview>("ops", { query: { hours: hours ? String(hours) : undefined } }),
+  },
+
+  privacy: {
+    list: () => request<PrivacyPayload>("privacy"),
+    create: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("privacy", { method: "POST", body: payload }),
+    update: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("privacy", { method: "PATCH", body: payload }),
+  },
 };
+
+export interface OpsOverview {
+  generated_at: string;
+  window_hours: number;
+  events: Array<Record<string, unknown>>;
+  counts_by_category: Record<string, number>;
+  counts_by_severity: Record<string, number>;
+  webhook_failures: number;
+  pending_messages_overdue: number;
+  ai_usage_month: number;
+  ai_errors_month: number;
+  slow_requests: Array<Record<string, unknown>>;
+  availability: { status: "ok" | "degraded" | "critical"; reason: string };
+}
+
+export interface PrivacyPayload {
+  requests: Array<Record<string, unknown>>;
+  summary: { total: number; open: number; completed: number; rejected: number };
+  types: string[];
+  statuses: string[];
+  notice: string;
+}
 
 // ── Tipos da Fase 9 (CRM avançado, contratos e relacionamento) ───────────────
 export interface CrmStage {
