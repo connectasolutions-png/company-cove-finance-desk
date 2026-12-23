@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, CheckCheck, HandCoins, History, Plus, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -724,5 +725,9 @@ function NegotiationsPage() {
 }
 
 export const Route = createFileRoute("/acordos")({
-  component: NegotiationsPage,
+  component: () => (
+    <FeatureGate featureKey="col_negotiations">
+      <NegotiationsPage />
+    </FeatureGate>
+  ),
 });

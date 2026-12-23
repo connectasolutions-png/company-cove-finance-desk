@@ -99,27 +99,45 @@ export async function loadWorkspacePlanLimits(
         ? new Date(new Date(String(data.starts_at)).getTime() + 7 * 86400000).toISOString()
         : null;
 
+  // Etapa 33 — limites personalizados definidos pelo administrador geral para a empresa.
+  // Não alteram o plano contratado: apenas substituem o limite efetivo quando informados.
+  const { data: override } = await admin
+    .from("cf_workspace_limit_overrides")
+    .select("member_limit, client_limit, charge_limit, message_limit")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  const pick = (value: unknown, base: number | null): number | null =>
+    value === null || value === undefined ? base : Number(value);
+
   return {
     planName,
     planSlug: slug,
     billingType: (plan?.billing_type as PlanLimits["billingType"]) ?? fallback.billingType,
     status,
-    memberLimit:
+    memberLimit: pick(
+      override?.member_limit,
       plan && plan.member_limit !== undefined
         ? (plan.member_limit as number | null)
         : fallback.memberLimit,
-    clientLimit:
+    ),
+    clientLimit: pick(
+      override?.client_limit,
       plan && plan.client_limit !== undefined
         ? (plan.client_limit as number | null)
         : fallback.clientLimit,
-    chargeLimit:
+    ),
+    chargeLimit: pick(
+      override?.charge_limit,
       plan && plan.charge_limit !== undefined
         ? (plan.charge_limit as number | null)
         : fallback.chargeLimit,
-    messageLimit:
+    ),
+    messageLimit: pick(
+      override?.message_limit,
       plan && plan.monthly_message_limit !== undefined
         ? (plan.monthly_message_limit as number | null)
         : fallback.messageLimit,
+    ),
     trialEndsAt,
     endsAt: data?.ends_at ? String(data.ends_at) : null,
   };

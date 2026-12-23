@@ -338,6 +338,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminLaunch } = await import("./advanced/admin-launch.server");
       return await handleAdminLaunch(admin, req, url, userId);
     }
+    // Etapa 33 — Matriz de planos, recursos e permissões (Central de Planos e Permissões).
+    if (action.startsWith("central-features")) {
+      const { handleAdminFeatures } = await import("./advanced/admin-features.server");
+      return await handleAdminFeatures(admin, req, url, userId);
+    }
     // Fase 16 — Central Administrativa avançada (dashboard global, empresas, assinaturas, financeiro, white label, operações).
     if (action.startsWith("central-")) {
       const { handleAdminCentral } = await import("./advanced/admin-central.server");

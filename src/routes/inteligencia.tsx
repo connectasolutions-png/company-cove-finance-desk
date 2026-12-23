@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { Lightbulb, RefreshCw, Send, Sparkles } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -251,5 +252,9 @@ function AiPage() {
 }
 
 export const Route = createFileRoute("/inteligencia")({
-  component: AiPage,
+  component: () => (
+    <FeatureGate featureKey="int_ai">
+      <AiPage />
+    </FeatureGate>
+  ),
 });

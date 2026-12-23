@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useState } from "react";
 import { PageHeader } from "@/components/advanced/PageHeader";
 import { BudgetsPanel } from "@/components/planning/BudgetsPanel";
@@ -57,5 +58,9 @@ function PlanningPage() {
 }
 
 export const Route = createFileRoute("/planejamento")({
-  component: PlanningPage,
+  component: () => (
+    <FeatureGate featureKey="fin_cashflow">
+      <PlanningPage />
+    </FeatureGate>
+  ),
 });

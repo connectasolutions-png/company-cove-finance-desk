@@ -1,0 +1,308 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ResponseError } from "./supabase.server";
+import {
+  FEATURE_CATALOG,
+  FEATURE_KEYS,
+  featureLabel,
+  type FeatureOverrideState,
+  type FeatureState,
+} from "@/lib/features";
+
+/**
+ * Etapa 33 — Autorização centralizada de recursos.
+ * Três níveis independentes:
+ *  1. Plano contratado (cf_plan_features)
+ *  2. Liberação/restrição individual da empresa (cf_workspace_feature_overrides)
+ *  3. Permissão individual do usuário (cf_member_feature_permissions)
+ * Regras de segurança sempre prevalecem: empresa suspensa, recurso desativado
+ * globalmente ou bloqueado pelo administrador não podem ser liberados por override.
+ */
+
+export interface EffectiveFeature {
+  key: string;
+  label: string;
+  category: string;
+  special: boolean;
+  planState: FeatureState;
+  override: FeatureOverrideState | null;
+  userEffect: "allow" | "deny" | null;
+  enabled: boolean;
+  reason: string;
+}
+
+export interface WorkspaceFeatureContext {
+  workspaceId: string;
+  planSlug: string;
+  planName: string;
+  subscriptionStatus: string;
+  suspended: boolean;
+  features: Record<string, EffectiveFeature>;
+  enabledKeys: string[];
+  loadedAt: number;
+}
+
+const CACHE_TTL_MS = 30_000;
+const cache = new Map<string, WorkspaceFeatureContext>();
+
+export function invalidateFeatureCache(workspaceId?: string) {
+  if (!workspaceId) {
+    cache.clear();
+    return;
+  }
+  for (const key of Array.from(cache.keys())) {
+    if (key.startsWith(`${workspaceId}:`)) cache.delete(key);
+  }
+}
+
+function normalizeSlug(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+async function loadPlanForWorkspace(
+  admin: SupabaseClient,
+  workspaceId: string,
+): Promise<{ slug: string; name: string; status: string }> {
+  const { data: sub } = await admin
+    .from("cf_workspace_subscriptions")
+    .select("status, plan_id, cf_platform_plans(name, slug)")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  const plan = (sub?.cf_platform_plans ?? null) as { name?: string; slug?: string } | null;
+  const slug = normalizeSlug(plan?.slug ?? "") || "gratuito";
+  return {
+    slug,
+    name: String(plan?.name ?? "Gratuito"),
+    status: String(sub?.status ?? "trial"),
+  };
+}
+
+export async function loadWorkspaceFeatureContext(
+  admin: SupabaseClient,
+  workspaceId: string,
+  userId?: string,
+  options: { fresh?: boolean } = {},
+): Promise<WorkspaceFeatureContext> {
+  const cacheKey = `${workspaceId}:${userId ?? "anon"}`;
+  const cached = cache.get(cacheKey);
+  if (!options.fresh && cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) return cached;
+
+  const [plan, wsRes, catalogRes, planFeaturesRes, overridesRes, userPermsRes] = await Promise.all([
+    loadPlanForWorkspace(admin, workspaceId),
+    admin.from("cf_workspaces").select("admin_status").eq("id", workspaceId).maybeSingle(),
+    admin.from("cf_feature_catalog").select("feature_key, is_active, label, category, is_special"),
+    admin.from("cf_plan_features").select("feature_key, state").eq("plan_slug", plan.slug),
+    admin
+      .from("cf_workspace_feature_overrides")
+      .select("feature_key, state")
+      .eq("workspace_id", workspaceId),
+    userId
+      ? admin
+          .from("cf_member_feature_permissions")
+          .select("feature_key, effect")
+          .eq("workspace_id", workspaceId)
+          .eq("user_id", userId)
+      : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
+  ]);
+
+  const suspended = String(wsRes.data?.admin_status ?? "active") === "suspended";
+  // Degradação segura: se a matriz ainda não foi configurada no banco (migração pendente),
+  // mantém o comportamento anterior (recursos liberados) em vez de bloquear toda a operação.
+  const matrixConfigured =
+    (catalogRes.data?.length ?? 0) > 0 && (planFeaturesRes.data?.length ?? 0) > 0;
+  const catalogActive = new Map<string, boolean>();
+  for (const row of (catalogRes.data ?? []) as Array<Record<string, unknown>>) {
+    catalogActive.set(String(row["feature_key"]), row["is_active"] !== false);
+  }
+  const planState = new Map<string, FeatureState>();
+  for (const row of (planFeaturesRes.data ?? []) as Array<Record<string, unknown>>) {
+    const state = String(row["state"]);
+    if (state === "included" || state === "blocked" || state === "admin_only") {
+      planState.set(String(row["feature_key"]), state);
+    }
+  }
+  const overrides = new Map<string, FeatureOverrideState>();
+  for (const row of (overridesRes.data ?? []) as Array<Record<string, unknown>>) {
+    const state = String(row["state"]);
+    if (state === "granted" || state === "revoked") overrides.set(String(row["feature_key"]), state);
+  }
+  const userEffects = new Map<string, "allow" | "deny">();
+  for (const row of (userPermsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const effect = String(row["effect"]);
+    if (effect === "allow" || effect === "deny") userEffects.set(String(row["feature_key"]), effect);
+  }
+
+  const features: Record<string, EffectiveFeature> = {};
+  for (const def of FEATURE_CATALOG) {
+    const pState: FeatureState = planState.get(def.key) ?? "blocked";
+    const override = overrides.get(def.key) ?? null;
+    const userEffect = userEffects.get(def.key) ?? null;
+    const globallyActive = catalogActive.get(def.key) !== false;
+
+    let enabled = false;
+    let reason = "";
+    if (!matrixConfigured) {
+      enabled = !suspended;
+      reason = suspended
+        ? "Empresa suspensa: recursos ficam bloqueados até a reativação."
+        : "Matriz de recursos ainda não configurada pelo administrador da plataforma.";
+    } else if (!globallyActive) {
+      enabled = false;
+      reason = "Recurso desativado globalmente pelo administrador da plataforma.";
+    } else if (suspended) {
+      enabled = false;
+      reason = "Empresa suspensa: recursos ficam bloqueados até a reativação.";
+    } else if (override === "revoked") {
+      enabled = false;
+      reason = "Recurso bloqueado manualmente pelo administrador da plataforma.";
+    } else if (override === "granted") {
+      enabled = true;
+      reason = "Recurso liberado manualmente pelo administrador da plataforma.";
+    } else if (pState === "included") {
+      enabled = true;
+      reason = "Recurso incluído no plano contratado.";
+    } else if (pState === "admin_only") {
+      enabled = false;
+      reason = "Disponível somente mediante liberação administrativa.";
+    } else {
+      enabled = false;
+      reason = "Recurso não incluído no plano contratado.";
+    }
+
+    if (enabled && userEffect === "deny") {
+      enabled = false;
+      reason = "Permissão individual do usuário não permite este recurso.";
+    }
+
+    features[def.key] = {
+      key: def.key,
+      label: def.label,
+      category: def.category,
+      special: def.special,
+      planState: pState,
+      override,
+      userEffect,
+      enabled,
+      reason,
+    };
+  }
+
+  // Dependências: recurso habilitado exige que os recursos dos quais depende também estejam habilitados.
+  let changed = true;
+  let guard = 0;
+  while (changed && guard < 6) {
+    changed = false;
+    guard += 1;
+    for (const def of FEATURE_CATALOG) {
+      const current = features[def.key];
+      if (!current || !current.enabled) continue;
+      const missing = def.dependsOn.filter((dep) => !features[dep]?.enabled);
+      if (missing.length > 0) {
+        current.enabled = false;
+        current.reason = `Depende de recurso não disponível: ${missing.map(featureLabel).join(", ")}.`;
+        changed = true;
+      }
+    }
+  }
+
+  const context: WorkspaceFeatureContext = {
+    workspaceId,
+    planSlug: plan.slug,
+    planName: plan.name,
+    subscriptionStatus: plan.status,
+    suspended,
+    features,
+    enabledKeys: FEATURE_KEYS.filter((k) => features[k]?.enabled),
+    loadedAt: Date.now(),
+  };
+  cache.set(cacheKey, context);
+  return context;
+}
+
+export function isFeatureEnabled(ctx: WorkspaceFeatureContext, key: string): boolean {
+  return Boolean(ctx.features[key]?.enabled);
+}
+
+/** Lança 402/403 quando o recurso não está disponível para a empresa/usuário. */
+export async function assertFeature(
+  admin: SupabaseClient,
+  workspaceId: string,
+  featureKey: string,
+  userId?: string,
+): Promise<EffectiveFeature> {
+  const ctx = await loadWorkspaceFeatureContext(admin, workspaceId, userId);
+  const feature = ctx.features[featureKey];
+  if (!feature) {
+    throw new ResponseError(`Recurso desconhecido: ${featureKey}.`, 400);
+  }
+  if (!feature.enabled) {
+    const status = ctx.suspended ? 403 : 402;
+    throw new ResponseError(
+      `Recurso "${feature.label}" indisponível: ${feature.reason} Consulte os planos para liberar.`,
+      status,
+    );
+  }
+  return feature;
+}
+
+/** Verifica vários recursos de uma vez (usado em endpoints que dependem de mais de um módulo). */
+export async function assertAnyFeature(
+  admin: SupabaseClient,
+  workspaceId: string,
+  featureKeys: string[],
+  userId?: string,
+): Promise<EffectiveFeature | null> {
+  const ctx = await loadWorkspaceFeatureContext(admin, workspaceId, userId);
+  for (const key of featureKeys) {
+    const feature = ctx.features[key];
+    if (feature?.enabled) return feature;
+  }
+  const first = ctx.features[featureKeys[0] ?? ""];
+  throw new ResponseError(
+    `Recurso "${first?.label ?? featureKeys[0] ?? "solicitado"}" indisponível: ${first?.reason ?? "não incluído no plano."} Consulte os planos para liberar.`,
+    ctx.suspended ? 403 : 402,
+  );
+}
+
+/**
+ * Regra especial de White Label (item 6 da Etapa 33).
+ * Exige: recurso habilitado globalmente + plano/liberação + empresa não suspensa +
+ * domínio com propriedade verificada + SSL efetivamente emitido.
+ * Um registro administrativo de SSL sem emissão validada não libera o recurso.
+ */
+export async function assertWhiteLabel(
+  admin: SupabaseClient,
+  workspaceId: string,
+  userId?: string,
+): Promise<{ feature: EffectiveFeature; domain: string | null }> {
+  const feature = await assertFeature(admin, workspaceId, "wl_white_label", userId);
+  const { data: domains } = await admin
+    .from("cf_workspace_domains")
+    .select("domain, status, ssl_status, ownership_verified")
+    .eq("workspace_id", workspaceId)
+    .limit(20);
+  const rows = (domains ?? []) as Array<Record<string, unknown>>;
+  if (rows.length === 0) {
+    return { feature, domain: null };
+  }
+  const valid = rows.find(
+    (d) => d["ownership_verified"] === true && String(d["ssl_status"] ?? "") === "issued",
+  );
+  if (!valid) {
+    throw new ResponseError(
+      "White Label com domínio próprio exige propriedade do domínio verificada e certificado SSL emitido e validado.",
+      409,
+    );
+  }
+  return { feature, domain: String(valid["domain"] ?? "") };
+}
+
+/** Mapa de recursos habilitados para o frontend (sem detalhes internos de outros usuários). */
+export function publicFeatureMap(ctx: WorkspaceFeatureContext): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const key of FEATURE_KEYS) out[key] = Boolean(ctx.features[key]?.enabled);
+  return out;
+}

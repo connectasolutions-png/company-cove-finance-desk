@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { Building2, CheckCircle2, Plus, Receipt, Trash2, Upload } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -638,5 +639,9 @@ function PayablesPage() {
 }
 
 export const Route = createFileRoute("/despesas")({
-  component: PayablesPage,
+  component: () => (
+    <FeatureGate featureKey="fin_payables">
+      <PayablesPage />
+    </FeatureGate>
+  ),
 });

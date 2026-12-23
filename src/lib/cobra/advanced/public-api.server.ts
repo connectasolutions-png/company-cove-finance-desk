@@ -52,6 +52,9 @@ async function authenticate(req: Request) {
       429,
     );
   }
+  // Etapa 33 — a API pública exige o recurso int_public_api habilitado para a empresa.
+  const { assertFeature } = await import("../feature-access.server");
+  await assertFeature(admin, key.workspace_id, "int_public_api");
   return { admin, key };
 }
 

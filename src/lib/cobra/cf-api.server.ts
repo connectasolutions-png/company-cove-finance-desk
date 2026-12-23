@@ -101,7 +101,43 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (resource === "me" && req.method === "GET") {
       const { loadMemberAccess } = await import("./access.server");
       const access = await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role);
-      return jsonResponse(req, { data: access, error: null });
+      // Etapa 33 — recursos efetivos da empresa (plano + liberações + permissões do usuário).
+      const { loadWorkspaceFeatureContext, publicFeatureMap } = await import(
+        "./feature-access.server"
+      );
+      const featureCtx = await loadWorkspaceFeatureContext(admin, auth.workspaceId, auth.userId);
+      return jsonResponse(req, {
+        data: {
+          ...access,
+          features: publicFeatureMap(featureCtx),
+          feature_details: featureCtx.features,
+          plan_slug: featureCtx.planSlug,
+          plan_name: featureCtx.planName,
+          suspended: featureCtx.suspended,
+        },
+        error: null,
+      });
+    }
+
+    // =========================================================================
+    // Etapa 33 — autorização centralizada de recursos por endpoint da API interna.
+    // =========================================================================
+    const RESOURCE_FEATURES: Record<string, string[]> = {
+      dashboard: ["fin_dashboard"],
+      clients: ["fin_clients"],
+      charges: ["fin_charges"],
+      transactions: ["fin_receipts"],
+      leads: ["fin_clients"],
+      appointments: ["fin_clients"],
+      "ai-config": ["int_ai"],
+      knowledge: ["int_ai"],
+      workflow: ["col_dunning"],
+      messages: ["int_whatsapp"],
+    };
+    const requiredFeatures = RESOURCE_FEATURES[resource];
+    if (requiredFeatures) {
+      const { assertAnyFeature } = await import("./feature-access.server");
+      await assertAnyFeature(admin, auth.workspaceId, requiredFeatures, auth.userId);
     }
 
     // =========================================================================

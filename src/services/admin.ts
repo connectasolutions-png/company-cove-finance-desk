@@ -253,4 +253,194 @@ export const centralApi = {
     notes?: string;
     evidence?: string;
   }) => adminRequest<LaunchPayload>("central-launch-check", { method: "POST", body }),
+
+  // Etapa 33 — Central de Planos e Permissões
+  featuresOverview: () => adminRequest<FeaturesOverview>("central-features"),
+  featureWorkspaceDetail: (workspaceId: string) =>
+    adminRequest<FeatureWorkspaceDetail>("central-features", { query: { workspace_id: workspaceId } }),
+  savePlanFeature: (body: {
+    plan_slug: string;
+    feature_key: string;
+    state: string;
+    justification: string;
+  }) => adminRequest<{ saved: boolean }>("central-features-plan", { method: "POST", body }),
+  saveCatalogFeature: (body: {
+    feature_key: string;
+    is_active?: boolean;
+    is_special?: boolean;
+    depends_on?: string[];
+    justification: string;
+  }) => adminRequest<{ saved: boolean }>("central-features-catalog", { method: "POST", body }),
+  saveWorkspaceFeature: (body: {
+    workspace_id: string;
+    feature_key: string;
+    state: "granted" | "revoked" | "clear";
+    justification: string;
+  }) => adminRequest<{ saved: boolean }>("central-features-workspace", { method: "POST", body }),
+  saveWorkspaceLimits: (body: {
+    workspace_id: string;
+    member_limit: number | null;
+    client_limit: number | null;
+    charge_limit: number | null;
+    message_limit: number | null;
+    justification: string;
+  }) => adminRequest<{ saved: boolean }>("central-features-limits", { method: "POST", body }),
+  saveUserFeature: (body: {
+    workspace_id: string;
+    user_id: string;
+    feature_key: string;
+    effect: "allow" | "deny" | "clear";
+    justification: string;
+  }) => adminRequest<{ saved: boolean }>("central-features-user", { method: "POST", body }),
 };
+
+// Etapa 33 — tipos da Central de Planos e Permissões
+export interface FeatureCatalogRow {
+  feature_key: string;
+  category: string;
+  label: string;
+  description: string;
+  is_special: boolean;
+  is_active: boolean;
+  depends_on: string[];
+  sort_order: number;
+  updated_at: string;
+}
+
+export interface FeaturePlanRow {
+  id: string;
+  name: string;
+  slug: string;
+  monthly_price_cents: number;
+  billing_type: string;
+  trial_days: number;
+  member_limit: number | null;
+  client_limit: number | null;
+  charge_limit: number | null;
+  monthly_message_limit: number | null;
+  is_unlimited: boolean;
+  active: boolean;
+}
+
+export interface FeatureOverrideRow {
+  id: string;
+  workspace_id: string;
+  workspace_name: string;
+  feature_key: string;
+  state: "granted" | "revoked";
+  justification: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FeatureLimitRow {
+  workspace_id: string;
+  workspace_name: string;
+  member_limit: number | null;
+  client_limit: number | null;
+  charge_limit: number | null;
+  message_limit: number | null;
+  justification: string;
+  updated_at: string;
+}
+
+export interface FeatureHistoryRow {
+  id: string;
+  actor_user_id: string | null;
+  scope: string;
+  workspace_id: string | null;
+  workspace_name: string;
+  plan_slug: string;
+  feature_key: string;
+  previous_state: string;
+  new_state: string;
+  justification: string;
+  created_at: string;
+}
+
+export interface FeaturesOverview {
+  generated_at: string;
+  catalog: FeatureCatalogRow[];
+  catalog_keys: string[];
+  plans: FeaturePlanRow[];
+  plan_matrix: Record<string, Record<string, string>>;
+  workspaces: Array<{ id: string; name: string; slug: string; admin_status: string }>;
+  overrides: FeatureOverrideRow[];
+  limits: FeatureLimitRow[];
+  history: FeatureHistoryRow[];
+}
+
+export interface EffectiveFeatureRow {
+  key: string;
+  label: string;
+  category: string;
+  special: boolean;
+  planState: string;
+  override: string | null;
+  userEffect: string | null;
+  enabled: boolean;
+  reason: string;
+}
+
+export interface FeatureWorkspaceDetail {
+  workspace: {
+    id: string;
+    name: string;
+    slug: string;
+    email: string;
+    admin_status: string;
+    suspended_reason: string | null;
+  };
+  subscription: {
+    status: string;
+    billing_type: string;
+    price_cents: number;
+    next_due_at: string | null;
+    ends_at: string | null;
+    plan_name: string;
+    plan_slug: string;
+  } | null;
+  members: Array<{
+    id: string;
+    user_id: string;
+    display_name: string;
+    email: string;
+    role: string;
+    job_role: string;
+    status: string;
+  }>;
+  overrides: Array<{
+    feature_key: string;
+    state: "granted" | "revoked";
+    justification: string;
+    updated_at: string;
+  }>;
+  limits: {
+    member_limit: number | null;
+    client_limit: number | null;
+    charge_limit: number | null;
+    message_limit: number | null;
+    justification: string;
+    updated_at: string;
+  } | null;
+  user_permissions: Array<{
+    user_id: string;
+    feature_key: string;
+    effect: "allow" | "deny";
+    justification: string;
+    updated_at: string;
+  }>;
+  history: Array<{
+    id: string;
+    actor_user_id: string | null;
+    scope: string;
+    plan_slug: string;
+    feature_key: string;
+    previous_state: string;
+    new_state: string;
+    justification: string;
+    created_at: string;
+  }>;
+  effective: EffectiveFeatureRow[];
+  suspended: boolean;
+}

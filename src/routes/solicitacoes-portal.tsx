@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import { PageHeader } from "@/components/advanced/PageHeader";
 import { PortalRequestsAdminPanel } from "@/components/portal/PortalRequestsAdminPanel";
 
@@ -22,5 +23,9 @@ export const Route = createFileRoute("/solicitacoes-portal")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  component: PortalRequestsPage,
+  component: () => (
+    <FeatureGate featureKey="portal_support">
+      <PortalRequestsPage />
+    </FeatureGate>
+  ),
 });

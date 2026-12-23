@@ -32,6 +32,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const action = url.searchParams.get("action") ?? "";
 
+    // Etapa 33 — Evolution API / WhatsApp dependem dos recursos habilitados para a empresa.
+    {
+      const { assertAnyFeature } = await import("./feature-access.server");
+      await assertAnyFeature(admin, auth.workspaceId, ["int_evolution", "int_whatsapp"], auth.userId);
+    }
+
     if (req.method === "POST" && action === "configure_webhook") {
       const { installEvolutionWebhook } = await import("./evolution-webhook-setup.server");
       const data = await installEvolutionWebhook(admin, auth.workspaceId, url.origin);

@@ -253,7 +253,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   } = useApp();
 
   const globalAccess = useGlobalAdminAccess();
-  const { can } = useMemberAccess();
+  const { can, canFeature } = useMemberAccess();
   const NAV_MODULE: Record<string, "dashboard" | "clients" | "contracts" | "charges" | "finance" | "reports" | "team" | "developer" | "ai"> = {
     dashboard: "dashboard",
     cobrancas: "charges",
@@ -278,9 +278,37 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     integracoes: "developer",
     auditoria: "reports",
   };
+  // Etapa 33 — cada item do menu também depende do recurso habilitado no plano/liberação do administrador.
+  const NAV_FEATURE: Record<string, string> = {
+    dashboard: "fin_dashboard",
+    cobrancas: "fin_charges",
+    clientes: "fin_clients",
+    relacionamento: "fin_clients",
+    contratos: "col_contracts",
+    mensagens: "col_dunning",
+    financeiro: "fin_receipts",
+    conciliacao: "fin_reconciliation",
+    acordos: "col_negotiations",
+    "solicitacoes-portal": "portal_support",
+    recuperacao: "col_recovery",
+    despesas: "fin_payables",
+    relatorios: "fin_reports_advanced",
+    inteligencia: "int_ai",
+    planejamento: "fin_cashflow",
+    equipe: "adm_users",
+    desenvolvedor: "int_public_api",
+    crm: "fin_clients",
+    agenda: "fin_clients",
+    automacao: "int_whatsapp",
+    integracoes: "int_external",
+    auditoria: "adm_audit",
+  };
   const visibleNav = NAV_ITEMS.filter((item) => {
     const mod = NAV_MODULE[item.id];
-    return !mod || can(mod, "view");
+    if (mod && !can(mod, "view")) return false;
+    const feature = NAV_FEATURE[item.id];
+    if (feature && !canFeature(feature)) return false;
+    return true;
   });
   const partnerAccess = usePartnerAccess();
   const navItems = [

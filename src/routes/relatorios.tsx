@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { BarChart3, Download, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -458,5 +459,9 @@ function ReportsPage() {
 }
 
 export const Route = createFileRoute("/relatorios")({
-  component: ReportsPage,
+  component: () => (
+    <FeatureGate featureKey="fin_reports_advanced">
+      <ReportsPage />
+    </FeatureGate>
+  ),
 });

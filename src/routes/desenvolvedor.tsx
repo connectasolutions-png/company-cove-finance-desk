@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { Copy, KeyRound, Plus, Send, Trash2, Webhook } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -580,5 +581,9 @@ function DeveloperPage() {
 }
 
 export const Route = createFileRoute("/desenvolvedor")({
-  component: DeveloperPage,
+  component: () => (
+    <FeatureGate featureKey="int_public_api">
+      <DeveloperPage />
+    </FeatureGate>
+  ),
 });

@@ -32,6 +32,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     const action = url.searchParams.get("action") ?? "";
     const origin = new URL(req.url).origin;
 
+    // Etapa 33 — Mercado Pago depende do recurso int_mercadopago habilitado para a empresa.
+    if (!(req.method === "GET" && action === "config")) {
+      const { assertFeature } = await import("./feature-access.server");
+      await assertFeature(admin, auth.workspaceId, "int_mercadopago", auth.userId);
+    }
+
     // =========================================================================
     // GET ?action=config — credenciais Mercado Pago mascaradas + URL do webhook
     // =========================================================================

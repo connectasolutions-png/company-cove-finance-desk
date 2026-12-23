@@ -175,6 +175,15 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
 
   if (req.method === "POST" && section === "branding") {
     assertCan(ctx.access, "finance", "edit");
+    // Etapa 33 — personalização de marca exige recurso habilitado pelo administrador geral.
+    // A empresa cliente nunca pode liberar White Label para si própria.
+    const { assertAnyFeature } = await import("../feature-access.server");
+    await assertAnyFeature(
+      admin,
+      workspaceId,
+      ["wl_logo", "wl_colors", "portal_customization"],
+      auth.userId,
+    );
     const patch = {
       workspace_id: workspaceId,
       commercial_name: String(body.commercial_name ?? "").trim().slice(0, 120),
@@ -201,6 +210,9 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
 
   if (req.method === "POST" && section === "domains") {
     assertCan(ctx.access, "finance", "edit");
+    // Etapa 33 — domínio próprio exige o recurso wl_custom_domain habilitado para a empresa.
+    const { assertFeature } = await import("../feature-access.server");
+    await assertFeature(admin, workspaceId, "wl_custom_domain", auth.userId);
     if (action === "verify") {
       const domainId = String(body.domain_id ?? "").trim();
       const { data: row } = await admin

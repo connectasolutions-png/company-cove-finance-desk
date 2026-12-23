@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/advanced/PageHeader";
@@ -87,5 +88,9 @@ export const Route = createFileRoute("/parceiro")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: PartnerPage,
+  component: () => (
+    <FeatureGate featureKey="pt_panel">
+      <PartnerPage />
+    </FeatureGate>
+  ),
 });

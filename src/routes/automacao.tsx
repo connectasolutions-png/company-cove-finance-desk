@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import {
@@ -1897,5 +1898,9 @@ export const Route = createFileRoute("/automacao")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: AutomationPage,
+  component: () => (
+    <FeatureGate featureKey="int_whatsapp">
+      <AutomationPage />
+    </FeatureGate>
+  ),
 });

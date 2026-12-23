@@ -60,6 +60,25 @@ export interface MemberAccess {
   permissions: Record<ModuleKey, ActionKey[]>;
   isOwner: boolean;
   legacyRole: string;
+  /** Etapa 33 — recursos efetivos (plano + liberações da empresa + permissão do usuário). */
+  features?: Record<string, boolean>;
+  feature_details?: Record<
+    string,
+    {
+      key: string;
+      label: string;
+      category: string;
+      special: boolean;
+      planState: string;
+      override: string | null;
+      userEffect: string | null;
+      enabled: boolean;
+      reason: string;
+    }
+  >;
+  plan_slug?: string;
+  plan_name?: string;
+  suspended?: boolean;
 }
 
 export interface Divergence {

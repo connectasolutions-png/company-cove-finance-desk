@@ -27,11 +27,13 @@ import { AdminPlatformFinancePanel } from "@/components/admin/AdminPlatformFinan
 import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
 import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
 import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
+import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
   ["users", "Usuários e acessos", Users],
   ["plans", "Planos e assinaturas", CreditCard],
+  ["features", "Planos e Permissões", ShieldCheck],
   ["subscriptions", "Gestão de assinaturas", CreditCard],
   ["payments", "Pagamentos das assinaturas", CreditCard],
   ["finance", "Financeiro da plataforma", Gauge],
@@ -104,6 +106,8 @@ function AdminPage() {
         </>
       ) : current === "companies" ? (
         <AdminCompaniesPanel />
+      ) : current === "features" ? (
+        <AdminFeaturesPanel />
       ) : current === "subscriptions" ? (
         <AdminSubscriptionsPanel />
       ) : current === "finance" ? (

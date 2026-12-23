@@ -60,5 +60,18 @@ export function useMemberAccess() {
     return (access.permissions[module] ?? []).includes(action);
   };
 
-  return { access, loading, can };
+  /**
+   * Etapa 33 — verifica se o recurso está habilitado para a empresa/usuário.
+   * Enquanto o mapa não foi carregado, retorna true para não esconder telas já permitidas.
+   */
+  const canFeature = (featureKey: string) => {
+    const map = access.features;
+    if (!map) return true;
+    return map[featureKey] === true;
+  };
+
+  const featureReason = (featureKey: string) =>
+    access.feature_details?.[featureKey]?.reason ?? "";
+
+  return { access, loading, can, canFeature, featureReason };
 }

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useState } from "react";
 import { PageHeader } from "@/components/advanced/PageHeader";
 import { SegmentsPanel } from "@/components/automation/SegmentsPanel";
@@ -64,5 +65,9 @@ export const Route = createFileRoute("/recuperacao")({
       },
     ],
   }),
-  component: RecoveryPage,
+  component: () => (
+    <FeatureGate featureKey="col_recovery">
+      <RecoveryPage />
+    </FeatureGate>
+  ),
 });

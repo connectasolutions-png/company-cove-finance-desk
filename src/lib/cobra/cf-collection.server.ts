@@ -86,6 +86,22 @@ export async function handleRequest(req: Request): Promise<Response> {
     const action = url.searchParams.get("action") ?? "";
     const origin = new URL(req.url).origin;
 
+    // Etapa 33 — recursos de cobrança/contratos/portal também respeitam a matriz de planos.
+    const RESOURCE_FEATURES: Record<string, string[]> = {
+      contracts: ["col_contracts"],
+      "charge-actions": ["fin_charges"],
+      "portal-link": ["portal_basic"],
+      templates: ["col_dunning"],
+      rules: ["col_dunning"],
+      collection: ["col_dunning"],
+      "client-history": ["fin_clients"],
+    };
+    const requiredFeatures = RESOURCE_FEATURES[resource];
+    if (requiredFeatures) {
+      const { assertAnyFeature } = await import("./feature-access.server");
+      await assertAnyFeature(admin, auth.workspaceId, requiredFeatures, auth.userId);
+    }
+
     // =========================================================================
     // ETAPA 4 — recursos avançados (conciliação, acordos, contas a pagar,
     // fluxo de caixa/DRE, relatórios, equipe, API/webhooks e IA consultiva)
@@ -110,7 +126,67 @@ export async function handleRequest(req: Request): Promise<Response> {
         origin,
       };
       if (sub === "me") {
-        return jsonResponse(req, { data: access, error: null });
+        // Etapa 33 — inclui o mapa de recursos efetivos (plano + liberações + permissões do usuário).
+        const { loadWorkspaceFeatureContext, publicFeatureMap } = await import(
+          "./feature-access.server"
+        );
+        const featureCtx = await loadWorkspaceFeatureContext(
+          admin,
+          auth.workspaceId,
+          auth.userId,
+        );
+        return jsonResponse(req, {
+          data: {
+            ...access,
+            features: publicFeatureMap(featureCtx),
+            feature_details: featureCtx.features,
+            plan_slug: featureCtx.planSlug,
+            plan_name: featureCtx.planName,
+            suspended: featureCtx.suspended,
+          },
+          error: null,
+        });
+      }
+      if (sub === "features") {
+        // Consulta dos recursos efetivos da empresa (usada pela interface para exibir avisos de plano).
+        const { loadWorkspaceFeatureContext } = await import("./feature-access.server");
+        const featureCtx = await loadWorkspaceFeatureContext(admin, auth.workspaceId, auth.userId);
+        return jsonResponse(req, {
+          data: {
+            plan_slug: featureCtx.planSlug,
+            plan_name: featureCtx.planName,
+            subscription_status: featureCtx.subscriptionStatus,
+            suspended: featureCtx.suspended,
+            features: featureCtx.features,
+          },
+          error: null,
+        });
+      }
+      // Etapa 33 — autorização centralizada de recursos (plano + liberações da empresa + permissão do usuário).
+      // Nenhum módulo avançado é executado sem que o recurso correspondente esteja habilitado no servidor.
+      const SUB_FEATURES: Record<string, string[]> = {
+        reconciliation: ["fin_reconciliation"],
+        negotiations: ["col_negotiations"],
+        "portal-requests": ["portal_support"],
+        payables: ["fin_payables"],
+        finance: ["fin_cashflow"],
+        reports: ["fin_reports_advanced"],
+        team: ["adm_users"],
+        developer: ["int_public_api", "int_webhooks"],
+        ai: ["int_ai"],
+        intelligence: ["int_ai"],
+        planning: ["fin_cashflow"],
+        automation: ["col_dunning", "col_campaigns", "col_recovery"],
+        crm: ["fin_clients"],
+        contracts: ["col_contracts"],
+        service: ["portal_support"],
+        ops: ["adm_audit"],
+        privacy: ["adm_audit"],
+      };
+      const requiredFeatures = SUB_FEATURES[sub];
+      if (requiredFeatures) {
+        const { assertAnyFeature } = await import("./feature-access.server");
+        await assertAnyFeature(admin, auth.workspaceId, requiredFeatures, auth.userId);
       }
       if (sub === "reconciliation") {
         const { handleReconciliation } = await import("./advanced/reconciliation.server");

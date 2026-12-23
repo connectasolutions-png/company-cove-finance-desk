@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Link2, RefreshCw, Scale, Unlink } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -402,5 +403,9 @@ function ReconciliationPage() {
 }
 
 export const Route = createFileRoute("/conciliacao")({
-  component: ReconciliationPage,
+  component: () => (
+    <FeatureGate featureKey="fin_reconciliation">
+      <ReconciliationPage />
+    </FeatureGate>
+  ),
 });

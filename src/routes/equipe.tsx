@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { Copy, Mail, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -433,5 +434,9 @@ function TeamPage() {
 }
 
 export const Route = createFileRoute("/equipe")({
-  component: TeamPage,
+  component: () => (
+    <FeatureGate featureKey="adm_users">
+      <TeamPage />
+    </FeatureGate>
+  ),
 });
