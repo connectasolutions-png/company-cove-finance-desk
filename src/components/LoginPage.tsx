@@ -19,6 +19,7 @@ import { useApp } from "../context/AppContext";
 import { OFFICIAL_PLANS, formatPlanLimit } from "@/lib/plans";
 import { PublicPlanPurchaseModal } from "./PublicPlanPurchaseModal";
 import { isReducedMotion, MOTION_DURATION, MOTION_EASE, q } from "../utils/motionConfig";
+import { trackEvent } from "@/lib/analytics";
 
 export const LoginPage: React.FC = () => {
   const { signIn, signUpWorkspace, enterDemoMode, theme, toggleTheme } = useApp();
@@ -37,6 +38,7 @@ export const LoginPage: React.FC = () => {
     setMode(next);
     setError(null);
     setInfoMessage(null);
+    if (next === "signup") trackEvent("signup_started");
     document
       .getElementById("acesso")
       ?.scrollIntoView({ behavior: isReducedMotion() ? "instant" : "smooth", block: "center" });
@@ -88,6 +90,7 @@ export const LoginPage: React.FC = () => {
           );
           setMode("login");
         }
+        trackEvent("signup_completed", { needs_email_confirm: res.needsEmailConfirm });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível concluir o acesso.");
@@ -122,6 +125,8 @@ export const LoginPage: React.FC = () => {
           <a href="#funcionalidades">Funcionalidades</a>
           <a href="#demonstracao">Demonstração</a>
           <a href="#planos">Planos</a>
+          <a href="/solucoes">Soluções</a>
+          <a href="/blog">Blog</a>
         </nav>
         <div className="flex items-center gap-3">
           <a
@@ -645,6 +650,8 @@ export const LoginPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-5 text-sm">
           <a href="#perguntas">Perguntas frequentes</a>
+          <a href="/solucoes">Soluções</a>
+          <a href="/blog">Blog</a>
           <a href="/guia.html" target="_blank" rel="noopener noreferrer">
             Guia de uso
           </a>

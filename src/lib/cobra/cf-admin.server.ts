@@ -329,6 +329,10 @@ export async function handleRequest(req: Request) {
       const { handleAdminOps } = await import("./advanced/admin-ops.server");
       return await handleAdminOps(admin, req, url, userId);
     }
+    if (action === "seo" && req.method === "GET") {
+      const { handleAdminSeo } = await import("./advanced/admin-seo.server");
+      return await handleAdminSeo(admin, req);
+    }
     if (action === "support" && req.method === "GET") {
       // Auditoria Etapa 5: a Central Administrativa precisa ver solicitações de TODAS as empresas.
       // A RLS de cf_support_requests restringe o usuário à própria empresa, então usamos o cliente

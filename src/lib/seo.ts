@@ -1,0 +1,239 @@
+/**
+ * Fase 13 — SEO técnico do Connect Finance.
+ * Helpers puros (sem DOM) usados pelas rotas públicas para montar
+ * title, description, canonical, Open Graph, Twitter Cards e JSON-LD.
+ */
+
+export const SITE_NAME = "Connect Finance";
+export const SITE_TAGLINE = "Gestão financeira, cobranças PIX e automação";
+export const SITE_DEFAULT_DESCRIPTION =
+  "Connect Finance: sistema de cobrança PIX, gestão financeira, automação de cobrança no WhatsApp, controle de inadimplência, portal do cliente, contratos recorrentes e inteligência financeira com IA.";
+export const SITE_LOCALE = "pt_BR";
+export const SITE_TWITTER = "@connectfinance";
+export const SITE_THEME_COLOR = "#0b0f14";
+
+/** URL pública canônica configurável por ambiente (sem credenciais fictícias). */
+export function getSiteUrl(): string {
+  const raw =
+    (typeof import.meta !== "undefined" && (import.meta.env?.["VITE_SITE_URL"] as string | undefined)) ||
+    (typeof process !== "undefined" ? process.env?.["SITE_URL"] : undefined) ||
+    "";
+  return raw.replace(/\/+$/, "");
+}
+
+export function absoluteUrl(path: string, base?: string): string {
+  const root = (base ?? getSiteUrl()).replace(/\/+$/, "");
+  const clean = path.startsWith("/") ? path : `/${path}`;
+  return root ? `${root}${clean}` : clean;
+}
+
+export interface SeoInput {
+  title: string;
+  description: string;
+  /** Caminho canônico, ex.: "/solucoes/sistema-de-cobranca". */
+  path: string;
+  /** Quando true, não emite canonical (ex.: 404). */
+  noindex?: boolean;
+  type?: "website" | "article";
+  image?: string;
+  imageAlt?: string;
+  publishedTime?: string;
+  modifiedTime?: string;
+  author?: string;
+  section?: string;
+  keywords?: string[];
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+type HeadMeta = Record<string, string>;
+type HeadLink = Record<string, string>;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export interface SeoHead {
+  meta: any[];
+  links: any[];
+  scripts: any[];
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Monta o objeto `head()` esperado pelo TanStack Router. */
+export function buildSeoHead(input: SeoInput): SeoHead {
+  const url = absoluteUrl(input.path);
+  const fullTitle = input.title.includes(SITE_NAME) ? input.title : `${input.title} | ${SITE_NAME}`;
+  const meta: HeadMeta[] = [
+    { title: fullTitle },
+    { name: "description", content: input.description },
+    { name: "robots", content: input.noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large" },
+    { property: "og:site_name", content: SITE_NAME },
+    { property: "og:locale", content: SITE_LOCALE },
+    { property: "og:type", content: input.type ?? "website" },
+    { property: "og:title", content: fullTitle },
+    { property: "og:description", content: input.description },
+    { property: "og:url", content: url },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:site", content: SITE_TWITTER },
+    { name: "twitter:title", content: fullTitle },
+    { name: "twitter:description", content: input.description },
+  ];
+  if (input.keywords?.length) meta.push({ name: "keywords", content: input.keywords.join(", ") });
+  if (input.image) {
+    meta.push({ property: "og:image", content: absoluteUrl(input.image) });
+    meta.push({ property: "og:image:alt", content: input.imageAlt ?? fullTitle });
+    meta.push({ name: "twitter:image", content: absoluteUrl(input.image) });
+  }
+  if (input.type === "article") {
+    if (input.publishedTime) meta.push({ property: "article:published_time", content: input.publishedTime });
+    if (input.modifiedTime) meta.push({ property: "article:modified_time", content: input.modifiedTime });
+    if (input.author) meta.push({ property: "article:author", content: input.author });
+    if (input.section) meta.push({ property: "article:section", content: input.section });
+  }
+  const links: HeadLink[] = input.noindex ? [] : [{ rel: "canonical", href: url }];
+  const scripts: Array<{ type: string; children: string }> = [];
+  if (input.jsonLd) {
+    const blocks = Array.isArray(input.jsonLd) ? input.jsonLd : [input.jsonLd];
+    for (const block of blocks) {
+      scripts.push({ type: "application/ld+json", children: JSON.stringify(block) });
+    }
+  }
+  return { meta, links, scripts };
+}
+
+/** Dados estruturados reutilizáveis (Schema.org). */
+export function organizationJsonLd(base?: string): Record<string, unknown> {
+  const root = (base ?? getSiteUrl()).replace(/\/+$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_NAME,
+    url: root || "/",
+    logo: absoluteUrl("/favicon.svg", base),
+    description: SITE_DEFAULT_DESCRIPTION,
+    sameAs: [] as string[],
+  };
+}
+
+export function websiteJsonLd(base?: string): Record<string, unknown> {
+  const root = (base ?? getSiteUrl()).replace(/\/+$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: root || "/",
+    inLanguage: "pt-BR",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${root || ""}/blog?q={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
+export function softwareApplicationJsonLd(base?: string): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: SITE_NAME,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    url: absoluteUrl("/", base),
+    description: SITE_DEFAULT_DESCRIPTION,
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "BRL",
+      lowPrice: "0.00",
+      highPrice: "99.90",
+      offerCount: 5,
+    },
+  };
+}
+
+export function breadcrumbJsonLd(
+  items: Array<{ name: string; path: string }>,
+  base?: string,
+): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: absoluteUrl(item.path, base),
+    })),
+  };
+}
+
+export function faqJsonLd(faq: Array<{ question: string; answer: string }>): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+}
+
+export function articleJsonLd(input: {
+  title: string;
+  description: string;
+  path: string;
+  datePublished: string;
+  dateModified?: string;
+  author: string;
+  section: string;
+  base?: string;
+}): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: input.title,
+    description: input.description,
+    datePublished: input.datePublished,
+    dateModified: input.dateModified ?? input.datePublished,
+    author: { "@type": "Person", name: input.author },
+    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: absoluteUrl("/favicon.svg", input.base) } },
+    articleSection: input.section,
+    inLanguage: "pt-BR",
+    mainEntityOfPage: absoluteUrl(input.path, input.base),
+  };
+}
+
+/** Rotas privadas que nunca devem ser indexadas. */
+export const PRIVATE_ROUTE_PREFIXES = [
+  "/administracao",
+  "/portal",
+  "/convite",
+  "/reset-password",
+  "/cobrancas",
+  "/clientes",
+  "/financeiro",
+  "/automacao",
+  "/crm",
+  "/contratos",
+  "/relatorios",
+  "/inteligencia",
+  "/planejamento",
+  "/conciliacao",
+  "/despesas",
+  "/equipe",
+  "/integracoes",
+  "/mensagens",
+  "/agenda",
+  "/acordos",
+  "/assinatura",
+  "/auditoria",
+  "/comercial",
+  "/desenvolvedor",
+  "/recuperacao",
+  "/relacionamento",
+  "/sugestoes",
+  "/api",
+];
+
+export function isPrivatePath(pathname: string): boolean {
+  return PRIVATE_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

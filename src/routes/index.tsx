@@ -49,6 +49,12 @@ import {
   q,
 } from "../utils/motionConfig";
 import { formatCurrencyBRL, formatDateBR, formatDateTimeBR } from "../utils/validators";
+import {
+  buildSeoHead,
+  organizationJsonLd,
+  softwareApplicationJsonLd,
+  websiteJsonLd,
+} from "@/lib/seo";
 
 const PERIOD_OPTIONS: Array<{ key: DashboardPeriod; label: string }> = [
   { key: "7d", label: "7 dias" },
@@ -662,22 +668,21 @@ const DashboardPage: React.FC = () => {
 
 export const Route = createFileRoute("/")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Connect Finance | Sua gestão financeira automatizada" },
-      {
-        name: "description",
-        content:
-          "Do vencimento ao recebimento: organize clientes, cobranças PIX, financeiro, CRM e agenda com Connect Finance.",
-      },
-      { property: "og:title", content: "Connect Finance | Sua gestão financeira automatizada" },
-      {
-        property: "og:description",
-        content: "Sua gestão financeira automatizada. Do vencimento ao recebimento.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Sistema de cobrança PIX, gestão financeira e automação",
+      description:
+        "Do vencimento ao recebimento: organize clientes, cobranças PIX, régua automática no WhatsApp, financeiro, contratos, portal do cliente e inteligência financeira com IA no Connect Finance.",
+      path: "/",
+      keywords: [
+        "sistema de cobrança",
+        "cobrança PIX",
+        "gestão financeira",
+        "automação de cobrança",
+        "controle de inadimplência",
+        "portal do cliente",
+      ],
+      jsonLd: [organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd()],
+    }),
   component: DashboardPage,
 });

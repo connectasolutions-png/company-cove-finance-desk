@@ -5,6 +5,7 @@ import { Modal } from "./Modal";
 import { publicCheckoutApi, type PublicCheckoutResult } from "@/services/publicCheckout";
 import { getOfficialPlan, formatPlanLimit } from "@/lib/plans";
 import { formatCurrencyBRL } from "@/utils/validators";
+import { trackEvent } from "@/lib/analytics";
 
 export interface PendingPurchase {
   purchase_id: string;
@@ -131,6 +132,11 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
   }, [checkout]);
 
   useEffect(() => {
+    if (phase !== "approved" || !plan) return;
+    trackEvent("purchase_completed", { plan: plan.slug });
+  }, [phase, plan]);
+
+  useEffect(() => {
     if (phase !== "pix" || !checkout) return;
     const timer = window.setInterval(async () => {
       try {
@@ -170,8 +176,10 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
       setCheckout(res);
       if (res.mode === "trial") {
         setPhase("approved");
+        trackEvent("trial_started", { plan: plan.slug });
         return;
       }
+      trackEvent("checkout_started", { plan: plan.slug });
       setPhase("pix");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível iniciar a compra do plano.");

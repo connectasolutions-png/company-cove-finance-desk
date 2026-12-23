@@ -1,14 +1,39 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# Connect Finance — robots.txt (Fase 13)
+# Áreas públicas indexáveis
 User-agent: *
 Allow: /
+Allow: /solucoes
+Allow: /blog
+Allow: /guia.html
+
+# Áreas privadas e autenticadas — nunca indexar
+Disallow: /administracao
+Disallow: /portal/
+Disallow: /convite
+Disallow: /reset-password
+Disallow: /cobrancas
+Disallow: /clientes
+Disallow: /financeiro
+Disallow: /automacao
+Disallow: /crm
+Disallow: /contratos
+Disallow: /relatorios
+Disallow: /inteligencia
+Disallow: /planejamento
+Disallow: /conciliacao
+Disallow: /despesas
+Disallow: /equipe
+Disallow: /integracoes
+Disallow: /mensagens
+Disallow: /agenda
+Disallow: /acordos
+Disallow: /assinatura
+Disallow: /auditoria
+Disallow: /comercial
+Disallow: /desenvolvedor
+Disallow: /recuperacao
+Disallow: /relacionamento
+Disallow: /sugestoes
+Disallow: /api/
+
+Sitemap: /sitemap.xml

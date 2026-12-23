@@ -17,22 +17,30 @@ import { Layout } from "@/components/Layout";
 import { LoginPage } from "@/components/LoginPage";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { isPrivatePath } from "@/lib/seo";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+    <div
+      className="flex min-h-screen items-center justify-center px-4"
+      style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}
+    >
+      <div className="max-w-lg text-center">
+        <p className="cf-eyebrow">ERRO 404</p>
+        <h1 className="text-6xl font-display font-extrabold tracking-tight">Página não encontrada</h1>
+        <p className="mt-4 text-sm" style={{ color: "var(--ink-2)" }}>
+          O endereço que você abriu não existe, foi movido ou o link está incompleto. Você pode voltar
+          ao início, conhecer as soluções do Connect Finance ou ler os artigos do blog.
         </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <Link to="/" className="cf-btn-primary px-4 py-2 text-sm">
+            Ir para o início
+          </Link>
+          <Link to="/solucoes" className="cf-btn-secondary px-4 py-2 text-sm">
+            Ver soluções
+          </Link>
+          <Link to="/blog" className="cf-btn-secondary px-4 py-2 text-sm">
+            Abrir o blog
           </Link>
         </div>
       </div>
@@ -94,20 +102,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Connect Finance" },
-      { title: "Connect Finance 2.0" },
+      { title: "Connect Finance | Gestão financeira, cobranças PIX e automação" },
       {
         name: "description",
-        content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda.",
+        content:
+          "Connect Finance: sistema de cobrança PIX, gestão financeira, automação de cobrança no WhatsApp, controle de inadimplência, portal do cliente, contratos recorrentes e inteligência financeira com IA.",
       },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Connect Finance 2.0" },
+      { name: "author", content: "Connect Finance" },
+      { name: "robots", content: "index, follow, max-image-preview:large" },
+      { property: "og:site_name", content: "Connect Finance" },
+      { property: "og:locale", content: "pt_BR" },
+      { property: "og:title", content: "Connect Finance | Gestão financeira, cobranças PIX e automação" },
       {
         property: "og:description",
-        content: "Gestão de cobranças PIX, clientes, financeiro, CRM e agenda.",
+        content:
+          "Sistema de cobrança PIX, gestão financeira, automação no WhatsApp, portal do cliente e inteligência financeira com IA.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:site", content: "@connectfinance" },
     ],
     links: [
       {
@@ -177,8 +190,34 @@ function RootComponent() {
 function AccessGate() {
   const { loadingAuth, authenticated } = useApp();
   const { pathname } = useLocation();
+  // Fase 13 — áreas privadas nunca devem ser indexadas por mecanismos de busca.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const selector = 'meta[name="robots"][data-cf-private="true"]';
+    const existing = document.head.querySelector(selector);
+    if (isPrivatePath(pathname)) {
+      if (!existing) {
+        const meta = document.createElement("meta");
+        meta.setAttribute("name", "robots");
+        meta.setAttribute("content", "noindex, nofollow");
+        meta.setAttribute("data-cf-private", "true");
+        document.head.appendChild(meta);
+      }
+    } else if (existing) {
+      existing.remove();
+    }
+  }, [pathname]);
   if (pathname === "/reset-password") return <Outlet />;
   if (pathname.startsWith("/portal/")) return <Outlet />;
+  // Fase 13 — páginas públicas de SEO (soluções e blog) acessíveis sem login.
+  if (
+    pathname === "/solucoes" ||
+    pathname.startsWith("/solucoes/") ||
+    pathname === "/blog" ||
+    pathname.startsWith("/blog/")
+  ) {
+    return <Outlet />;
+  }
   if (loadingAuth)
     return (
       <div className="min-h-screen flex items-center justify-center">
