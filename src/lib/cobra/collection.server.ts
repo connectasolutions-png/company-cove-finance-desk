@@ -4,6 +4,7 @@ import { ensurePortalLink } from "./portal.server";
 import { loadTemplate, renderMessageTemplate } from "./templates.server";
 import { formatCurrencyBRL, formatDateBR } from "./validators.server";
 import { evaluateScheduledSendGuard } from "./advanced/automation/guard.server";
+import { processDueCampaignItems } from "./campaign-processing.server";
 
 export const DEFAULT_RULES = [
   { name: "3 dias antes do vencimento", offset_days: -3, send_time: "09:00", template_key: "before_due", sort_order: 1 },
@@ -149,7 +150,11 @@ export interface ProcessResult {
   failed: number;
   skipped: number;
   autoSendEnabled: boolean;
+  /** Etapa 17 — itens de campanha processados no mesmo ciclo do cron. */
+  campaigns: { processed: number; sent: number; failed: number; skipped: number };
 }
+
+const NO_CAMPAIGNS = { processed: 0, sent: 0, failed: 0, skipped: 0 };
 
 /**
  * Processa a fila da régua automática. Executado no backend (cron ou ação manual).
@@ -171,7 +176,7 @@ export async function processDueScheduledMessages(params: {
     .maybeSingle();
   const autoSendEnabled = ws?.auto_send_enabled === true;
   if (!autoSendEnabled && !params.force) {
-    return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled: false };
+    return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled: false, campaigns: NO_CAMPAIGNS };
   }
 
   // Proteção Fase 8: automação pausada pelo responsável não processa a fila.
@@ -181,7 +186,7 @@ export async function processDueScheduledMessages(params: {
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (controlRow?.paused === true) {
-    return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled };
+    return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled, campaigns: NO_CAMPAIGNS };
   }
 
   const nowIso = new Date().toISOString();
@@ -402,6 +407,15 @@ export async function processDueScheduledMessages(params: {
     }
   }
 
+  // Etapa 17: itens de campanha ativa são consumidos no MESMO ciclo do cron,
+  // reutilizando guard, limites do plano, portal e dispatchEvolutionMessage.
+  const campaigns = await processDueCampaignItems({
+    admin,
+    workspaceId,
+    origin: params.origin,
+    now: new Date(),
+  }).catch(() => NO_CAMPAIGNS);
+
   // Monitoramento Fase 8: registra a execução (sem nunca bloquear o processamento).
   await admin
     .from("cf_automation_runs")
@@ -413,12 +427,12 @@ export async function processDueScheduledMessages(params: {
       failed,
       skipped,
       duration_ms: Math.max(0, Date.now() - startedAt),
-      details: { auto_send_enabled: autoSendEnabled },
+      details: { auto_send_enabled: autoSendEnabled, campaigns },
     })
     .then(
       () => undefined,
       () => undefined,
     );
 
-  return { processed: (due ?? []).length, sent, failed, skipped, autoSendEnabled };
+  return { processed: (due ?? []).length, sent, failed, skipped, autoSendEnabled, campaigns };
 }

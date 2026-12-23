@@ -7,8 +7,23 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/webp": "webp",
   "application/pdf": "pdf",
 };
-const ALLOWED_FOLDERS = new Set(["logos", "clients", "charges", "receipts"]);
+// Etapa 17: pasta `support` (anexos de atendimento) e `portal-requests` adicionadas
+// à allowlist preservando os caminhos antigos (logos, clients, charges, receipts).
+export const ALLOWED_FOLDERS = new Set([
+  "logos",
+  "clients",
+  "charges",
+  "receipts",
+  "support",
+  "portal-requests",
+]);
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
+
+/** Normaliza a pasta solicitada; qualquer valor fora da allowlist cai em `receipts`. */
+export function resolveUploadFolder(raw: unknown): string {
+  const folder = String(raw ?? "receipts").toLowerCase();
+  return ALLOWED_FOLDERS.has(folder) ? folder : "receipts";
+}
 
 export async function handleRequest(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);
@@ -22,8 +37,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     const { auth, admin } = await requireAuthContext(req);
     const formData = await req.formData();
     const file = formData.get("file");
-    const folderRaw = String(formData.get("folder") ?? "receipts").toLowerCase();
-    const folder = ALLOWED_FOLDERS.has(folderRaw) ? folderRaw : "receipts";
+    const folder = resolveUploadFolder(formData.get("folder"));
 
     if (!(file instanceof File)) {
       return jsonResponse(req, { data: null, error: "Selecione um arquivo para envio." }, 400);
