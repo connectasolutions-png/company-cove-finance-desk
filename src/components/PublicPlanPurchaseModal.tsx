@@ -141,8 +141,18 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
     const timer = window.setInterval(async () => {
       try {
         const res = await publicCheckoutApi.status(checkout.purchase_id, checkout.access_token);
-        if (res.status === "approved") setPhase("approved");
-        else if (res.status === "rejected") setPhase("rejected");
+        if (res.status === "approved") {
+          // Etapa 18 — guarda a compra paga assim que confirmada, mesmo se o visitante fechar o modal.
+          storePendingPurchase({
+            purchase_id: checkout.purchase_id,
+            access_token: checkout.access_token,
+            plan_slug: checkout.plan_slug,
+            plan_name: checkout.plan_name,
+            billing_type: checkout.billing_type,
+            amount_cents: checkout.amount_cents,
+          });
+          setPhase("approved");
+        } else if (res.status === "rejected") setPhase("rejected");
         else if (res.status === "cancelled") setPhase("cancelled");
       } catch {
         // mantém aguardando
@@ -175,6 +185,14 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
       });
       setCheckout(res);
       if (res.mode === "trial") {
+        storePendingPurchase({
+          purchase_id: res.purchase_id,
+          access_token: res.access_token,
+          plan_slug: res.plan_slug,
+          plan_name: res.plan_name,
+          billing_type: res.billing_type,
+          amount_cents: res.amount_cents,
+        });
         setPhase("approved");
         trackEvent("trial_started", { plan: plan.slug });
         return;

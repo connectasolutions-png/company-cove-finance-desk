@@ -119,6 +119,40 @@ export async function processSubscriptionWebhook(params: {
   const isLifetime = String(fresh.billing_type ?? "") === "lifetime";
   const nextDue = isLifetime ? null : new Date(now.getTime() + 30 * 86400000).toISOString();
 
+  // Etapa 18 — proteção contra rebaixamento: Vitalício ativo nunca é substituído por plano mensal,
+  // e plano pago superior ativo não é rebaixado por pagamento de plano inferior.
+  const { data: currentSub } = await admin
+    .from("cf_workspace_subscriptions")
+    .select("status, billing_type, cf_platform_plans(slug)")
+    .eq("workspace_id", fresh.workspace_id)
+    .maybeSingle();
+  const currentSlug = String(
+    ((currentSub?.cf_platform_plans as { slug?: string } | null)?.slug ?? ""),
+  );
+  const { planRank, logSubscriptionEvent: logEvent } = await import("./commercial.server");
+  const currentActive = currentSub?.status === "active";
+  const currentIsLifetime = String(currentSub?.billing_type ?? "") === "lifetime";
+  const wouldDowngrade =
+    currentActive &&
+    ((currentIsLifetime && !isLifetime) ||
+      (!currentIsLifetime && planRank(currentSlug) > planRank(String(fresh.plan_slug ?? ""))));
+  if (wouldDowngrade) {
+    await logEvent(admin, {
+      workspaceId: String(fresh.workspace_id),
+      eventType: "payment_approved",
+      fromPlanSlug: currentSlug,
+      toPlanSlug: String(fresh.plan_slug ?? ""),
+      amountCents: Number(fresh.amount_cents ?? 0),
+      metadata: {
+        payment_id: payment.id,
+        mp_payment_id: dataId,
+        skipped_activation: "downgrade_blocked",
+      },
+      actorUserId: payment.created_by ?? null,
+    }).catch(() => null);
+    return { handled: true, status: "approved", reason: "downgrade_blocked" };
+  }
+
   const { error: subError } = await admin.from("cf_workspace_subscriptions").upsert(
     {
       workspace_id: fresh.workspace_id,
@@ -152,11 +186,22 @@ export async function processSubscriptionWebhook(params: {
     },
   });
 
-  const { confirmCouponRedemption, logSubscriptionEvent } = await import("./commercial.server");
+  const { confirmCouponRedemption } = await import("./commercial.server");
   await confirmCouponRedemption(admin, { paymentId: String(payment.id) }).catch(() => null);
-  await logSubscriptionEvent(admin, {
+  const fromRank = planRank(currentSlug);
+  const toRank = planRank(String(fresh.plan_slug ?? ""));
+  const eventType =
+    currentActive && !currentIsLifetime
+      ? toRank > fromRank
+        ? "upgrade"
+        : toRank < fromRank
+          ? "downgrade"
+          : "renewal"
+      : "payment_approved";
+  await logEvent(admin, {
     workspaceId: String(fresh.workspace_id),
-    eventType: "payment_approved",
+    eventType,
+    fromPlanSlug: currentSlug,
     toPlanSlug: String(fresh.plan_slug ?? ""),
     amountCents: Number(fresh.amount_cents ?? 0),
     metadata: { payment_id: payment.id, mp_payment_id: dataId },

@@ -25,6 +25,18 @@ export interface SubscriptionPaymentRow {
   paid_at: string | null;
 }
 
+export interface SubscriptionPurchaseRow {
+  id: string;
+  plan_slug: string;
+  plan_name: string;
+  billing_type: string;
+  amount_cents: number;
+  status: string;
+  paid_at: string | null;
+  claimed_at: string | null;
+  created_at: string;
+}
+
 export interface SubscriptionSummary {
   plan: SubscriptionPlanInfo;
   subscription: {
@@ -40,7 +52,23 @@ export interface SubscriptionSummary {
   } | null;
   usage: { clients: number; charges: number; messages: number; members: number };
   payments: SubscriptionPaymentRow[];
+  purchases?: SubscriptionPurchaseRow[];
 }
+
+export interface ClaimWorkspaceOption {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export type ClaimResult =
+  | { kind: "activated"; summary: SubscriptionSummary }
+  | {
+      kind: "select_workspace";
+      purchaseId: string;
+      workspaces: ClaimWorkspaceOption[];
+      message: string;
+    };
 
 export interface CheckoutResult {
   mode: "trial" | "checkout";
@@ -97,9 +125,33 @@ export const subscriptionApi = {
       params: { payment_id: paymentId },
     }),
   cancel: () => request<SubscriptionSummary>("cancel", { method: "POST" }),
-  claim: (purchaseId: string, accessToken: string) =>
-    request<SubscriptionSummary>("claim", {
+  claim: async (
+    purchaseId: string,
+    accessToken: string,
+    workspaceId?: string,
+  ): Promise<ClaimResult> => {
+    const query = new URLSearchParams({ action: "claim" });
+    const response = await fetch(`/api/cf-subscription?${query}`, {
       method: "POST",
-      body: { purchase_id: purchaseId, access_token: accessToken },
-    }),
+      headers: await authHeaders(),
+      body: JSON.stringify({
+        purchase_id: purchaseId,
+        access_token: accessToken,
+        workspace_id: workspaceId || undefined,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 409 && payload?.data?.requires_workspace_selection) {
+      return {
+        kind: "select_workspace",
+        purchaseId: String(payload.data.purchase_id ?? purchaseId),
+        workspaces: (payload.data.workspaces ?? []) as ClaimWorkspaceOption[],
+        message: String(payload.error ?? "Selecione a empresa que receberá o plano."),
+      };
+    }
+    if (!response.ok || payload.error) {
+      throw new Error(payload.error ?? "Não foi possível vincular a compra à sua empresa.");
+    }
+    return { kind: "activated", summary: payload.data as SubscriptionSummary };
+  },
 };

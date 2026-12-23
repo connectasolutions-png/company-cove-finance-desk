@@ -234,6 +234,49 @@ export async function handleRequest(req: Request): Promise<Response> {
         });
       }
 
+      // Etapa 18 — idempotência: reaproveita PIX pendente e ainda válido do mesmo e-mail/plano
+      // (evita cobranças duplicadas quando o visitante abandona o checkout e tenta de novo).
+      const { data: reusable } = await admin
+        .from("cf_plan_purchases")
+        .select(
+          "id,plan_slug,plan_name,billing_type,amount_cents,discount_cents,coupon_code,pix_qr_code,pix_qr_code_base64,pix_ticket_url,pix_expires_at",
+        )
+        .eq("payer_email", email)
+        .eq("plan_slug", slug)
+        .eq("status", "pending")
+        .gt("pix_expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (reusable && reusable.pix_qr_code) {
+        const freshToken = generateToken();
+        const freshHash = await sha256Hex(freshToken);
+        await admin
+          .from("cf_plan_purchases")
+          .update({ access_token_hash: freshHash, updated_at: new Date().toISOString() })
+          .eq("id", reusable.id);
+        return jsonResponse(req, {
+          data: {
+            mode: "checkout",
+            purchase_id: reusable.id,
+            access_token: freshToken,
+            plan_slug: reusable.plan_slug,
+            plan_name: reusable.plan_name,
+            billing_type: reusable.billing_type,
+            amount_cents: reusable.amount_cents,
+            original_amount_cents: priceCents,
+            discount_cents: reusable.discount_cents ?? 0,
+            coupon_code: reusable.coupon_code ?? "",
+            pix_qr_code: reusable.pix_qr_code,
+            pix_qr_code_base64: reusable.pix_qr_code_base64 ?? "",
+            pix_ticket_url: reusable.pix_ticket_url ?? "",
+            pix_expires_at: reusable.pix_expires_at,
+            reused: true,
+          },
+          error: null,
+        });
+      }
+
       const creds = await loadPlatformMercadoPagoCredentials(admin);
       if (!creds) {
         throw new ResponseError(

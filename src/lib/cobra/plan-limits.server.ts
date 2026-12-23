@@ -11,6 +11,7 @@ export interface PlanLimits {
   chargeLimit: number | null;
   messageLimit: number | null;
   trialEndsAt: string | null;
+  endsAt: string | null;
 }
 
 const PLAN_DEFAULTS: Record<
@@ -120,6 +121,7 @@ export async function loadWorkspacePlanLimits(
         ? (plan.monthly_message_limit as number | null)
         : fallback.messageLimit,
     trialEndsAt,
+    endsAt: data?.ends_at ? String(data.ends_at) : null,
   };
 }
 
@@ -139,6 +141,18 @@ export async function assertWithinLimit(
   if (limits.status === "trial" && limits.trialEndsAt && new Date(limits.trialEndsAt) < new Date()) {
     throw new ResponseError(
       "Seu período de teste gratuito de 7 dias terminou. Assine um plano para continuar.",
+      402,
+    );
+  }
+  // Etapa 18 — assinatura mensal ativa com período vencido (inadimplência) bloqueia novas operações.
+  if (
+    limits.status === "active" &&
+    limits.billingType === "monthly" &&
+    limits.endsAt &&
+    new Date(limits.endsAt) < new Date()
+  ) {
+    throw new ResponseError(
+      "Sua assinatura mensal venceu. Renove o plano para continuar usando o Connect Finance.",
       402,
     );
   }

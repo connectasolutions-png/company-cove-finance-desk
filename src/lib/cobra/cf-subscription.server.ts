@@ -35,7 +35,7 @@ async function buildSubscriptionSummary(
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
-  const [clients, charges, messages, members, payments, sub] = await Promise.all([
+  const [clients, charges, messages, members, payments, sub, purchases] = await Promise.all([
     admin.from("cf_clients").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
     admin
       .from("cf_charges")
@@ -65,6 +65,12 @@ async function buildSubscriptionSummary(
       .select("id,status,starts_at,ends_at,next_due_at,cancelled_at,billing_type,price_cents,updated_at")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
+    admin
+      .from("cf_plan_purchases")
+      .select("id,plan_slug,plan_name,billing_type,amount_cents,status,paid_at,claimed_at,created_at")
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(30),
   ]);
   return {
     plan: limits,
@@ -76,6 +82,7 @@ async function buildSubscriptionSummary(
       members: members.count ?? 0,
     },
     payments: payments.data ?? [],
+    purchases: purchases.data ?? [],
   };
 }
 
@@ -153,56 +160,139 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: summary, error: null });
     }
 
-    // POST ?action=claim — vincula à empresa recém-criada uma compra pública já paga
+    // POST ?action=claim — vincula à empresa do usuário uma compra pública já paga
     if (req.method === "POST" && action === "claim") {
       assertAdminRole(auth);
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-      const purchaseId = String(body.purchase_id ?? "").trim();
+      const purchaseIdInput = String(body.purchase_id ?? "").trim();
       const accessToken = String(body.access_token ?? "").trim();
-      if (!purchaseId || !accessToken) {
-        throw new ResponseError("Compra não informada.", 400);
+      const requestedWorkspaceId = String(body.workspace_id ?? "").trim();
+      const { normalizeEmail } = await import("./commercial.server");
+      let purchaseId = purchaseIdInput;
+      // Etapa 18 — recupera compra paga e não vinculada pelo e-mail autenticado
+      // (cobre o caso de o visitante ter abandonado o checkout após pagar).
+      if (!purchaseId) {
+        const { data: orphan } = await admin
+          .from("cf_plan_purchases")
+          .select("id")
+          .eq("payer_email", normalizeEmail(auth.email))
+          .eq("status", "approved")
+          .is("workspace_id", null)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!orphan?.id) {
+          throw new ResponseError("Nenhuma compra pendente de ativação para este e-mail.", 404);
+        }
+        purchaseId = String(orphan.id);
       }
+
+      // Etapa 18 — usuário com mais de uma empresa precisa escolher explicitamente o destino.
+      const { data: memberships } = await admin
+        .from("cf_workspace_members")
+        .select("workspace_id, role, status, cf_workspaces(name)")
+        .eq("user_id", auth.userId)
+        .eq("status", "active")
+        .order("created_at", { ascending: true });
+      const adminMemberships = (memberships ?? []).filter(
+        (m) => m.role === "owner" || m.role === "admin",
+      );
+      let targetWorkspaceId = auth.workspaceId;
+      if (requestedWorkspaceId) {
+        const allowed = adminMemberships.some((m) => String(m.workspace_id) === requestedWorkspaceId);
+        if (!allowed) {
+          throw new ResponseError("Você não tem permissão de administrador nesta empresa.", 403);
+        }
+        targetWorkspaceId = requestedWorkspaceId;
+      } else if (adminMemberships.length > 1) {
+        return jsonResponse(
+          req,
+          {
+            data: {
+              requires_workspace_selection: true,
+              purchase_id: purchaseId,
+              workspaces: adminMemberships.map((m) => ({
+                id: String(m.workspace_id),
+                name: String(
+                  (m.cf_workspaces as { name?: string } | null)?.name ?? "Minha empresa",
+                ),
+                role: String(m.role),
+              })),
+            },
+            error: "Selecione a empresa que receberá o plano contratado.",
+          },
+          409,
+        );
+      }
+
       const { sha256Hex } = await import("./crypto.server");
-      const tokenHash = await sha256Hex(accessToken);
+      const tokenHash = accessToken ? await sha256Hex(accessToken) : "";
       const { data: purchase } = await admin
         .from("cf_plan_purchases")
-        .select("id,plan_id,plan_slug,plan_name,billing_type,amount_cents,status,workspace_id,access_token_hash")
+        .select(
+          "id,plan_id,plan_slug,plan_name,billing_type,amount_cents,status,workspace_id,access_token_hash,payer_email,mp_payment_id,mp_external_reference,claimed_at",
+        )
         .eq("id", purchaseId)
         .maybeSingle();
-      if (!purchase || String(purchase.access_token_hash ?? "") !== tokenHash) {
+      if (!purchase) throw new ResponseError("Compra não encontrada.", 404);
+      const tokenOk = Boolean(tokenHash) && String(purchase.access_token_hash ?? "") === tokenHash;
+      // Compra paga e ainda não vinculada pode ser reivindicada pelo e-mail autenticado (e-mail já confirmado no login).
+      const emailOk =
+        !purchase.workspace_id &&
+        normalizeEmail(purchase.payer_email) === normalizeEmail(auth.email);
+      if (!tokenOk && !emailOk) {
         throw new ResponseError("Compra não encontrada.", 404);
       }
       if (purchase.status !== "approved") {
         throw new ResponseError("O pagamento desta compra ainda não foi confirmado.", 402);
       }
-      if (purchase.workspace_id && String(purchase.workspace_id) !== auth.workspaceId) {
-        throw new ResponseError("Esta compra já foi vinculada a outra empresa.", 409);
+      // Idempotência: compra já vinculada à mesma empresa não reaplica o plano nem reinicia o período.
+      if (purchase.workspace_id) {
+        if (String(purchase.workspace_id) !== targetWorkspaceId) {
+          throw new ResponseError("Esta compra já foi vinculada a outra empresa.", 409);
+        }
+        const summary = await buildSubscriptionSummary(admin, targetWorkspaceId);
+        return jsonResponse(req, { data: summary, error: null });
       }
+
       const now = new Date();
       const isLifetime = String(purchase.billing_type ?? "") === "lifetime";
       const isTrial = String(purchase.billing_type ?? "") === "trial";
+      const { logSubscriptionEvent, planRank } = await import("./commercial.server");
+      const currentLimits = await loadWorkspacePlanLimits(admin, targetWorkspaceId);
+
       // Auditoria Etapa 5: uma compra de teste gratuito não pode rebaixar uma empresa que já tem plano pago ativo.
-      if (isTrial) {
-        const { data: currentSub } = await admin
-          .from("cf_workspace_subscriptions")
-          .select("status, billing_type")
-          .eq("workspace_id", auth.workspaceId)
-          .maybeSingle();
-        if (
-          currentSub &&
-          currentSub.status === "active" &&
-          String(currentSub.billing_type ?? "") !== "trial"
-        ) {
-          throw new ResponseError(
-            "Sua empresa já possui um plano pago ativo. O teste gratuito não pode ser aplicado sobre ele.",
-            409,
-          );
-        }
+      if (isTrial && currentLimits.status === "active" && currentLimits.billingType !== "trial") {
+        throw new ResponseError(
+          "Sua empresa já possui um plano pago ativo. O teste gratuito não pode ser aplicado sobre ele.",
+          409,
+        );
       }
-      const nextDue = isLifetime ? null : new Date(now.getTime() + (isTrial ? 7 : 30) * 86400000).toISOString();
+      // Etapa 18 — Vitalício é definitivo e compra de plano inferior não rebaixa plano pago ativo.
+      if (currentLimits.status === "active" && currentLimits.billingType === "lifetime" && !isLifetime) {
+        throw new ResponseError(
+          "Sua empresa já possui o plano Vitalício, que é definitivo e não precisa de nova contratação.",
+          409,
+        );
+      }
+      if (
+        !isTrial &&
+        !isLifetime &&
+        currentLimits.status === "active" &&
+        planRank(currentLimits.planSlug) > planRank(String(purchase.plan_slug ?? ""))
+      ) {
+        throw new ResponseError(
+          "Sua empresa já possui um plano superior ativo. Escolha um plano igual ou superior para continuar.",
+          409,
+        );
+      }
+
+      const nextDue = isLifetime
+        ? null
+        : new Date(now.getTime() + (isTrial ? 7 : 30) * 86400000).toISOString();
       const { error: subError } = await admin.from("cf_workspace_subscriptions").upsert(
         {
-          workspace_id: auth.workspaceId,
+          workspace_id: targetWorkspaceId,
           plan_id: purchase.plan_id,
           status: isTrial ? "trial" : "active",
           billing_type: String(purchase.billing_type ?? "monthly"),
@@ -211,6 +301,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           ends_at: nextDue,
           next_due_at: nextDue,
           cancelled_at: null,
+          mp_payment_id: purchase.mp_payment_id ?? null,
+          mp_external_reference: String(purchase.mp_external_reference ?? ""),
           updated_at: now.toISOString(),
         },
         { onConflict: "workspace_id" },
@@ -218,23 +310,44 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (subError) throw new ResponseError("Não foi possível ativar o plano na sua empresa.", 500);
       await admin
         .from("cf_plan_purchases")
-        .update({ workspace_id: auth.workspaceId, claimed_at: now.toISOString(), updated_at: now.toISOString() })
-        .eq("id", purchaseId);
-      const { convertReferral, logSubscriptionEvent } = await import("./commercial.server");
+        .update({
+          workspace_id: targetWorkspaceId,
+          claimed_at: now.toISOString(),
+          updated_at: now.toISOString(),
+        })
+        .eq("id", purchaseId)
+        .is("claimed_at", null);
+      const { convertReferral } = await import("./commercial.server");
       await convertReferral(admin, {
         purchaseId,
-        workspaceId: auth.workspaceId,
+        workspaceId: targetWorkspaceId,
         amountCents: Number(purchase.amount_cents ?? 0),
       }).catch(() => null);
+      const fromRank = planRank(currentLimits.planSlug);
+      const toRank = planRank(String(purchase.plan_slug ?? ""));
+      const eventType = isTrial
+        ? "trial_started"
+        : currentLimits.status === "active" && currentLimits.billingType !== "trial"
+          ? toRank > fromRank
+            ? "upgrade"
+            : toRank < fromRank
+              ? "downgrade"
+              : "renewal"
+          : "purchase";
       await logSubscriptionEvent(admin, {
-        workspaceId: auth.workspaceId,
-        eventType: "purchase",
+        workspaceId: targetWorkspaceId,
+        eventType,
+        fromPlanSlug: currentLimits.planSlug,
         toPlanSlug: String(purchase.plan_slug ?? ""),
         amountCents: Number(purchase.amount_cents ?? 0),
-        metadata: { purchase_id: purchaseId, billing_type: purchase.billing_type },
+        metadata: {
+          purchase_id: purchaseId,
+          billing_type: purchase.billing_type,
+          mp_payment_id: purchase.mp_payment_id ?? "",
+        },
         actorUserId: auth.userId,
       }).catch(() => null);
-      const summary = await buildSubscriptionSummary(admin, auth.workspaceId);
+      const summary = await buildSubscriptionSummary(admin, targetWorkspaceId);
       return jsonResponse(req, { data: summary, error: null });
     }
 
@@ -298,6 +411,62 @@ export async function handleRequest(req: Request): Promise<Response> {
         );
         if (error) throw new ResponseError("Não foi possível iniciar o teste gratuito.", 500);
         return jsonResponse(req, { data: { mode: "trial", trial_ends_at: trialEnds }, error: null });
+      }
+
+      // Etapa 18 — regras de ciclo de assinatura antes de gerar nova cobrança.
+      const { logSubscriptionEvent, planRank } = await import("./commercial.server");
+      const currentLimits = await loadWorkspacePlanLimits(admin, auth.workspaceId);
+      if (currentLimits.status === "active" && currentLimits.billingType === "lifetime") {
+        throw new ResponseError(
+          "Sua empresa já possui o plano Vitalício, que é definitivo e não precisa de nova contratação.",
+          409,
+        );
+      }
+      if (
+        currentLimits.status === "active" &&
+        currentLimits.billingType !== "trial" &&
+        planRank(currentLimits.planSlug) > planRank(slug)
+      ) {
+        throw new ResponseError(
+          "Sua empresa já possui um plano superior ativo. Escolha um plano igual ou superior para continuar.",
+          409,
+        );
+      }
+
+      // Idempotência: reaproveita PIX pendente e ainda válido do mesmo plano (evita cobranças duplicadas).
+      const { data: pendingPayment } = await admin
+        .from("cf_subscription_payments")
+        .select(
+          "id,mp_payment_id,plan_slug,plan_name,billing_type,amount_cents,original_amount_cents,discount_cents,coupon_code,pix_qr_code,pix_qr_code_base64,pix_ticket_url,pix_expires_at",
+        )
+        .eq("workspace_id", auth.workspaceId)
+        .eq("plan_slug", slug)
+        .eq("status", "pending")
+        .gt("pix_expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (pendingPayment && pendingPayment.pix_qr_code) {
+        return jsonResponse(req, {
+          data: {
+            mode: "checkout",
+            payment_id: pendingPayment.id,
+            mp_payment_id: pendingPayment.mp_payment_id,
+            plan_slug: pendingPayment.plan_slug,
+            plan_name: pendingPayment.plan_name,
+            billing_type: pendingPayment.billing_type,
+            amount_cents: pendingPayment.amount_cents,
+            original_amount_cents: pendingPayment.original_amount_cents ?? pendingPayment.amount_cents,
+            discount_cents: pendingPayment.discount_cents ?? 0,
+            coupon_code: pendingPayment.coupon_code ?? "",
+            pix_qr_code: pendingPayment.pix_qr_code,
+            pix_qr_code_base64: pendingPayment.pix_qr_code_base64 ?? "",
+            pix_ticket_url: pendingPayment.pix_ticket_url ?? "",
+            pix_expires_at: pendingPayment.pix_expires_at,
+            reused: true,
+          },
+          error: null,
+        });
       }
 
       const creds = await loadPlatformMercadoPagoCredentials(admin);
@@ -391,8 +560,6 @@ export async function handleRequest(req: Request): Promise<Response> {
         .eq("id", paymentRow.id);
 
       // Histórico comercial: classifica compra, upgrade ou downgrade em relação ao plano atual.
-      const { logSubscriptionEvent, planRank } = await import("./commercial.server");
-      const currentLimits = await loadWorkspacePlanLimits(admin, auth.workspaceId);
       const currentRank = planRank(currentLimits.planSlug);
       const nextRank = planRank(slug);
       const eventType =

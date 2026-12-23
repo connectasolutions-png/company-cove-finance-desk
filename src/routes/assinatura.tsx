@@ -234,6 +234,46 @@ function SubscriptionPage() {
               </div>
             )}
           </section>
+
+          <section className="cf-card p-6 space-y-3">
+            <h2 className="font-display text-xl font-bold">Histórico de compras de plano</h2>
+            {(data.purchases ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma compra de plano registrada para esta empresa.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-muted-foreground">
+                      <th className="py-2 pr-3">Data</th>
+                      <th className="py-2 pr-3">Plano</th>
+                      <th className="py-2 pr-3">Valor</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3">Ativação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.purchases ?? []).map((buy) => (
+                      <tr key={buy.id} className="border-t" style={{ borderColor: "var(--line)" }}>
+                        <td className="py-2 pr-3">{formatDate(buy.created_at)}</td>
+                        <td className="py-2 pr-3">{buy.plan_name}</td>
+                        <td className="py-2 pr-3">{formatCurrencyBRL(buy.amount_cents)}</td>
+                        <td className="py-2 pr-3">{STATUS_LABEL[buy.status] ?? buy.status}</td>
+                        <td className="py-2 pr-3">
+                          {buy.claimed_at
+                            ? formatDate(buy.claimed_at)
+                            : buy.status === "approved"
+                              ? "Aguardando vínculo"
+                              : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

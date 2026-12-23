@@ -13,6 +13,7 @@ export interface PublicCheckoutResult {
   pix_qr_code_base64?: string;
   pix_ticket_url?: string;
   pix_expires_at?: string;
+  reused?: boolean;
 }
 
 export interface CouponCheckResult {

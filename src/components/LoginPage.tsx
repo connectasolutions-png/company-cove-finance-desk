@@ -44,6 +44,24 @@ export const LoginPage: React.FC = () => {
       ?.scrollIntoView({ behavior: isReducedMotion() ? "instant" : "smooth", block: "center" });
   };
 
+  // Etapa 18 — após a compra pública, o cadastro reaproveita o e-mail informado no checkout.
+  const openSignupFromPurchase = (pending: { plan_name?: string; billing_type?: string } | null) => {
+    setPurchasePlan(null);
+    setMode("signup");
+    setError(null);
+    if (pending?.plan_name) {
+      setInfoMessage(
+        pending.billing_type === "trial"
+          ? `Teste gratuito do plano ${pending.plan_name} liberado. Crie sua conta com o mesmo e-mail para ativar.`
+          : `Pagamento do plano ${pending.plan_name} confirmado. Crie sua conta com o mesmo e-mail para ativar o plano.`,
+      );
+    }
+    trackEvent("signup_started");
+    document
+      .getElementById("acesso")
+      ?.scrollIntoView({ behavior: isReducedMotion() ? "instant" : "smooth", block: "center" });
+  };
+
   useLayoutEffect(() => {
     if (isReducedMotion() || !containerRef.current) return;
     const ctx = gsap.context(() => {
@@ -664,10 +682,7 @@ export const LoginPage: React.FC = () => {
         open={Boolean(purchasePlan)}
         planSlug={purchasePlan}
         onClose={() => setPurchasePlan(null)}
-        onProceedToSignup={() => {
-          setPurchasePlan(null);
-          openAccess("signup");
-        }}
+        onProceedToSignup={(pending) => openSignupFromPurchase(pending)}
       />
     </div>
   );
