@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, HandCoins, Plus, X } from "lucide-react";
+import { Check, CheckCheck, HandCoins, History, Plus, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { advancedApi, type NegotiationRow, type OverdueCharge } from "@/services/advanced";
+import {
+  advancedApi,
+  type NegotiationProposalRow,
+  type NegotiationRow,
+  type OverdueCharge,
+} from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
 import { Modal } from "@/components/Modal";
 import { useMemberAccess } from "@/hooks/useMemberAccess";
@@ -50,6 +55,20 @@ function NegotiationsPage() {
   } | null>(null);
   const [rejecting, setRejecting] = useState<NegotiationRow | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [proposalsFor, setProposalsFor] = useState<string | null>(null);
+  const [proposals, setProposals] = useState<NegotiationProposalRow[]>([]);
+  const [accepting, setAccepting] = useState<NegotiationRow | null>(null);
+  const [acceptName, setAcceptName] = useState("");
+  const [acceptChannel, setAcceptChannel] = useState("whatsapp");
+  const [acceptNote, setAcceptNote] = useState("");
+  const [newVersionFor, setNewVersionFor] = useState<NegotiationRow | null>(null);
+  const [newDiscount, setNewDiscount] = useState("0");
+  const [newInstallments, setNewInstallments] = useState("1");
+  const [newFirstDue, setNewFirstDue] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    return d.toISOString().slice(0, 10);
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -143,6 +162,77 @@ function NegotiationsPage() {
       await load();
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao rejeitar.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadProposals(negotiationId: string) {
+    if (proposalsFor === negotiationId) {
+      setProposalsFor(null);
+      setProposals([]);
+      return;
+    }
+    try {
+      const rows = await advancedApi.negotiations.proposals(negotiationId);
+      setProposals(rows);
+      setProposalsFor(negotiationId);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao carregar propostas.", "bad");
+    }
+  }
+
+  async function decideProposal(proposalId: string, decision: "approve" | "reject") {
+    setBusy(true);
+    try {
+      await advancedApi.negotiations.decideProposal(proposalId, decision);
+      notify(decision === "approve" ? "Proposta aprovada." : "Proposta rejeitada.", "good");
+      if (proposalsFor) setProposals(await advancedApi.negotiations.proposals(proposalsFor));
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao decidir proposta.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitNewVersion() {
+    if (!newVersionFor) return;
+    setBusy(true);
+    try {
+      await advancedApi.negotiations.propose({
+        negotiation_id: newVersionFor.id,
+        discount_pct: Number(newDiscount.replace(",", ".")) || 0,
+        installments: Number(newInstallments) || 1,
+        first_due_date: newFirstDue,
+      });
+      notify("Nova versão da proposta registrada. Ela precisa de nova aprovação.", "good");
+      setNewVersionFor(null);
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao registrar nova proposta.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function registerAcceptance() {
+    if (!accepting) return;
+    setBusy(true);
+    try {
+      await advancedApi.negotiations.accept({
+        negotiation_id: accepting.id,
+        accepted_by_name: acceptName,
+        channel: acceptChannel,
+        note: acceptNote,
+      });
+      notify("Aceite do acordo registrado no histórico.", "good");
+      setAccepting(null);
+      setAcceptName("");
+      setAcceptNote("");
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao registrar aceite.", "bad");
     } finally {
       setBusy(false);
     }
@@ -298,6 +388,93 @@ function NegotiationsPage() {
                         )}
                       </div>
                     ) : null}
+
+                    {n.accepted_at ? (
+                      <p className="text-[11px]" style={{ color: "var(--good)" }}>
+                        Aceite registrado em {formatDateBR(String(n.accepted_at).slice(0, 10))}
+                        {n.accepted_by_name ? ` por ${n.accepted_by_name}` : ""}
+                        {n.acceptance_channel ? ` · canal ${n.acceptance_channel}` : ""}
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void loadProposals(n.id)}
+                        className="cf-btn-secondary px-2.5 py-1 text-[11px] inline-flex items-center gap-1"
+                      >
+                        <History className="w-3 h-3" />
+                        {proposalsFor === n.id ? "Ocultar propostas" : "Histórico de propostas"}
+                      </button>
+                      {n.status === "pending_approval" || n.status === "approved" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewVersionFor(n);
+                            setNewDiscount(String(Number(n.discount_pct ?? 0)));
+                            setNewInstallments(String(Number(n.installments ?? 1)));
+                            setNewFirstDue(String(n.first_due_date ?? "").slice(0, 10));
+                          }}
+                          className="cf-btn-secondary px-2.5 py-1 text-[11px] inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Nova versão
+                        </button>
+                      ) : null}
+                      {n.status === "approved" && !n.accepted_at ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccepting(n);
+                            setAcceptName("");
+                            setAcceptNote("");
+                            setAcceptChannel("whatsapp");
+                          }}
+                          className="cf-btn-primary px-2.5 py-1 text-[11px] inline-flex items-center gap-1"
+                        >
+                          <CheckCheck className="w-3 h-3" />
+                          Registrar aceite
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {proposalsFor === n.id ? (
+                      <div className="rounded-lg border p-2 space-y-1.5" style={{ borderColor: "var(--line)" }}>
+                        {proposals.length === 0 ? (
+                          <p style={{ color: "var(--ink-3)" }}>Nenhuma proposta versionada para esta negociação.</p>
+                        ) : (
+                          proposals.map((p) => (
+                            <div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                v{p.version} · {Number(p.discount_pct).toFixed(1)}% desc. · {p.installments}x de{" "}
+                                {formatCurrencyBRL(p.installment_cents)} · total{" "}
+                                {formatCurrencyBRL(p.negotiated_total_cents)} · {p.status}
+                              </span>
+                              {p.status === "pending" && can("charges", "approve") ? (
+                                <span className="flex gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void decideProposal(p.id, "approve")}
+                                    className="cf-btn-primary px-2 py-0.5 text-[11px]"
+                                  >
+                                    Aprovar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void decideProposal(p.id, "reject")}
+                                    className="cf-btn-secondary px-2 py-0.5 text-[11px]"
+                                  >
+                                    Rejeitar
+                                  </button>
+                                </span>
+                              ) : null}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ) : null}
                   </article>
                 ))}
               </div>
@@ -401,6 +578,118 @@ function NegotiationsPage() {
             </p>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(newVersionFor)}
+        onClose={() => setNewVersionFor(null)}
+        title="Nova versão da proposta"
+        subtitle={newVersionFor ? `Negociação de ${formatCurrencyBRL(newVersionFor.open_amount_cents)} em aberto` : undefined}
+      >
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="block space-y-1">
+              <span style={{ color: "var(--ink-2)" }}>Desconto (%)</span>
+              <input
+                value={newDiscount}
+                onChange={(e) => setNewDiscount(e.target.value)}
+                inputMode="decimal"
+                className="cf-input w-full px-3 py-2"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span style={{ color: "var(--ink-2)" }}>Parcelas</span>
+              <input
+                value={newInstallments}
+                onChange={(e) => setNewInstallments(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric"
+                className="cf-input w-full px-3 py-2"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span style={{ color: "var(--ink-2)" }}>1º vencimento</span>
+              <input
+                type="date"
+                value={newFirstDue}
+                onChange={(e) => setNewFirstDue(e.target.value)}
+                className="cf-input w-full px-3 py-2"
+              />
+            </label>
+          </div>
+          <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+            A nova versão substitui a proposta anterior, mantém os valores originais da cobrança e exige nova
+            aprovação de um perfil autorizado.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setNewVersionFor(null)} className="cf-btn-secondary px-4 py-2 text-xs">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void submitNewVersion()}
+              className="cf-btn-primary px-4 py-2 text-xs disabled:opacity-60"
+            >
+              Registrar nova versão
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(accepting)}
+        onClose={() => setAccepting(null)}
+        title="Registrar aceite do acordo"
+        subtitle={accepting ? `${accepting.installments}x de ${formatCurrencyBRL(accepting.installment_cents)}` : undefined}
+      >
+        <div className="space-y-3 text-xs">
+          <label className="block space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Quem aceitou</span>
+            <input
+              value={acceptName}
+              onChange={(e) => setAcceptName(e.target.value)}
+              maxLength={120}
+              placeholder="Nome de quem confirmou o acordo"
+              className="cf-input w-full px-3 py-2"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Canal do aceite</span>
+            <select
+              value={acceptChannel}
+              onChange={(e) => setAcceptChannel(e.target.value)}
+              className="cf-input w-full px-3 py-2"
+            >
+              <option value="whatsapp">WhatsApp</option>
+              <option value="telefone">Telefone</option>
+              <option value="email">E-mail</option>
+              <option value="presencial">Presencial</option>
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Observação do aceite</span>
+            <textarea
+              value={acceptNote}
+              onChange={(e) => setAcceptNote(e.target.value)}
+              rows={3}
+              maxLength={400}
+              className="cf-input w-full px-3 py-2"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setAccepting(null)} className="cf-btn-secondary px-4 py-2 text-xs">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void registerAcceptance()}
+              className="cf-btn-primary px-4 py-2 text-xs disabled:opacity-60"
+            >
+              Confirmar aceite
+            </button>
+          </div>
+        </div>
       </Modal>
 
       <Modal open={Boolean(rejecting)} onClose={() => setRejecting(null)} title="Rejeitar proposta">

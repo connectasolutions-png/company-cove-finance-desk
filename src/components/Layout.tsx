@@ -31,6 +31,7 @@ import {
   Webhook,
   Sparkles,
   Target,
+  Megaphone,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
@@ -97,6 +98,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Recuperação de Inadimplência",
     shortLabel: "Acordos",
     icon: HandCoins,
+  },
+  {
+    to: "/recuperacao",
+    id: "recuperacao",
+    label: "Automação Inteligente",
+    shortLabel: "Automação",
+    icon: Megaphone,
   },
   {
     to: "/despesas",
@@ -178,6 +186,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/financeiro": "Financeiro · Entradas e Saídas",
   "/conciliacao": "Conciliação Financeira",
   "/acordos": "Recuperação de Inadimplência",
+  "/recuperacao": "Automação Inteligente e Recuperação Financeira",
   "/despesas": "Contas a Pagar",
   "/relatorios": "Relatórios, Fluxo de Caixa e DRE Gerencial",
   "/inteligencia": "Inteligência Artificial Consultiva",
@@ -218,6 +227,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     financeiro: "finance",
     conciliacao: "finance",
     acordos: "charges",
+    recuperacao: "charges",
     despesas: "finance",
     relatorios: "reports",
     inteligencia: "ai",

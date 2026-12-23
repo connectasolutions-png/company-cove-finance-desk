@@ -233,6 +233,22 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
       negotiated_total_cents: sim.negotiated_total_cents,
       schedule: sim.schedule,
     });
+    // Fase 8: histórico versionado de propostas (desconto sempre sujeito à aprovação).
+    await admin.from("cf_negotiation_proposals").insert({
+      workspace_id: auth.workspaceId,
+      negotiation_id: String(created.id),
+      version: 1,
+      discount_pct: sim.discount_pct,
+      discount_cents: sim.discount_cents,
+      installments: sim.installments,
+      installment_cents: sim.installment_cents,
+      negotiated_total_cents: sim.negotiated_total_cents,
+      first_due_date: sim.first_due_date,
+      last_due_date: sim.last_due_date,
+      status: "pending",
+      requires_approval: sim.discount_pct > 0 || sim.installments > 1,
+      created_by: auth.userId,
+    });
     return jsonResponse(req, { data: { negotiation: created, schedule: sim.schedule }, error: null }, 201);
   }
 
@@ -255,6 +271,7 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
         status: "approved",
         approved_by: auth.userId,
         approved_at: new Date().toISOString(),
+        approved_role: ctx.access.jobRole,
         updated_at: new Date().toISOString(),
       })
       .eq("id", negotiationId)
@@ -262,6 +279,17 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
       .select("*")
       .single();
     if (error || !updated) throw new ResponseError("Erro ao aprovar acordo.", 500);
+    await admin
+      .from("cf_negotiation_proposals")
+      .update({
+        status: "approved",
+        decided_by: auth.userId,
+        decided_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("negotiation_id", negotiationId)
+      .eq("workspace_id", auth.workspaceId)
+      .eq("status", "pending");
 
     // Gera as parcelas como cobranças pendentes (não confirma pagamento nem envia mensagens)
     const schedule: Array<{ number: number; due_date: string; amount_cents: number }> = [];
@@ -355,6 +383,180 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
     if (error || !updated) throw new ResponseError("Negociação não encontrada ou já finalizada.", 404);
     await logHistory(ctx, negotiationId, "cancelled", {});
     return jsonResponse(req, { data: updated, error: null });
+  }
+
+  // ── Fase 8: histórico de propostas, nova versão, decisão e registro de aceite ──
+  if (req.method === "GET" && action === "proposals") {
+    assertCan(ctx.access, "charges", "view");
+    const negotiationId = String(url.searchParams.get("negotiation_id") ?? id ?? "").trim();
+    if (!negotiationId) throw new ResponseError("Informe a negociação.", 400);
+    const { data } = await admin
+      .from("cf_negotiation_proposals")
+      .select("*")
+      .eq("workspace_id", auth.workspaceId)
+      .eq("negotiation_id", negotiationId)
+      .order("version", { ascending: false })
+      .limit(50);
+    return jsonResponse(req, { data: data ?? [], error: null });
+  }
+
+  if (req.method === "POST" && action === "propose") {
+    assertCan(ctx.access, "charges", "edit");
+    const negotiationId = String(body.negotiation_id ?? id ?? "").trim();
+    const { data: neg } = await admin
+      .from("cf_negotiations")
+      .select("*")
+      .eq("id", negotiationId)
+      .eq("workspace_id", auth.workspaceId)
+      .maybeSingle();
+    if (!neg) throw new ResponseError("Negociação não encontrada.", 404);
+    if (neg.status !== "pending_approval" && neg.status !== "approved") {
+      throw new ResponseError("Negociação finalizada não aceita nova proposta.", 409);
+    }
+    const openCents = Number(neg.open_amount_cents ?? 0);
+    const discountPct = clamp(Number(body.discount_pct ?? neg.discount_pct ?? 0), 0, 100);
+    const installments = clamp(toInt(body.installments, Number(neg.installments ?? 1)), 1, 24);
+    const firstDue = isIsoDate(body.first_due_date)
+      ? body.first_due_date
+      : String(neg.first_due_date ?? todayIso()).slice(0, 10);
+    const sim = simulate({ openCents, discountPct, installments, firstDueDate: firstDue });
+    const { data: last } = await admin
+      .from("cf_negotiation_proposals")
+      .select("version")
+      .eq("workspace_id", auth.workspaceId)
+      .eq("negotiation_id", negotiationId)
+      .order("version", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const version = Number(last?.version ?? 0) + 1;
+    await admin
+      .from("cf_negotiation_proposals")
+      .update({ status: "superseded", updated_at: new Date().toISOString() })
+      .eq("workspace_id", auth.workspaceId)
+      .eq("negotiation_id", negotiationId)
+      .eq("status", "pending");
+    const { data: proposal, error } = await admin
+      .from("cf_negotiation_proposals")
+      .insert({
+        workspace_id: auth.workspaceId,
+        negotiation_id: negotiationId,
+        version,
+        discount_pct: sim.discount_pct,
+        discount_cents: sim.discount_cents,
+        installments: sim.installments,
+        installment_cents: sim.installment_cents,
+        negotiated_total_cents: sim.negotiated_total_cents,
+        first_due_date: sim.first_due_date,
+        last_due_date: sim.last_due_date,
+        status: "pending",
+        requires_approval: sim.discount_pct > 0 || sim.installments > 1,
+        created_by: auth.userId,
+      })
+      .select("*")
+      .single();
+    if (error || !proposal) throw new ResponseError("Erro ao registrar nova proposta.", 500);
+    // A proposta nova volta a negociação para análise: valores originais nunca são alterados.
+    await admin
+      .from("cf_negotiations")
+      .update({
+        status: "pending_approval",
+        discount_pct: sim.discount_pct,
+        discount_cents: sim.discount_cents,
+        negotiated_total_cents: sim.negotiated_total_cents,
+        installments: sim.installments,
+        installment_cents: sim.installment_cents,
+        first_due_date: sim.first_due_date,
+        last_due_date: sim.last_due_date,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", negotiationId)
+      .eq("workspace_id", auth.workspaceId);
+    await logHistory(ctx, negotiationId, "proposal_created", {
+      version,
+      discount_pct: sim.discount_pct,
+      installments: sim.installments,
+      negotiated_total_cents: sim.negotiated_total_cents,
+    });
+    return jsonResponse(req, { data: { proposal, schedule: sim.schedule }, error: null }, 201);
+  }
+
+  if (req.method === "POST" && action === "decide-proposal") {
+    assertCan(ctx.access, "charges", "approve");
+    const proposalId = String(body.proposal_id ?? "").trim();
+    const decision = body.decision === "reject" ? "rejected" : "approved";
+    const note = String(body.note ?? "").slice(0, 400);
+    const { data: proposal } = await admin
+      .from("cf_negotiation_proposals")
+      .select("*")
+      .eq("id", proposalId)
+      .eq("workspace_id", auth.workspaceId)
+      .maybeSingle();
+    if (!proposal) throw new ResponseError("Proposta não encontrada.", 404);
+    if (proposal.status !== "pending") throw new ResponseError("Proposta já decidida.", 409);
+    const nowIso = new Date().toISOString();
+    const { data: updated } = await admin
+      .from("cf_negotiation_proposals")
+      .update({
+        status: decision,
+        decided_by: auth.userId,
+        decided_at: nowIso,
+        decision_note: note,
+        updated_at: nowIso,
+      })
+      .eq("id", proposalId)
+      .eq("workspace_id", auth.workspaceId)
+      .select("*")
+      .single();
+    await logHistory(ctx, String(proposal.negotiation_id), `proposal_${decision}`, {
+      proposal_id: proposalId,
+      version: proposal.version,
+      decided_by: auth.userId,
+      role: ctx.access.jobRole,
+      note,
+    });
+    return jsonResponse(req, { data: { proposal: updated }, error: null });
+  }
+
+  if (req.method === "POST" && action === "accept") {
+    assertCan(ctx.access, "charges", "edit");
+    const negotiationId = String(body.negotiation_id ?? id ?? "").trim();
+    const { data: neg } = await admin
+      .from("cf_negotiations")
+      .select("*")
+      .eq("id", negotiationId)
+      .eq("workspace_id", auth.workspaceId)
+      .maybeSingle();
+    if (!neg) throw new ResponseError("Negociação não encontrada.", 404);
+    if (neg.status !== "approved") {
+      throw new ResponseError("Somente acordo aprovado pode registrar aceite.", 409);
+    }
+    const nowIso = new Date().toISOString();
+    const { data: updated, error } = await admin
+      .from("cf_negotiations")
+      .update({
+        accepted_at: nowIso,
+        accepted_by_name: String(body.accepted_by_name ?? "").slice(0, 120),
+        acceptance_channel: String(body.channel ?? "whatsapp").slice(0, 40),
+        acceptance_note: String(body.note ?? "").slice(0, 400),
+        updated_at: nowIso,
+      })
+      .eq("id", negotiationId)
+      .eq("workspace_id", auth.workspaceId)
+      .select("*")
+      .single();
+    if (error || !updated) throw new ResponseError("Erro ao registrar aceite.", 500);
+    await admin
+      .from("cf_negotiation_proposals")
+      .update({ status: "accepted", updated_at: nowIso })
+      .eq("workspace_id", auth.workspaceId)
+      .eq("negotiation_id", negotiationId)
+      .eq("status", "approved");
+    await logHistory(ctx, negotiationId, "accepted", {
+      accepted_by_name: String(body.accepted_by_name ?? "").slice(0, 120),
+      channel: String(body.channel ?? "whatsapp").slice(0, 40),
+      note: String(body.note ?? "").slice(0, 400),
+    });
+    return jsonResponse(req, { data: { negotiation: updated }, error: null });
   }
 
   return jsonResponse(req, { data: null, error: "Ação de negociação não encontrada." }, 404);

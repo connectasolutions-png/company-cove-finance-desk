@@ -3,6 +3,7 @@ import { dispatchEvolutionMessage, loadEvolutionCredentials } from "./evolution.
 import { ensurePortalLink } from "./portal.server";
 import { loadTemplate, renderMessageTemplate } from "./templates.server";
 import { formatCurrencyBRL, formatDateBR } from "./validators.server";
+import { evaluateScheduledSendGuard } from "./advanced/automation/guard.server";
 
 export const DEFAULT_RULES = [
   { name: "3 dias antes do vencimento", offset_days: -3, send_time: "09:00", template_key: "before_due", sort_order: 1 },
@@ -162,6 +163,7 @@ export async function processDueScheduledMessages(params: {
   limit?: number;
 }): Promise<ProcessResult> {
   const { admin, workspaceId } = params;
+  const startedAt = Date.now();
   const { data: ws } = await admin
     .from("cf_workspaces")
     .select("name, auto_send_enabled, portal_base_url")
@@ -170,6 +172,16 @@ export async function processDueScheduledMessages(params: {
   const autoSendEnabled = ws?.auto_send_enabled === true;
   if (!autoSendEnabled && !params.force) {
     return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled: false };
+  }
+
+  // Proteção Fase 8: automação pausada pelo responsável não processa a fila.
+  const { data: controlRow } = await admin
+    .from("cf_automation_controls")
+    .select("paused, reason")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (controlRow?.paused === true) {
+    return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled };
   }
 
   const nowIso = new Date().toISOString();
@@ -200,7 +212,7 @@ export async function processDueScheduledMessages(params: {
 
     const { data: charge } = await admin
       .from("cf_charges")
-      .select("*, cf_clients(id, name, phone_sanitized, email)")
+      .select("*, cf_clients(id, name, phone_sanitized, email, whatsapp_opt_out, contact_consent)")
       .eq("id", item.charge_id)
       .eq("workspace_id", workspaceId)
       .maybeSingle();
@@ -215,6 +227,40 @@ export async function processDueScheduledMessages(params: {
     }
 
     const client = (charge.cf_clients ?? {}) as Record<string, unknown>;
+
+    // Proteção Fase 8: consentimento, opt-out, janela de horário, limites de frequência
+    // e revisão humana por segmento antes de qualquer envio.
+    const guard = await evaluateScheduledSendGuard({
+      admin,
+      workspaceId,
+      charge: charge as Record<string, unknown>,
+      client,
+    }).catch(() => null);
+    if (guard && !guard.allowed) {
+      if (guard.action === "reschedule" && guard.nextAllowedAt) {
+        await admin
+          .from("cf_scheduled_messages")
+          .update({
+            scheduled_for: guard.nextAllowedAt,
+            last_error: guard.reasons.join(" ").slice(0, 300),
+            updated_at: nowIso,
+          })
+          .eq("id", item.id);
+        skipped += 1;
+        continue;
+      }
+      await admin
+        .from("cf_scheduled_messages")
+        .update({
+          status: "skipped",
+          last_error: guard.reasons.join(" ").slice(0, 300) || "Envio bloqueado pelas proteções.",
+          updated_at: nowIso,
+        })
+        .eq("id", item.id);
+      skipped += 1;
+      continue;
+    }
+
     const phone = String(client.phone_sanitized ?? "");
     if (!phone || !evoCreds) {
       await admin
@@ -341,6 +387,24 @@ export async function processDueScheduledMessages(params: {
       failed += 1;
     }
   }
+
+  // Monitoramento Fase 8: registra a execução (sem nunca bloquear o processamento).
+  await admin
+    .from("cf_automation_runs")
+    .insert({
+      workspace_id: workspaceId,
+      trigger: params.force ? "cron" : "manual",
+      processed: (due ?? []).length,
+      sent,
+      failed,
+      skipped,
+      duration_ms: Math.max(0, Date.now() - startedAt),
+      details: { auto_send_enabled: autoSendEnabled },
+    })
+    .then(
+      () => undefined,
+      () => undefined,
+    );
 
   return { processed: (due ?? []).length, sent, failed, skipped, autoSendEnabled };
 }

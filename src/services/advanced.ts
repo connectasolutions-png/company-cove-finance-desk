@@ -117,6 +117,11 @@ export interface NegotiationRow {
   rejection_reason: string;
   created_at: string;
   approved_at: string | null;
+  approved_role?: string;
+  accepted_at?: string | null;
+  accepted_by_name?: string;
+  acceptance_channel?: string;
+  acceptance_note?: string;
   cf_charges?: {
     charge_code?: string;
     title?: string;
@@ -124,6 +129,24 @@ export interface NegotiationRow {
     status?: string;
     cf_clients?: { name?: string } | null;
   } | null;
+}
+
+export interface NegotiationProposalRow {
+  id: string;
+  negotiation_id: string;
+  version: number;
+  discount_pct: number;
+  discount_cents: number;
+  installments: number;
+  installment_cents: number;
+  negotiated_total_cents: number;
+  first_due_date: string;
+  last_due_date: string | null;
+  status: "pending" | "approved" | "rejected" | "superseded" | "accepted";
+  requires_approval: boolean;
+  decision_note: string;
+  decided_at: string | null;
+  created_at: string;
 }
 
 export interface OverdueCharge {
@@ -495,6 +518,32 @@ export const advancedApi = {
         query: { action: "cancel" },
         body: { negotiation_id },
       }),
+    proposals: (negotiation_id: string) =>
+      request<NegotiationProposalRow[]>("negotiations", {
+        query: { action: "proposals", negotiation_id },
+      }),
+    propose: (payload: {
+      negotiation_id: string;
+      discount_pct: number;
+      installments: number;
+      first_due_date: string;
+    }) =>
+      request<{ proposal: NegotiationProposalRow; schedule: Array<Record<string, unknown>> }>(
+        "negotiations",
+        { method: "POST", query: { action: "propose" }, body: payload },
+      ),
+    decideProposal: (proposal_id: string, decision: "approve" | "reject", note?: string) =>
+      request<{ proposal: NegotiationProposalRow }>("negotiations", {
+        method: "POST",
+        query: { action: "decide-proposal" },
+        body: { proposal_id, decision, note },
+      }),
+    accept: (payload: { negotiation_id: string; accepted_by_name?: string; channel?: string; note?: string }) =>
+      request<{ negotiation: NegotiationRow }>("negotiations", {
+        method: "POST",
+        query: { action: "accept" },
+        body: payload,
+      }),
   },
 
   payables: {
@@ -837,7 +886,311 @@ export const advancedApi = {
     report: (kind: string, from: string, to: string) =>
       request<IntelReport>("planning", { query: { section: "reports", kind, from, to } }),
   },
+
+  automation: {
+    overview: () => request<AutomationOverview>("automation", { query: { section: "overview" } }),
+    segments: () => request<AutomationSegmentsPayload>("automation", { query: { section: "segments" } }),
+    ai: () => request<AutomationAiPayload>("automation", { query: { section: "ai" } }),
+    strategies: () =>
+      request<{ strategies: AutomationStrategy[] }>("automation", { query: { section: "strategies" } }),
+    saveStrategy: (payload: Record<string, unknown>, id?: string) =>
+      request<{ strategy: AutomationStrategy }>("automation", {
+        method: id ? "PATCH" : "POST",
+        query: { section: "strategies", id },
+        body: payload,
+      }),
+    disableStrategy: (id: string) =>
+      request<{ disabled: boolean }>("automation", {
+        method: "DELETE",
+        query: { section: "strategies", id },
+      }),
+    campaigns: () =>
+      request<{ campaigns: AutomationCampaign[] }>("automation", { query: { section: "campaigns" } }),
+    createCampaign: (payload: Record<string, unknown>) =>
+      request<{ campaign: AutomationCampaign }>("automation", {
+        method: "POST",
+        query: { section: "campaigns", action: "create" },
+        body: payload,
+      }),
+    submitCampaign: (campaign_id: string) =>
+      request<{ campaign: AutomationCampaign }>("automation", {
+        method: "POST",
+        query: { section: "campaigns", action: "submit" },
+        body: { campaign_id },
+      }),
+    approveCampaign: (campaign_id: string) =>
+      request<{ campaign: AutomationCampaign }>("automation", {
+        method: "POST",
+        query: { section: "campaigns", action: "approve" },
+        body: { campaign_id },
+      }),
+    activateCampaign: (campaign_id: string) =>
+      request<{ campaign: AutomationCampaign; queued: number; skipped: number; scheduled_for: string; note: string }>(
+        "automation",
+        { method: "POST", query: { section: "campaigns", action: "activate" }, body: { campaign_id } },
+      ),
+    campaignAction: (campaign_id: string, action: "pause" | "cancel" | "complete") =>
+      request<{ campaign: AutomationCampaign }>("automation", {
+        method: "POST",
+        query: { section: "campaigns", action },
+        body: { campaign_id },
+      }),
+    deleteCampaign: (id: string) =>
+      request<{ deleted: boolean }>("automation", {
+        method: "DELETE",
+        query: { section: "campaigns", id },
+      }),
+    recovery: (status?: string, kind?: string) =>
+      request<AutomationRecoveryPayload>("automation", {
+        query: { section: "recovery", status, kind },
+      }),
+    scanRecovery: () =>
+      request<{ detected: number; created: number; updated: number }>("automation", {
+        method: "POST",
+        query: { section: "recovery", action: "scan" },
+        body: {},
+      }),
+    reprocessRecovery: (event_id: string) =>
+      request<Record<string, unknown>>("automation", {
+        method: "POST",
+        query: { section: "recovery", action: "reprocess" },
+        body: { event_id },
+      }),
+    resolveRecovery: (event_id: string, action: "resolve" | "ignore", note?: string) =>
+      request<{ event: Record<string, unknown> }>("automation", {
+        method: "POST",
+        query: { section: "recovery", action },
+        body: { event_id, note },
+      }),
+    monitor: () => request<AutomationMonitorPayload>("automation", { query: { section: "monitor" } }),
+    pauseAutomation: (reason: string) =>
+      request<{ control: AutomationControl }>("automation", {
+        method: "POST",
+        query: { section: "monitor", action: "pause" },
+        body: { reason },
+      }),
+    resumeAutomation: () =>
+      request<{ control: AutomationControl }>("automation", {
+        method: "POST",
+        query: { section: "monitor", action: "resume" },
+        body: {},
+      }),
+    retryFailed: () =>
+      request<{ requeued: number }>("automation", {
+        method: "POST",
+        query: { section: "monitor", action: "retry-failed" },
+        body: {},
+      }),
+    cancelPending: (charge_id: string) =>
+      request<{ cancelled: number }>("automation", {
+        method: "POST",
+        query: { section: "monitor", action: "cancel-pending" },
+        body: { charge_id },
+      }),
+  },
 };
+
+// ── Tipos da Fase 8 (Automação inteligente e recuperação) ────────────────────
+export type AutomationSegmentKey =
+  | "pontual"
+  | "ocasionais"
+  | "recorrentes"
+  | "divida_elevada"
+  | "sem_historico";
+
+export interface AutomationStrategy {
+  segment_key: AutomationSegmentKey;
+  name: string;
+  description: string;
+  channels: string[];
+  allowed_days: number[];
+  allowed_start: string;
+  allowed_end: string;
+  min_interval_hours: number;
+  max_contacts_per_charge: number;
+  max_contacts_per_week: number;
+  template_sequence: string[];
+  requires_human_review: boolean;
+  is_active: boolean;
+  id?: string;
+}
+
+export interface AutomationSegmentRow {
+  client_id: string;
+  client_name: string;
+  segment: AutomationSegmentKey;
+  segment_label: string;
+  charges_total: number;
+  paid_on_time: number;
+  paid_late: number;
+  overdue_count: number;
+  overdue_cents: number;
+  open_cents: number;
+  billed_cents: number;
+  late_rate_pct: number;
+  avg_delay_days: number;
+  max_delay_days: number;
+  relationship_days: number;
+  relationship_months: number;
+  recurrence: string;
+  recurrence_label: string;
+  active_contracts: number;
+  risk_level: "low" | "attention" | "high";
+  risk_score: number;
+  priority_score: number;
+  explanation: string[];
+}
+
+export interface AutomationSegmentSummaryRow {
+  segment: AutomationSegmentKey;
+  label: string;
+  clients: number;
+  overdue_cents: number;
+}
+
+export interface AutomationSegmentsPayload {
+  today: string;
+  summary: AutomationSegmentSummaryRow[];
+  segments: AutomationSegmentRow[];
+  strategies: AutomationStrategy[];
+}
+
+export interface AutomationRecommendation {
+  client_id: string;
+  client_name: string;
+  segment: AutomationSegmentKey;
+  segment_label: string;
+  priority_score: number;
+  priority_label: string;
+  needs_attention: boolean;
+  attention_reasons: string[];
+  recovery_potential: "alta" | "media" | "baixa" | "indefinida";
+  recovery_potential_label: string;
+  recovery_probability_pct: number | null;
+  best_contact: { weekday: string; window: string; basis: string };
+  strategy: {
+    segment: AutomationSegmentKey;
+    name: string;
+    channels: string[];
+    template_sequence: string[];
+    requires_human_review: boolean;
+    rationale: string;
+  };
+  negotiation_priority: number;
+  explanation: string[];
+  disclaimer: string;
+}
+
+export interface AutomationAiPayload {
+  today: string;
+  summary: {
+    clients: number;
+    needs_attention: number;
+    high_potential: number;
+    medium_potential: number;
+    low_potential: number;
+    undefined_potential: number;
+    generated_for: string;
+  };
+  recommendations: AutomationRecommendation[];
+  disclaimer: string;
+}
+
+export interface AutomationControl {
+  paused: boolean;
+  reason: string;
+  paused_by: string | null;
+  paused_at: string | null;
+  resumed_by: string | null;
+  resumed_at: string | null;
+}
+
+export interface AutomationOverview {
+  today: string;
+  control: AutomationControl;
+  segment_summary: AutomationSegmentSummaryRow[];
+  recovery_summary: AutomationAiPayload["summary"];
+  strategies: AutomationStrategy[];
+  top_recommendations: AutomationRecommendation[];
+}
+
+export interface AutomationCampaign {
+  id: string;
+  name: string;
+  objective: string;
+  segment_key: AutomationSegmentKey;
+  strategy_id: string | null;
+  template_key: string;
+  channel: string;
+  period_start: string;
+  period_end: string;
+  max_contacts: number;
+  status: string;
+  notes: string;
+  submitted_at: string | null;
+  approved_at: string | null;
+  activated_at: string | null;
+  paused_at: string | null;
+  created_at: string;
+  metrics?: { total: number; queued: number; sent: number; skipped: number; failed: number; cancelled: number } | null;
+}
+
+export interface AutomationRecoveryEvent {
+  id: string;
+  kind: string;
+  charge_id: string | null;
+  client_id: string | null;
+  transaction_id: string | null;
+  delivery_id: string | null;
+  dedupe_key: string;
+  status: string;
+  attempts: number;
+  last_error: string;
+  resolution_note: string;
+  payload: Record<string, unknown>;
+  last_checked_at: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface AutomationRecoveryPayload {
+  events: AutomationRecoveryEvent[];
+  counts: Record<string, number>;
+}
+
+export interface AutomationMonitorPayload {
+  today: string;
+  control: AutomationControl;
+  summary: {
+    scheduled_total: number;
+    pending: number;
+    overdue_pending: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+    attempts_total: number;
+    messages_sent: number;
+    messages_failed: number;
+    messages_queued: number;
+    duplicate_events: number;
+    last_run_at: string | null;
+    next_run_at: string | null;
+  };
+  duplicates: Array<{ key: string; count: number }>;
+  scheduled: Array<Record<string, unknown>>;
+  runs: Array<Record<string, unknown>>;
+  campaigns: Array<{
+    campaign_id: string;
+    name: string;
+    status: string;
+    total: number;
+    queued: number;
+    sent: number;
+    skipped: number;
+    failed: number;
+  }>;
+  failures: Array<Record<string, unknown>>;
+}
 
 // ── Tipos da Fase 6 (Inteligência Financeira) ────────────────────────────────
 export interface IntelAnalytics {
