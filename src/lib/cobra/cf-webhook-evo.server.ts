@@ -212,6 +212,22 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+
+    // Etapa 36 — monitoramento de webhooks recebidos (Central de Saúde).
+    const { recordInboundWebhook } = await import("./advanced/webhook-inbound.server");
+    const evoEventId = String(
+      ((payload.data as Record<string, unknown> | undefined)?.key as Record<string, unknown> | undefined)?.id ??
+        payload.id ??
+        "",
+    ).slice(0, 160);
+    await recordInboundWebhook(admin, {
+      workspaceId: String(workspace.id),
+      provider: "evolution",
+      eventId: evoEventId,
+      eventType: String(payload.event ?? "messages.upsert"),
+      status: "received",
+      signatureValid: true,
+    });
     const rawEvent = String(payload.event ?? "")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
@@ -412,6 +428,14 @@ export async function handleRequest(req: Request): Promise<Response> {
       });
     }
 
+    await recordInboundWebhook(admin, {
+      workspaceId: String(workspace.id),
+      provider: "evolution",
+      eventId: evoEventId,
+      eventType: String(payload.event ?? "messages.upsert"),
+      status: "processed",
+      signatureValid: true,
+    });
     return jsonResponse(req, { data: { processed: true }, error: null }, 200);
   } catch (err) {
     if (err instanceof ResponseError) {

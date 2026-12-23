@@ -3,8 +3,10 @@ import React, { useState } from "react";
 import { PageHeader } from "@/components/advanced/PageHeader";
 import { OpsPanel } from "@/components/ops/OpsPanel";
 import { PrivacyPanel } from "@/components/ops/PrivacyPanel";
+import { HealthCenterPanel } from "@/components/ops/HealthCenterPanel";
 
 const TABS = [
+  { key: "health", label: "Saúde das integrações" },
   { key: "ops", label: "Observabilidade" },
   { key: "privacy", label: "LGPD e privacidade" },
 ] as const;
@@ -12,7 +14,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 function AuditPage() {
-  const [tab, setTab] = useState<TabKey>("ops");
+  const [tab, setTab] = useState<TabKey>("health");
 
   return (
     <div className="space-y-4">
@@ -35,6 +37,7 @@ function AuditPage() {
         ))}
       </div>
 
+      {tab === "health" ? <HealthCenterPanel /> : null}
       {tab === "ops" ? <OpsPanel /> : null}
       {tab === "privacy" ? <PrivacyPanel /> : null}
     </div>

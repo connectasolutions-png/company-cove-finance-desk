@@ -28,6 +28,16 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     const admin = await createAdminClient();
+    // Etapa 36 — monitoramento de webhooks recebidos (Central de Saúde).
+    const { recordInboundWebhook } = await import("./advanced/webhook-inbound.server");
+    const mpEventType = String(body.type ?? body.action ?? body.topic ?? "payment");
+    await recordInboundWebhook(admin, {
+      provider: "mercadopago",
+      eventId: dataId,
+      eventType: mpEventType,
+      status: "received",
+      payload: { type: mpEventType },
+    });
 
     // ETAPA 2 — pagamentos de assinatura de plano (reutiliza o mesmo webhook)
     const { processSubscriptionWebhook } = await import("./subscription-webhook.server");
@@ -40,8 +50,23 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (subResult.handled) {
       // Etapa 32 — assinatura inválida nunca pode responder 200 como se tivesse sido processada.
       if (subResult.reason === "invalid_signature") {
+        await recordInboundWebhook(admin, {
+          provider: "mercadopago",
+          eventId: dataId,
+          eventType: mpEventType,
+          status: "rejected",
+          signatureValid: false,
+          error: "Assinatura de webhook inválida (assinatura de plano).",
+        });
         return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
       }
+      await recordInboundWebhook(admin, {
+        provider: "mercadopago",
+        eventId: dataId,
+        eventType: mpEventType,
+        status: "processed",
+        signatureValid: true,
+      });
       return jsonResponse(req, { data: { processed: true, scope: "subscription", ...subResult }, error: null });
     }
 
@@ -55,8 +80,23 @@ export async function handleRequest(req: Request): Promise<Response> {
     }).catch(() => ({ handled: false as const }));
     if (purchaseResult.handled) {
       if (purchaseResult.reason === "invalid_signature") {
+        await recordInboundWebhook(admin, {
+          provider: "mercadopago",
+          eventId: dataId,
+          eventType: mpEventType,
+          status: "rejected",
+          signatureValid: false,
+          error: "Assinatura de webhook inválida (compra pública).",
+        });
         return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
       }
+      await recordInboundWebhook(admin, {
+        provider: "mercadopago",
+        eventId: dataId,
+        eventType: mpEventType,
+        status: "processed",
+        signatureValid: true,
+      });
       return jsonResponse(req, { data: { processed: true, scope: "plan_purchase", ...purchaseResult }, error: null });
     }
 
@@ -67,6 +107,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       .maybeSingle();
 
     if (!charge) {
+      await recordInboundWebhook(admin, {
+        provider: "mercadopago",
+        eventId: dataId,
+        eventType: mpEventType,
+        status: "rejected",
+        error: "Cobrança não encontrada para o pagamento informado.",
+      });
       return jsonResponse(
         req,
         { data: { ignored: true, reason: "charge_not_found" }, error: null },
@@ -76,12 +123,29 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     const creds = await loadMercadoPagoCredentials(admin, String(charge.workspace_id));
     if (!creds) {
+      await recordInboundWebhook(admin, {
+        workspaceId: String(charge.workspace_id),
+        provider: "mercadopago",
+        eventId: dataId,
+        eventType: mpEventType,
+        status: "failed",
+        error: "Credenciais Mercado Pago ausentes.",
+      });
       return jsonResponse(req, { data: null, error: "Credenciais Mercado Pago ausentes." }, 400);
     }
 
     // Se Webhook Secret estiver configurado no Painel Admin, valida assinatura HMAC-SHA256
-    if (!creds.webhookSecret)
+    if (!creds.webhookSecret) {
+      await recordInboundWebhook(admin, {
+        workspaceId: String(charge.workspace_id),
+        provider: "mercadopago",
+        eventId: dataId,
+        eventType: mpEventType,
+        status: "rejected",
+        error: "Webhook Secret não configurado.",
+      });
       return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
+    }
     {
       const validSig = await verifyMercadoPagoSignature({
         xSignature: req.headers.get("x-signature"),
@@ -90,6 +154,15 @@ export async function handleRequest(req: Request): Promise<Response> {
         webhookSecret: creds.webhookSecret,
       });
       if (!validSig) {
+        await recordInboundWebhook(admin, {
+          workspaceId: String(charge.workspace_id),
+          provider: "mercadopago",
+          eventId: dataId,
+          eventType: mpEventType,
+          status: "rejected",
+          signatureValid: false,
+          error: "Assinatura de webhook inválida.",
+        });
         return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
       }
     }
@@ -140,6 +213,14 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
     }
 
+    await recordInboundWebhook(admin, {
+      workspaceId: String(charge.workspace_id),
+      provider: "mercadopago",
+      eventId: dataId,
+      eventType: mpEventType,
+      status: "processed",
+      signatureValid: true,
+    });
     return jsonResponse(req, { data: { processed: true }, error: null });
   } catch (err) {
     return jsonResponse(

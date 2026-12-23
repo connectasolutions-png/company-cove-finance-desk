@@ -28,6 +28,7 @@ import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
 import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
 import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
 import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
+import { AdminHealthPanel } from "@/components/admin/AdminHealthPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -42,6 +43,7 @@ const sections = [
   ["whitelabel", "White label e domínios", Building2],
   ["usage", "Utilização dos limites", Gauge],
   ["support", "Sugestões e atendimento", LifeBuoy],
+  ["health", "Saúde das integrações", ShieldCheck],
   ["ops", "Observabilidade e alertas", Activity],
   ["opshub", "Operações e suporte", LifeBuoy],
   ["launch", "Prontidão para publicação", ShieldCheck],
@@ -141,6 +143,8 @@ function AdminPage() {
         <AdminSupportPanel />
       ) : current === "commercial" ? (
         <AdminCommercialPanel />
+      ) : current === "health" ? (
+        <AdminHealthPanel />
       ) : current === "ops" ? (
         <AdminOpsPanel />
       ) : current === "seo" ? (

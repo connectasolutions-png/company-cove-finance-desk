@@ -269,6 +269,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleOnboarding } = await import("./advanced/onboarding.server");
         return await handleOnboarding(advCtx);
       }
+      // Etapa 36 — Central de saúde das integrações (visão da empresa).
+      if (sub === "health") {
+        const { handleHealth } = await import("./advanced/health.server");
+        return await handleHealth(advCtx);
+      }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
 

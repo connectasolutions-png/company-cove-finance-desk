@@ -1211,6 +1211,18 @@ export const advancedApi = {
       request<OpsOverview>("ops", { query: { hours: hours ? String(hours) : undefined } }),
   },
 
+  // Etapa 36 — Central de saúde das integrações (visão da empresa)
+  health: {
+    overview: () => request<WorkspaceHealthPayload>("health"),
+    check: () => request<WorkspaceHealthPayload>("health", { method: "POST", query: { action: "check" } }),
+    reprocessWebhook: (delivery_id: string) =>
+      request<{ delivery_id: string; retried: number; delivered: number; failed: number }>("health", {
+        method: "POST",
+        query: { action: "reprocess-webhook" },
+        body: { delivery_id },
+      }),
+  },
+
   privacy: {
     list: () => request<PrivacyPayload>("privacy"),
     create: (payload: Record<string, unknown>) =>
@@ -1257,6 +1269,102 @@ export interface OpsOverview {
   ai_errors_month: number;
   slow_requests: Array<Record<string, unknown>>;
   availability: { status: "ok" | "degraded" | "critical"; reason: string };
+}
+
+// Etapa 36 — Central de saúde das integrações
+export type HealthStatus =
+  | "operational"
+  | "attention"
+  | "failure"
+  | "not_configured"
+  | "unverified";
+
+export interface HealthComponent {
+  key: string;
+  label: string;
+  group: string;
+  status: HealthStatus;
+  detail: string;
+  evidence: Record<string, unknown>;
+  checked_at: string;
+  latency_ms?: number | null;
+}
+
+export interface HealthAlert {
+  key: string;
+  component: string;
+  severity: "info" | "warn" | "error" | "critical";
+  title: string;
+  detail: string;
+  link: string;
+}
+
+export interface HealthCronRun {
+  id: string;
+  trigger: string;
+  processed: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  duration_ms: number;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface HealthInboundWebhook {
+  id: string;
+  provider: string;
+  event_id: string;
+  event_type: string;
+  status: string;
+  signature_valid: boolean | null;
+  attempts: number;
+  last_error: string;
+  received_at: string;
+  processed_at: string | null;
+}
+
+export interface HealthFailedDelivery {
+  id: string;
+  event: string;
+  status: string;
+  attempts: number;
+  last_error: string;
+  last_status_code: number | null;
+  next_attempt_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkspaceHealthPayload {
+  generated_at: string;
+  scope: "workspace";
+  overall: HealthStatus;
+  components: HealthComponent[];
+  alerts: HealthAlert[];
+  cron: {
+    last_run: HealthCronRun | null;
+    next_run_estimated: string | null;
+    schedule_confirmed: boolean;
+    history: HealthCronRun[];
+    totals_24h: { runs: number; processed: number; sent: number; failed: number; skipped: number };
+  };
+  webhooks: {
+    configured: number;
+    active: number;
+    outbound: { delivered: number; failed: number; pending: number };
+    inbound: {
+      received: number;
+      processed: number;
+      rejected: number;
+      duplicate: number;
+      failed: number;
+      signature_failures: number;
+      reprocess_attempts: number;
+    };
+    recent_inbound: HealthInboundWebhook[];
+    recent_failed: HealthFailedDelivery[];
+  };
 }
 
 export interface PrivacySettings {

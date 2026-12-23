@@ -329,6 +329,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminOps } = await import("./advanced/admin-ops.server");
       return await handleAdminOps(admin, req, url, userId);
     }
+    // Etapa 36 — Central de saúde das integrações (visão global da plataforma).
+    if (action.startsWith("central-health")) {
+      const { handleAdminHealth } = await import("./advanced/admin-health.server");
+      return await handleAdminHealth(admin, req, url, userId);
+    }
     if (action === "seo" && req.method === "GET") {
       const { handleAdminSeo } = await import("./advanced/admin-seo.server");
       return await handleAdminSeo(admin, req);

@@ -43,6 +43,83 @@ export interface AdminRow {
   id: string;
   [key: string]: unknown;
 }
+
+// Etapa 36 — Central de saúde das integrações (visão global)
+export type PlatformHealthStatus =
+  | "operational"
+  | "attention"
+  | "failure"
+  | "not_configured"
+  | "unverified";
+
+export interface PlatformHealthComponent {
+  key: string;
+  label: string;
+  group: string;
+  status: PlatformHealthStatus;
+  detail: string;
+  evidence: Record<string, unknown>;
+  checked_at: string;
+  latency_ms?: number | null;
+}
+
+export interface PlatformHealthPayload {
+  generated_at: string;
+  scope: "platform";
+  overall: PlatformHealthStatus;
+  components: PlatformHealthComponent[];
+  alerts: Array<{
+    key: string;
+    component: string;
+    severity: string;
+    title: string;
+    detail: string;
+    link: string;
+  }>;
+  cron: {
+    last_run: Record<string, unknown> | null;
+    next_run_estimated: string | null;
+    schedule_confirmed: boolean;
+    history: Array<Record<string, unknown>>;
+    totals_24h: { runs: number; processed: number; sent: number; failed: number };
+  };
+  webhooks: {
+    active: number;
+    total: number;
+    failed_24h: number;
+    inbound_total: number;
+    inbound_failed: number;
+    signature_failures: number;
+    recent_inbound: Array<{
+      id: string;
+      workspace_id: string;
+      provider: string;
+      event_type: string;
+      status: string;
+      signature_valid: boolean | null;
+      attempts: number;
+      last_error: string;
+      received_at: string;
+    }>;
+    recent_failed: Array<{
+      id: string;
+      workspace_id: string;
+      event: string;
+      attempts: number;
+      last_error: string;
+      created_at: string;
+    }>;
+  };
+  workspaces: Array<{
+    workspace_id: string;
+    name: string;
+    mp: PlatformHealthStatus;
+    whatsapp: PlatformHealthStatus;
+    domains: PlatformHealthStatus;
+    cron: PlatformHealthStatus;
+    overall: PlatformHealthStatus;
+  }>;
+}
 export interface AdminList {
   items: AdminRow[];
   total: number;
@@ -244,6 +321,15 @@ export const centralApi = {
   setWorkspaceDomainSsl: (body: { domain_id: string; ssl_status: string }) =>
     adminRequest<Record<string, unknown>>("central-workspace-domain-ssl", { method: "POST", body }),
   opsHub: () => adminRequest<CentralOpsHub>("central-ops-hub"),
+  // Etapa 36 — Central de saúde das integrações (visão global da plataforma)
+  health: () => adminRequest<PlatformHealthPayload>("central-health"),
+  healthCheck: () =>
+    adminRequest<PlatformHealthPayload>("central-health-check", { method: "POST", body: {} }),
+  healthReprocessWebhook: (delivery_id: string) =>
+    adminRequest<{ delivery_id: string; retried: number; delivered: number; failed: number }>(
+      "central-health-reprocess",
+      { method: "POST", body: { delivery_id } },
+    ),
   accessLogs: () =>
     adminRequest<Array<Record<string, unknown>>>("central-access-logs"),
   launch: () => adminRequest<LaunchPayload>("central-launch"),
