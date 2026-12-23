@@ -246,6 +246,20 @@ export async function processDueScheduledMessages(params: {
       String(charge.client_id),
       params.origin,
     ).catch(() => null);
+    // Auditoria Etapa 5: nenhuma mensagem de cobrança pode sair sem o link individual do portal.
+    if (!portal?.url) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({
+          status: attempts + 1 >= 3 ? "failed" : "pending",
+          attempts: attempts + 1,
+          last_error: "Não foi possível gerar o link individual do portal do cliente.",
+          updated_at: nowIso,
+        })
+        .eq("id", item.id);
+      failed += 1;
+      continue;
+    }
     const dueDate = String(charge.due_date ?? "").slice(0, 10);
     const today = brasiliaTodayIso();
     const diffDays = Math.round(
@@ -264,14 +278,37 @@ export async function processDueScheduledMessages(params: {
       codigo_pix: String(charge.pix_qr_code ?? ""),
       proximo_vencimento: "",
       comprovante: String(charge.receipt_url ?? ""),
-      link_portal: portal?.url ?? "",
+      link_portal: portal.url,
     }).trim();
+    const portalUrl = portal.url;
+    const messageWithPortal =
+      portalUrl && !message.includes(portalUrl)
+        ? `${message}\n\nAcompanhe sua cobrança no portal: ${portalUrl}`
+        : message;
+
+    // Auditoria Etapa 5: respeita o limite mensal de mensagens do plano também na régua automática.
+    try {
+      const { assertWithinLimit } = await import("./plan-limits.server");
+      await assertWithinLimit(admin, workspaceId, "messages", 1);
+    } catch (limitErr) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({
+          status: "skipped",
+          last_error:
+            limitErr instanceof Error ? limitErr.message : "Limite de mensagens do plano atingido.",
+          updated_at: nowIso,
+        })
+        .eq("id", item.id);
+      skipped += 1;
+      continue;
+    }
 
     const dispatch = await dispatchEvolutionMessage({
       admin,
       workspaceId,
       phoneRaw: phone,
-      message,
+      message: messageWithPortal,
       eventType: tpl.key === "after_due" || tpl.key === "second_overdue" ? "overdue_notice" : "due_reminder",
       clientId: String(charge.client_id ?? ""),
       chargeId: String(charge.id ?? ""),

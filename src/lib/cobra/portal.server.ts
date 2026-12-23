@@ -16,7 +16,9 @@ export function normalizeBaseUrl(raw: string): string {
 }
 
 export function buildPortalUrl(baseUrl: string, rawToken: string): string {
-  return `${normalizeBaseUrl(baseUrl)}/portal/${rawToken}`;
+  const clean = normalizeBaseUrl(baseUrl);
+  if (!clean) return "";
+  return `${clean}/portal/${rawToken}`;
 }
 
 export async function ensurePortalLink(
@@ -37,6 +39,10 @@ export async function ensurePortalLink(
   const baseUrl = normalizeBaseUrl(
     String(ws?.portal_base_url || cleanOrigin || process.env["PUBLIC_APP_URL"] || ""),
   );
+  // Auditoria Etapa 5: sem URL base pública não é possível montar um link de portal válido.
+  if (!baseUrl) {
+    throw new Error("Endereço público do portal não configurado para esta empresa.");
+  }
 
   const nowIso = new Date().toISOString();
   const { data: existing } = await admin

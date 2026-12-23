@@ -163,6 +163,21 @@ export async function handleRequest(req: Request): Promise<Response> {
 
       // Plano gratuito (trial): não há pagamento, segue direto para a criação da conta
       if (slug === "gratuito" || priceCents <= 0) {
+        // Auditoria Etapa 5: impede reutilização do teste gratuito de 7 dias pelo mesmo e-mail.
+        const { data: previousTrial } = await admin
+          .from("cf_plan_purchases")
+          .select("id, workspace_id, claimed_at")
+          .eq("payer_email", email)
+          .eq("billing_type", "trial")
+          .eq("status", "approved")
+          .limit(1)
+          .maybeSingle();
+        if (previousTrial) {
+          throw new ResponseError(
+            "O período de teste gratuito de 7 dias já foi utilizado com este e-mail. Escolha um plano pago para continuar.",
+            409,
+          );
+        }
         const { error } = await admin.from("cf_plan_purchases").insert({
           id: purchaseId,
           plan_id: plan.id,

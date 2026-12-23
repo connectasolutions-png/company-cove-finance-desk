@@ -170,6 +170,24 @@ export async function handleRequest(req: Request): Promise<Response> {
       const now = new Date();
       const isLifetime = String(purchase.billing_type ?? "") === "lifetime";
       const isTrial = String(purchase.billing_type ?? "") === "trial";
+      // Auditoria Etapa 5: uma compra de teste gratuito não pode rebaixar uma empresa que já tem plano pago ativo.
+      if (isTrial) {
+        const { data: currentSub } = await admin
+          .from("cf_workspace_subscriptions")
+          .select("status, billing_type")
+          .eq("workspace_id", auth.workspaceId)
+          .maybeSingle();
+        if (
+          currentSub &&
+          currentSub.status === "active" &&
+          String(currentSub.billing_type ?? "") !== "trial"
+        ) {
+          throw new ResponseError(
+            "Sua empresa já possui um plano pago ativo. O teste gratuito não pode ser aplicado sobre ele.",
+            409,
+          );
+        }
+      }
       const nextDue = isLifetime ? null : new Date(now.getTime() + (isTrial ? 7 : 30) * 86400000).toISOString();
       const { error: subError } = await admin.from("cf_workspace_subscriptions").upsert(
         {
@@ -209,6 +227,34 @@ export async function handleRequest(req: Request): Promise<Response> {
       const priceCents = Number(plan.monthly_price_cents ?? 0);
 
       if (slug === "gratuito" || priceCents <= 0) {
+        // Auditoria Etapa 5: o teste gratuito de 7 dias só pode ser iniciado uma única vez por empresa.
+        const { data: existingSub } = await admin
+          .from("cf_workspace_subscriptions")
+          .select("status, billing_type, ends_at")
+          .eq("workspace_id", auth.workspaceId)
+          .maybeSingle();
+        if (existingSub) {
+          const isTrial = String(existingSub.billing_type ?? "") === "trial";
+          const endsAt = existingSub.ends_at ? new Date(String(existingSub.ends_at)).getTime() : 0;
+          if (isTrial && existingSub.status === "trial" && endsAt > Date.now()) {
+            return jsonResponse(req, {
+              data: { mode: "trial", trial_ends_at: String(existingSub.ends_at) },
+              error: null,
+            });
+          }
+          if (isTrial) {
+            throw new ResponseError(
+              "O período de teste gratuito de 7 dias desta empresa já foi utilizado. Escolha um plano pago para continuar.",
+              402,
+            );
+          }
+          if (existingSub.status === "active") {
+            throw new ResponseError(
+              "Sua empresa já possui um plano ativo. Use a opção de alterar plano na página de assinatura.",
+              409,
+            );
+          }
+        }
         const trialEnds = new Date(Date.now() + 7 * 86400000).toISOString();
         const { error } = await admin.from("cf_workspace_subscriptions").upsert(
           {

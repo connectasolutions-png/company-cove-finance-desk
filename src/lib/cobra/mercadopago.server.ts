@@ -175,6 +175,15 @@ export async function sendPaymentConfirmedWhatsAppOnce(
   const phone = String(client.phone_sanitized ?? "");
   if (!phone) return false;
 
+  // Auditoria Etapa 5: a confirmação também precisa do link individual do portal.
+  // Resolvido antes do claim para não consumir a trava única quando o link falhar.
+  const { ensurePortalLink } = await import("./portal.server");
+  const portal = await ensurePortalLink(admin, workspaceId, String(charge.client_id ?? "")).catch(
+    () => null,
+  );
+  const portalUrl = portal?.url ?? "";
+  if (!portalUrl) return false;
+
   // Claim atômico via RPC no banco (apenas 1 requisição concorrente recebe true)
   const { data: claimed, error: claimErr } = await admin.rpc(
     "cf_claim_payment_confirmed_whatsapp",
@@ -208,12 +217,6 @@ export async function sendPaymentConfirmedWhatsAppOnce(
     evoCreds.rawRow?.tpl_payment_confirmed ??
       "Obrigado, {{nome}}! Confirmamos o recebimento do seu PIX de {{valor}} referente à cobrança #{{codigo}} em {{empresa}}.",
   );
-
-  const { ensurePortalLink } = await import("./portal.server");
-  const portal = await ensurePortalLink(admin, workspaceId, String(charge.client_id ?? "")).catch(
-    () => null,
-  );
-  const portalUrl = portal?.url ?? "";
 
   // Próximo vencimento em aberto do mesmo cliente (quando houver)
   let nextDueLabel = "";

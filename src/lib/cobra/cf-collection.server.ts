@@ -193,6 +193,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "contracts",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const clientId = String(body.client_id ?? "").trim();
         const name = String(body.name ?? "")
@@ -261,6 +267,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "contracts",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const { data: existing } = await admin
           .from("cf_contracts")
@@ -323,6 +335,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "contracts",
+          "delete",
+        );
         const { error } = await admin
           .from("cf_contracts")
           .delete()
@@ -343,6 +361,14 @@ export async function handleRequest(req: Request): Promise<Response> {
         unknown
       >;
       const chargeId = String(body.charge_id ?? url.searchParams.get("charge_id") ?? "").trim();
+
+      // Auditoria Etapa 5: permissões por módulo/ação validadas no backend.
+      if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        const access = await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role);
+        const actionKey = action === "manual-confirm" ? "approve" : "edit";
+        assertCan(access, "charges", actionKey);
+      }
 
       if (req.method === "GET" && action === "history") {
         const { data } = await admin
@@ -881,6 +907,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data: { auto_send_enabled: enabled }, error: null });
       }
       if (req.method === "POST" && action === "reschedule-all") {
+        assertAdminRole(auth);
         const { data: charges } = await admin
           .from("cf_charges")
           .select("id")

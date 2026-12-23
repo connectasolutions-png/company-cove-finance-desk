@@ -205,6 +205,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
     }
 
+    // Auditoria Etapa 5: o webhook de entrada (IA) só processa quando o envio automático
+    // foi ativado conscientemente pelo administrador da empresa.
+    if (workspace.auto_send_enabled !== true) {
+      return jsonResponse(req, { data: { ignored: "auto_send_disabled" }, error: null }, 200);
+    }
+
     const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const rawEvent = String(payload.event ?? "")
       .toLowerCase()

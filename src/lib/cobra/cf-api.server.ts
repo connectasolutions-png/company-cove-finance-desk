@@ -365,6 +365,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (typeof body.name === "string" && body.name.trim().length >= 2)
@@ -444,6 +450,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "delete",
+        );
         const { error } = await admin
           .from("cf_clients")
           .delete()
@@ -627,6 +639,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const nextStatus = String(body.status ?? "");
         if (nextStatus === "paid") {
@@ -692,6 +710,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "delete",
+        );
         const { error } = await admin
           .from("cf_charges")
           .delete()
@@ -742,6 +766,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "finance",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const type = body.type === "expense" ? "expense" : "income";
         const description = String(body.description ?? "")
@@ -797,6 +827,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "finance",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (["confirmed", "pending", "cancelled"].includes(String(body.status)))
@@ -818,6 +854,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "finance",
+          "delete",
+        );
         const { error } = await admin
           .from("cf_transactions")
           .delete()
@@ -901,6 +943,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const name = String(body.name ?? "")
           .trim()
@@ -959,6 +1007,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (ALLOWED_LEAD_STAGES.has(String(body.stage))) patch.stage = String(body.stage);
@@ -990,6 +1044,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "delete",
+        );
         const { error } = await admin
           .from("cf_leads")
           .delete()
@@ -1040,6 +1100,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const title = String(body.title ?? "")
           .trim()
@@ -1094,6 +1160,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (["agendado", "concluido", "cancelado", "remarcado"].includes(String(body.status))) {
@@ -1117,6 +1189,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "clients",
+          "delete",
+        );
         const { error } = await admin
           .from("cf_appointments")
           .delete()
@@ -1239,6 +1317,12 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data: data ?? [], error: null });
       }
       if (req.method === "POST") {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "ai",
+          "create",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const title = String(body.title ?? "")
           .trim()
@@ -1273,6 +1357,12 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data, error: null }, 201);
       }
       if (req.method === "PATCH" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "ai",
+          "edit",
+        );
         const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (typeof body.is_active === "boolean") patch.is_active = body.is_active;
@@ -1290,6 +1380,12 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data, error: null });
       }
       if (req.method === "DELETE" && id) {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "ai",
+          "delete",
+        );
         await admin
           .from("cf_knowledge_base")
           .delete()

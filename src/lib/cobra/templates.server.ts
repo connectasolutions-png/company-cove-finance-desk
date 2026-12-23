@@ -98,8 +98,11 @@ export function validateTemplateContent(content: string, isCollection: boolean):
   const text = (content ?? "").trim();
   if (text.length < 10) return "O conteúdo do modelo é muito curto.";
   if (text.length > 1500) return "O conteúdo do modelo excede 1500 caracteres.";
-  if (isCollection && !templateHasPortalLink(text)) {
-    return "Modelos de cobrança devem conter obrigatoriamente a variável {link_portal}.";
+  // Auditoria Etapa 5: todo modelo (cobrança, avisos e confirmação) deve levar o link individual do portal.
+  if (!templateHasPortalLink(text)) {
+    return isCollection
+      ? "Modelos de cobrança devem conter obrigatoriamente a variável {link_portal}."
+      : "Todos os modelos devem conter a variável {link_portal} com o link individual do portal do cliente.";
   }
   return null;
 }

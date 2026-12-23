@@ -70,7 +70,9 @@ export async function handleRequest(req: Request) {
           "id,workspace_id,plan_slug,plan_name,billing_type,amount_cents,status,mp_payment_id,mp_status_detail,payer_email,created_at,paid_at",
         audit: "id,actor_user_id,action,details,created_at",
       };
-      const { data, error, count } = await client
+      // Auditoria Etapa 5: listagens globais usam o cliente de serviço após validação de global_admin,
+      // pois as policies de RLS de cf_workspaces/profiles restringem o usuário à própria empresa.
+      const { data, error, count } = await admin
         .from(tables[action])
         .select(columns[action], { count: "exact" })
         .order("id")
@@ -78,7 +80,7 @@ export async function handleRequest(req: Request) {
       check(error);
       let items = (data ?? []) as unknown as Record<string, unknown>[];
       if (action === "users" && items.length) {
-        const roles = await client
+        const roles = await admin
           .from("user_roles")
           .select("user_id,role")
           .in(
@@ -208,7 +210,8 @@ export async function handleRequest(req: Request) {
     const workspaceId = url.searchParams.get("workspace_id");
     if (workspaceId) {
       idSchema.parse(workspaceId);
-      const { data, error } = await client
+      // Auditoria Etapa 5: validação da empresa com cliente de serviço (RLS restringe o usuário à própria empresa).
+      const { data, error } = await admin
         .from("cf_workspaces")
         .select("id")
         .eq("id", workspaceId)

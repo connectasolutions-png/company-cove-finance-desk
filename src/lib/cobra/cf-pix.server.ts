@@ -191,6 +191,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     // POST ?action=create — emite PIX real no Mercado Pago + opcional envio WhatsApp
     // =========================================================================
     if (req.method === "POST" && action === "create") {
+      // Auditoria Etapa 5: permissão de cobrança validada no backend.
+      {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "edit",
+        );
+      }
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       const chargeId = String(body.charge_id ?? "").trim();
       if (!chargeId) {
@@ -319,7 +328,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         },
       };
 
-      const idempotencyKey = req.headers.get("x-idempotency-key") || `${externalRef}_${Date.now()}`;
+      // Auditoria Etapa 5: chave de idempotência estável por cobrança evita PIX duplicado em duplo clique/retry.
+      const idempotencyKey = req.headers.get("x-idempotency-key") || `${externalRef}_${charge.amount_cents}`;
 
       const mpResp = await fetch("https://api.mercadopago.com/v1/payments", {
         method: "POST",
@@ -560,6 +570,13 @@ async function sendChargePixOnWhatsApp(
     String(charge.client_id ?? ""),
   ).catch(() => null);
   const portalUrl = portal?.url ?? "";
+  // Auditoria Etapa 5: não enviar cobrança sem o link individual do portal do cliente.
+  if (!portalUrl) {
+    return {
+      ok: false,
+      error: "Não foi possível gerar o link individual do portal do cliente. Tente novamente.",
+    };
+  }
 
   const renderedBase = renderTemplate(template, {
     nome: String(client.name ?? "Cliente"),
