@@ -1,0 +1,88 @@
+import { createFileRoute } from "@tanstack/react-router";
+import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { PageHeader } from "@/components/advanced/PageHeader";
+import { PartnerPortfolioPanel } from "@/components/partner/PartnerPortfolioPanel";
+import { PartnerBrandingPanel } from "@/components/partner/PartnerBrandingPanel";
+import { PartnerOffersPanel } from "@/components/partner/PartnerOffersPanel";
+import { partnerApi } from "@/services/partner";
+
+const TABS = [
+  { key: "portfolio", label: "Carteira de empresas" },
+  { key: "branding", label: "White label e domínios" },
+  { key: "offers", label: "Planos de revenda" },
+] as const;
+
+type TabKey = (typeof TABS)[number]["key"];
+
+function PartnerPage() {
+  const [tab, setTab] = useState<TabKey>("portfolio");
+  const q = useQuery({
+    queryKey: ["partner", "overview"],
+    queryFn: () => partnerApi.overview(),
+    retry: false,
+  });
+
+  if (q.isPending) {
+    return <p role="status" className="cf-card p-6 text-sm">Carregando painel do parceiro...</p>;
+  }
+  if (q.isError || !q.data) {
+    return (
+      <section className="cf-card p-6 space-y-2">
+        <h1 className="text-xl font-bold">Acesso restrito a parceiros</h1>
+        <p className="text-sm" style={{ color: "var(--ink-2)" }}>
+          {q.error instanceof Error
+            ? q.error.message
+            : "Esta área é exclusiva de parceiros e revendedores autorizados pelo administrador da plataforma."}
+        </p>
+      </section>
+    );
+  }
+
+  const data = q.data;
+  const brand = data.partner.commercial_name || "Parceiro";
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Programa de revenda"
+        title={`Painel do parceiro · ${brand}`}
+        description="Gerencie sua carteira de empresas clientes, sua identidade white label, domínios próprios e suas condições comerciais. Você visualiza apenas as empresas vinculadas ao seu escopo."
+      />
+
+      <div className="cf-card p-2 flex flex-wrap gap-1.5">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={tab === t.key ? "cf-btn-primary px-3 py-1.5 text-xs" : "cf-btn-secondary px-3 py-1.5 text-xs"}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "portfolio" ? (
+        <PartnerPortfolioPanel data={data} onChanged={() => q.refetch()} />
+      ) : null}
+      {tab === "branding" ? <PartnerBrandingPanel data={data} onChanged={() => q.refetch()} /> : null}
+      {tab === "offers" ? <PartnerOffersPanel data={data} onChanged={() => q.refetch()} /> : null}
+    </div>
+  );
+}
+
+export const Route = createFileRoute("/parceiro")({
+  head: () => ({
+    meta: [
+      { title: "Painel do Parceiro | Connect Finance 2.0" },
+      { name: "description", content: "Carteira de empresas, white label e condições comerciais do parceiro." },
+      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:title", content: "Painel do Parceiro | Connect Finance 2.0" },
+      { property: "og:description", content: "Gestão de revenda e white label." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: PartnerPage,
+});

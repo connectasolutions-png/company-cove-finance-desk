@@ -333,6 +333,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminSeo } = await import("./advanced/admin-seo.server");
       return await handleAdminSeo(admin, req);
     }
+    // Fase 14 — parceiros, revendedores, carteira, domínios e comissões (visão global).
+    if (action.startsWith("partner")) {
+      const { handleAdminPartners } = await import("./advanced/admin-partners.server");
+      return await handleAdminPartners(admin, req, url, userId);
+    }
     if (action === "support" && req.method === "GET") {
       // Auditoria Etapa 5: a Central Administrativa precisa ver solicitações de TODAS as empresas.
       // A RLS de cf_support_requests restringe o usuário à própria empresa, então usamos o cliente

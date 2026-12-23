@@ -18,6 +18,7 @@ import { AdminSupportPanel } from "@/components/AdminSupportPanel";
 import { AdminCommercialPanel } from "@/components/AdminCommercialPanel";
 import { AdminOpsPanel } from "@/components/AdminOpsPanel";
 import { AdminSeoPanel } from "@/components/AdminSeoPanel";
+import { AdminPartnersPanel } from "@/components/AdminPartnersPanel";
 const sections = [
   ["overview", "Visão geral", Activity],
   ["companies", "Empresas", Building2],
@@ -25,6 +26,7 @@ const sections = [
   ["plans", "Planos e assinaturas", CreditCard],
   ["payments", "Pagamentos das assinaturas", CreditCard],
   ["commercial", "Comercial, indicações e cupons", Gift],
+  ["partners", "Parceiros e white label", Building2],
   ["usage", "Utilização dos limites", Gauge],
   ["support", "Sugestões e atendimento", LifeBuoy],
   ["ops", "Observabilidade e alertas", Activity],
@@ -108,6 +110,8 @@ function AdminPage() {
         <AdminOpsPanel />
       ) : current === "seo" ? (
         <AdminSeoPanel />
+      ) : current === "partners" ? (
+        <AdminPartnersPanel />
       ) : (
         <AdminCollection section={current} page={page} />
       )}

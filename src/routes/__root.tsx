@@ -225,6 +225,8 @@ function AccessGate() {
       </div>
     );
   if (!authenticated) return <LoginPage />;
+  // Fase 14 — aceite de convite de parceiro (exige sessão autenticada).
+  if (pathname === "/convite-parceiro") return <Outlet />;
   return (
     <Layout>
       <Outlet />

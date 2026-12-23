@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { SOLUTIONS } from "@/lib/seo-solutions";
 import { BLOG_CATEGORIES } from "@/lib/seo-blog";
 import { trackEvent } from "@/lib/analytics";
+import { usePublicBrand } from "@/hooks/usePublicBrand";
 
 interface PublicShellProps {
   children: React.ReactNode;
@@ -21,6 +22,14 @@ const NAV = [
 
 export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath = "" }) => {
   const { theme, toggleTheme } = useApp();
+  const brand = usePublicBrand();
+  const brandName = brand?.commercial_name || "Connect Finance";
+  const brandInitials = brandName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "CF";
 
   useEffect(() => {
     trackEvent("page_view");
@@ -32,14 +41,18 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
       style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}
     >
       <header className="w-full max-w-6xl mx-auto flex items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-2.5" aria-label="Connect Finance — página inicial">
-          <span
-            className="w-9 h-9 rounded-xl flex items-center justify-center font-display font-extrabold text-sm"
-            style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
-          >
-            CF
-          </span>
-          <span className="font-display font-bold text-lg tracking-tight">Connect Finance</span>
+        <Link to="/" className="flex items-center gap-2.5" aria-label={`${brandName} — página inicial`}>
+          {brand?.logo_url ? (
+            <img src={brand.logo_url} alt={`Logotipo ${brandName}`} className="w-9 h-9 rounded-xl object-contain" />
+          ) : (
+            <span
+              className="w-9 h-9 rounded-xl flex items-center justify-center font-display font-extrabold text-sm"
+              style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
+            >
+              {brandInitials}
+            </span>
+          )}
+          <span className="font-display font-bold text-lg tracking-tight">{brandName}</span>
         </Link>
 
         <nav aria-label="Navegação institucional" className="hidden lg:flex items-center gap-6 text-sm font-semibold">
@@ -76,9 +89,10 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
       <footer className="w-full max-w-6xl mx-auto cf-public-footer mt-16">
         <div className="grid gap-8 md:grid-cols-4">
           <div>
-            <strong className="font-display text-lg">Connect Finance</strong>
+            <strong className="font-display text-lg">{brandName}</strong>
             <p className="text-xs mt-2" style={{ color: "var(--ink-3)" }}>
-              Gestão financeira, cobranças PIX, automação e relacionamento em um só lugar.
+              {brand?.institutional_text ||
+                "Gestão financeira, cobranças PIX, automação e relacionamento em um só lugar."}
             </p>
           </div>
           <div>
@@ -133,7 +147,7 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
           </div>
         </div>
         <p className="text-xs mt-8 pt-6 border-t" style={{ color: "var(--ink-3)", borderColor: "var(--line)" }}>
-          © {new Date().getFullYear()} Connect Finance. Preços e limites dos planos podem ser consultados na página inicial.
+          © {new Date().getFullYear()} {brandName}. Preços e limites dos planos podem ser consultados na página inicial.
         </p>
       </footer>
     </div>

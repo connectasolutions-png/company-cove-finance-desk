@@ -104,6 +104,54 @@ export async function handleRequest(req: Request): Promise<Response> {
         })),
       );
 
+      // Fase 14 — identidade white label do parceiro resolvida pelo domínio validado (Host).
+      // Só se aplica quando o domínio está verificado, com propriedade confirmada e SSL emitido.
+      let partnerBrand: Record<string, unknown> | null = null;
+      try {
+        const { resolveBrandForHost } = await import("./advanced/partner.server");
+        partnerBrand = await resolveBrandForHost(req.headers.get("host") ?? "");
+      } catch {
+        partnerBrand = null;
+      }
+      const baseBranding = brandingRes.data
+        ? {
+            commercial_name: String(brandingRes.data.commercial_name ?? ""),
+            logo_url: String(brandingRes.data.logo_url ?? ""),
+            primary_color: String(brandingRes.data.primary_color ?? "#111827"),
+            accent_color: String(brandingRes.data.accent_color ?? "#2563eb"),
+            surface_color: String(brandingRes.data.surface_color ?? "#ffffff"),
+            portal_title: String(brandingRes.data.portal_title ?? ""),
+            portal_welcome: String(brandingRes.data.portal_welcome ?? ""),
+            document_footer: String(brandingRes.data.document_footer ?? ""),
+            receipt_header: String(brandingRes.data.receipt_header ?? ""),
+          }
+        : null;
+      const branding = partnerBrand
+        ? {
+            ...(baseBranding ?? {
+              commercial_name: "",
+              logo_url: "",
+              primary_color: "#111827",
+              accent_color: "#2563eb",
+              surface_color: "#ffffff",
+              portal_title: "",
+              portal_welcome: "",
+              document_footer: "",
+              receipt_header: "",
+            }),
+            commercial_name:
+              String(partnerBrand["commercial_name"] ?? "") || baseBranding?.commercial_name || "",
+            logo_url: String(partnerBrand["portal_logo_url"] ?? "") || String(partnerBrand["logo_url"] ?? "") || baseBranding?.logo_url || "",
+            primary_color: String(partnerBrand["primary_color"] ?? "") || baseBranding?.primary_color || "#111827",
+            accent_color: String(partnerBrand["accent_color"] ?? "") || baseBranding?.accent_color || "#2563eb",
+            surface_color: String(partnerBrand["surface_color"] ?? "") || baseBranding?.surface_color || "#ffffff",
+            portal_title: String(partnerBrand["portal_title"] ?? "") || baseBranding?.portal_title || "",
+            portal_welcome: String(partnerBrand["portal_welcome"] ?? "") || baseBranding?.portal_welcome || "",
+            document_footer: String(partnerBrand["email_footer"] ?? "") || baseBranding?.document_footer || "",
+            receipt_header: baseBranding?.receipt_header || "",
+          }
+        : baseBranding;
+
       return jsonResponse(req, {
         data: {
           workspace: {
@@ -112,19 +160,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             email: String(portal.workspace["email"] ?? ""),
             pix_key_label: String(portal.workspace["pix_key_label"] ?? ""),
           },
-          branding: brandingRes.data
-            ? {
-                commercial_name: String(brandingRes.data.commercial_name ?? ""),
-                logo_url: String(brandingRes.data.logo_url ?? ""),
-                primary_color: String(brandingRes.data.primary_color ?? "#111827"),
-                accent_color: String(brandingRes.data.accent_color ?? "#2563eb"),
-                surface_color: String(brandingRes.data.surface_color ?? "#ffffff"),
-                portal_title: String(brandingRes.data.portal_title ?? ""),
-                portal_welcome: String(brandingRes.data.portal_welcome ?? ""),
-                document_footer: String(brandingRes.data.document_footer ?? ""),
-                receipt_header: String(brandingRes.data.receipt_header ?? ""),
-              }
-            : null,
+          branding,
           client: {
             id: String(portal.client["id"] ?? ""),
             name: String(portal.client["name"] ?? ""),

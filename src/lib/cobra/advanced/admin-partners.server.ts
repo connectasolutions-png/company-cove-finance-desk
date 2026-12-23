@@ -1,0 +1,492 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { jsonResponse } from "../cors.server";
+import { ResponseError } from "../supabase.server";
+import { OFFICIAL_PLANS } from "@/lib/plans";
+import {
+  computeCommissionCents,
+  isValidDomain,
+  sanitizeColor,
+  sanitizeDomain,
+  sanitizeHttpsUrl,
+  sanitizeSlug,
+  summarizeCommissions,
+  summarizePortfolio,
+} from "./partner-rules";
+
+const PARTNER_KINDS = ["partner", "sub_reseller"];
+const PARTNER_STATUSES = ["active", "suspended", "cancelled"];
+const MEMBER_ROLES = ["owner", "manager", "viewer"];
+const SSL_STATUSES = ["not_configured", "pending", "issued", "failed"];
+const COMMISSION_STATUSES = ["pending", "approved", "paid", "cancelled"];
+
+function randomToken(bytes = 12): string {
+  const arr = crypto.getRandomValues(new Uint8Array(bytes));
+  return Array.from(arr)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function pct(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(n * 100) / 100));
+}
+
+function cents(value: unknown): number {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function intOrZero(value: unknown): number {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function planSlugs(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set(OFFICIAL_PLANS.map((p) => p.slug));
+  return Array.from(new Set(raw.map((v) => String(v)).filter((v) => valid.has(v))));
+}
+
+async function audit(
+  admin: SupabaseClient,
+  userId: string,
+  action: string,
+  details: Record<string, unknown>,
+) {
+  await admin.from("cf_platform_audit_logs").insert({
+    actor_user_id: userId,
+    action,
+    details,
+  });
+}
+
+async function loadAll(admin: SupabaseClient) {
+  const [partnersRes, membersRes, linksRes, domainsRes, offersRes, commissionsRes, invitesRes] =
+    await Promise.all([
+      admin.from("cf_partners").select("*").order("created_at", { ascending: false }),
+      admin
+        .from("cf_partner_members")
+        .select("id, partner_id, user_id, role, status, created_at, profiles(display_name)")
+        .order("created_at", { ascending: true }),
+      admin
+        .from("cf_partner_workspaces")
+        .select("id, partner_id, workspace_id, status, notes, created_at, cf_workspaces(name, slug, email)")
+        .order("created_at", { ascending: false }),
+      admin
+        .from("cf_partner_domains")
+        .select("id, partner_id, domain, verification_token, status, ssl_status, ownership_verified, is_primary, last_checked_at, last_error, created_at")
+        .order("created_at", { ascending: false }),
+      admin
+        .from("cf_partner_offers")
+        .select("id, partner_id, name, plan_slug, billing_type, price_cents, benefits, active, created_at")
+        .order("created_at", { ascending: false }),
+      admin
+        .from("cf_partner_commissions")
+        .select("id, partner_id, workspace_id, reference_type, base_cents, pct, amount_cents, status, note, created_at")
+        .order("created_at", { ascending: false })
+        .limit(300),
+      admin
+        .from("cf_partner_company_invites")
+        .select("id, partner_id, company_name, email, plan_slug, status, workspace_id, expires_at, accepted_at, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
+  const partners = partnersRes.data ?? [];
+  const links = linksRes.data ?? [];
+  const commissions = commissionsRes.data ?? [];
+  const byPartner = new Map<string, Array<Record<string, unknown>>>();
+  for (const link of links) {
+    const key = String(link.partner_id);
+    const list = byPartner.get(key) ?? [];
+    list.push(link as Record<string, unknown>);
+    byPartner.set(key, list);
+  }
+  const enriched = partners.map((p) => {
+    const own = byPartner.get(String(p.id)) ?? [];
+    const summary = summarizePortfolio(
+      own.map((l) => ({
+        workspace_id: String(l.workspace_id),
+        status: String(l.status),
+        subscription_status: null,
+        price_cents: 0,
+      })),
+    );
+    const ownCommissions = commissions.filter((c) => c.partner_id === p.id);
+    return {
+      ...p,
+      companies_count: summary.total,
+      active_companies: summary.active,
+      suspended_companies: summary.suspended,
+      commission_summary: summarizeCommissions(
+        ownCommissions.map((c) => ({ status: String(c.status), amount_cents: Number(c.amount_cents ?? 0) })),
+      ),
+    };
+  });
+  return {
+    partners: enriched,
+    members: membersRes.data ?? [],
+    links,
+    domains: domainsRes.data ?? [],
+    offers: offersRes.data ?? [],
+    commissions,
+    invites: invitesRes.data ?? [],
+    official_plans: OFFICIAL_PLANS.map((p) => ({ slug: p.slug, name: p.name, price_cents: p.priceCents })),
+  };
+}
+
+export async function handleAdminPartners(
+  admin: SupabaseClient,
+  req: Request,
+  url: URL,
+  userId: string,
+): Promise<Response> {
+  const action = url.searchParams.get("action") ?? "partners";
+  const body =
+    req.method === "GET" || req.method === "DELETE"
+      ? {}
+      : ((await req.json().catch(() => ({}))) as Record<string, unknown>);
+
+  if (req.method === "GET" && action === "partners") {
+    return jsonResponse(req, { data: await loadAll(admin), error: null });
+  }
+
+  if (req.method === "POST" && action === "partners") {
+    const commercialName = String(body.commercial_name ?? "").trim().slice(0, 120);
+    if (commercialName.length < 2) throw new ResponseError("Informe o nome comercial do parceiro.", 400);
+    const kind = PARTNER_KINDS.includes(String(body.kind)) ? String(body.kind) : "partner";
+    const parentId = String(body.parent_partner_id ?? "").trim() || null;
+    if (kind === "sub_reseller") {
+      if (!parentId) throw new ResponseError("Selecione o parceiro principal do sub-revendedor.", 400);
+      const { data: parent } = await admin
+        .from("cf_partners")
+        .select("id, kind, can_create_sub_resellers")
+        .eq("id", parentId)
+        .maybeSingle();
+      if (!parent || parent.kind !== "partner") {
+        throw new ResponseError("Parceiro principal inválido.", 400);
+      }
+    }
+    const slugBase = sanitizeSlug(body.slug || commercialName) || "parceiro";
+    const slug = `${slugBase}-${randomToken(3)}`;
+    const { data, error } = await admin
+      .from("cf_partners")
+      .insert({
+        parent_partner_id: kind === "sub_reseller" ? parentId : null,
+        kind,
+        legal_name: String(body.legal_name ?? "").trim().slice(0, 160),
+        commercial_name: commercialName,
+        slug,
+        contact_email: String(body.contact_email ?? "").trim().toLowerCase().slice(0, 160),
+        status: "active",
+        license_cost_cents: cents(body.license_cost_cents),
+        commission_pct: pct(body.commission_pct),
+        max_discount_pct: pct(body.max_discount_pct),
+        can_set_prices: Boolean(body.can_set_prices),
+        can_create_offers: Boolean(body.can_create_offers),
+        can_create_sub_resellers: Boolean(body.can_create_sub_resellers),
+        allowed_plan_slugs: planSlugs(body.allowed_plan_slugs),
+        max_client_companies: intOrZero(body.max_client_companies),
+        created_by: userId,
+      })
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível criar o parceiro.", 500);
+    await audit(admin, userId, "admin.partner_created", { partner_id: data.id, kind });
+    return jsonResponse(req, { data, error: null }, 201);
+  }
+
+  if (req.method === "PUT" && action === "partners") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    if (!partnerId) throw new ResponseError("Parceiro não informado.", 400);
+    const { data: current } = await admin.from("cf_partners").select("*").eq("id", partnerId).maybeSingle();
+    if (!current) throw new ResponseError("Parceiro não encontrado.", 404);
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (body.commercial_name !== undefined) {
+      const name = String(body.commercial_name).trim().slice(0, 120);
+      if (name.length < 2) throw new ResponseError("Nome comercial inválido.", 400);
+      patch.commercial_name = name;
+    }
+    if (body.legal_name !== undefined) patch.legal_name = String(body.legal_name).trim().slice(0, 160);
+    if (body.contact_email !== undefined) {
+      patch.contact_email = String(body.contact_email).trim().toLowerCase().slice(0, 160);
+    }
+    if (body.status !== undefined) {
+      if (!PARTNER_STATUSES.includes(String(body.status))) throw new ResponseError("Situação inválida.", 400);
+      patch.status = String(body.status);
+    }
+    if (body.license_cost_cents !== undefined) patch.license_cost_cents = cents(body.license_cost_cents);
+    if (body.commission_pct !== undefined) patch.commission_pct = pct(body.commission_pct);
+    if (body.max_discount_pct !== undefined) patch.max_discount_pct = pct(body.max_discount_pct);
+    if (body.can_set_prices !== undefined) patch.can_set_prices = Boolean(body.can_set_prices);
+    if (body.can_create_offers !== undefined) patch.can_create_offers = Boolean(body.can_create_offers);
+    if (body.can_create_sub_resellers !== undefined) {
+      patch.can_create_sub_resellers = Boolean(body.can_create_sub_resellers);
+    }
+    if (body.allowed_plan_slugs !== undefined) patch.allowed_plan_slugs = planSlugs(body.allowed_plan_slugs);
+    if (body.max_client_companies !== undefined) {
+      patch.max_client_companies = intOrZero(body.max_client_companies);
+    }
+    if (body.primary_color !== undefined) patch.primary_color = sanitizeColor(body.primary_color, "#111827");
+    if (body.accent_color !== undefined) patch.accent_color = sanitizeColor(body.accent_color, "#2563eb");
+    if (body.surface_color !== undefined) patch.surface_color = sanitizeColor(body.surface_color, "#ffffff");
+    if (body.logo_url !== undefined) patch.logo_url = sanitizeHttpsUrl(body.logo_url);
+    if (body.favicon_url !== undefined) patch.favicon_url = sanitizeHttpsUrl(body.favicon_url);
+    const { data, error } = await admin
+      .from("cf_partners")
+      .update(patch)
+      .eq("id", partnerId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível atualizar o parceiro.", 500);
+    await audit(admin, userId, "admin.partner_updated", { partner_id: partnerId, fields: Object.keys(patch) });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-member") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const memberEmail = String(body.email ?? "").trim().toLowerCase();
+    const role = MEMBER_ROLES.includes(String(body.role)) ? String(body.role) : "viewer";
+    if (!partnerId || !memberEmail) throw new ResponseError("Informe o parceiro e o e-mail do usuário.", 400);
+    const { data: partner } = await admin.from("cf_partners").select("id").eq("id", partnerId).maybeSingle();
+    if (!partner) throw new ResponseError("Parceiro não encontrado.", 404);
+    // Busca o usuário pelo e-mail via tabela de membros de empresa (fonte confiável de e-mail).
+    const { data: member } = await admin
+      .from("cf_workspace_members")
+      .select("user_id, email")
+      .ilike("email", memberEmail)
+      .limit(1)
+      .maybeSingle();
+    const targetUserId = String(member?.user_id ?? "").trim();
+    if (!targetUserId) {
+      throw new ResponseError(
+        "Usuário não encontrado. Peça para a pessoa criar uma conta na plataforma antes de vinculá-la ao parceiro.",
+        404,
+      );
+    }
+    const { data, error } = await admin
+      .from("cf_partner_members")
+      .upsert(
+        { partner_id: partnerId, user_id: targetUserId, role, status: "active" },
+        { onConflict: "partner_id,user_id" },
+      )
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível vincular o usuário ao parceiro.", 500);
+    await audit(admin, userId, "admin.partner_member_linked", {
+      partner_id: partnerId,
+      user_id: targetUserId,
+      role,
+    });
+    return jsonResponse(req, { data, error: null }, 201);
+  }
+
+  if (req.method === "DELETE" && action === "partner-member") {
+    const memberId = String(url.searchParams.get("id") ?? "").trim();
+    if (!memberId) throw new ResponseError("Vínculo não informado.", 400);
+    const { data } = await admin
+      .from("cf_partner_members")
+      .update({ status: "inactive" })
+      .eq("id", memberId)
+      .select("id, partner_id, user_id")
+      .maybeSingle();
+    if (!data) throw new ResponseError("Vínculo não encontrado.", 404);
+    await audit(admin, userId, "admin.partner_member_removed", {
+      partner_id: data.partner_id,
+      user_id: data.user_id,
+    });
+    return jsonResponse(req, { data: { removed: true }, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-assign-company") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const workspaceId = String(body.workspace_id ?? "").trim();
+    if (!partnerId || !workspaceId) throw new ResponseError("Informe o parceiro e a empresa.", 400);
+    const [{ data: partner }, { data: workspace }, { data: existing }] = await Promise.all([
+      admin.from("cf_partners").select("id, status").eq("id", partnerId).maybeSingle(),
+      admin.from("cf_workspaces").select("id, name").eq("id", workspaceId).maybeSingle(),
+      admin.from("cf_partner_workspaces").select("id, partner_id").eq("workspace_id", workspaceId).maybeSingle(),
+    ]);
+    if (!partner) throw new ResponseError("Parceiro não encontrado.", 404);
+    if (!workspace) throw new ResponseError("Empresa não encontrada.", 404);
+    if (existing && existing.partner_id !== partnerId) {
+      throw new ResponseError("Esta empresa já pertence a outro parceiro. Use a transferência de carteira.", 409);
+    }
+    const { data, error } = await admin
+      .from("cf_partner_workspaces")
+      .upsert(
+        {
+          partner_id: partnerId,
+          workspace_id: workspaceId,
+          status: "active",
+          assigned_by: userId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "workspace_id" },
+      )
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível vincular a empresa ao parceiro.", 500);
+    await audit(admin, userId, "admin.partner_company_assigned", {
+      partner_id: partnerId,
+      workspace_id: workspaceId,
+    });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-transfer-company") {
+    const linkId = String(body.link_id ?? "").trim();
+    const targetPartnerId = String(body.target_partner_id ?? "").trim();
+    if (!linkId || !targetPartnerId) throw new ResponseError("Informe o vínculo e o parceiro de destino.", 400);
+    const { data: link } = await admin
+      .from("cf_partner_workspaces")
+      .select("id, partner_id, workspace_id")
+      .eq("id", linkId)
+      .maybeSingle();
+    if (!link) throw new ResponseError("Vínculo não encontrado.", 404);
+    const { data: target } = await admin
+      .from("cf_partners")
+      .select("id, status")
+      .eq("id", targetPartnerId)
+      .maybeSingle();
+    if (!target) throw new ResponseError("Parceiro de destino não encontrado.", 404);
+    if (target.status !== "active") throw new ResponseError("O parceiro de destino não está ativo.", 409);
+    const { data, error } = await admin
+      .from("cf_partner_workspaces")
+      .update({ partner_id: targetPartnerId, assigned_by: userId, updated_at: new Date().toISOString() })
+      .eq("id", linkId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível transferir a empresa.", 500);
+    await audit(admin, userId, "admin.partner_company_transferred", {
+      workspace_id: link.workspace_id,
+      from_partner_id: link.partner_id,
+      to_partner_id: targetPartnerId,
+    });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-unassign-company") {
+    const linkId = String(body.link_id ?? "").trim();
+    if (!linkId) throw new ResponseError("Vínculo não informado.", 400);
+    const { data: link } = await admin
+      .from("cf_partner_workspaces")
+      .select("id, partner_id, workspace_id")
+      .eq("id", linkId)
+      .maybeSingle();
+    if (!link) throw new ResponseError("Vínculo não encontrado.", 404);
+    await admin.from("cf_partner_workspaces").delete().eq("id", linkId);
+    await audit(admin, userId, "admin.partner_company_unassigned", {
+      workspace_id: link.workspace_id,
+      partner_id: link.partner_id,
+    });
+    return jsonResponse(req, { data: { removed: true }, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-domain-ssl") {
+    const domainId = String(body.domain_id ?? "").trim();
+    const sslStatus = String(body.ssl_status ?? "");
+    if (!SSL_STATUSES.includes(sslStatus)) throw new ResponseError("Situação de SSL inválida.", 400);
+    const { data: row } = await admin
+      .from("cf_partner_domains")
+      .select("id, partner_id, domain, ownership_verified")
+      .eq("id", domainId)
+      .maybeSingle();
+    if (!row) throw new ResponseError("Domínio não encontrado.", 404);
+    if (sslStatus === "issued" && !row.ownership_verified) {
+      throw new ResponseError("Emita o SSL somente após a verificação de propriedade do domínio.", 409);
+    }
+    const { data, error } = await admin
+      .from("cf_partner_domains")
+      .update({
+        ssl_status: sslStatus,
+        status: sslStatus === "issued" ? "verified" : sslStatus === "failed" ? "failed" : "pending",
+        last_checked_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", domainId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível atualizar o SSL.", 500);
+    await audit(admin, userId, "admin.partner_domain_ssl", {
+      partner_id: row.partner_id,
+      domain: row.domain,
+      ssl_status: sslStatus,
+    });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-domain-add") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const domain = sanitizeDomain(body.domain);
+    if (!partnerId || !isValidDomain(domain)) throw new ResponseError("Informe o parceiro e um domínio válido.", 400);
+    const { data, error } = await admin
+      .from("cf_partner_domains")
+      .insert({
+        partner_id: partnerId,
+        domain,
+        verification_token: `cf-partner-verify-${randomToken()}`,
+        status: "pending",
+        ssl_status: "not_configured",
+      })
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Domínio já cadastrado ou inválido.", 409);
+    await audit(admin, userId, "admin.partner_domain_added", { partner_id: partnerId, domain });
+    return jsonResponse(req, { data, error: null }, 201);
+  }
+
+  if (req.method === "POST" && action === "partner-commission-status") {
+    const commissionId = String(body.commission_id ?? "").trim();
+    const status = String(body.status ?? "");
+    if (!COMMISSION_STATUSES.includes(status)) throw new ResponseError("Situação inválida.", 400);
+    const { data, error } = await admin
+      .from("cf_partner_commissions")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("id", commissionId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Comissão não encontrada.", 404);
+    await audit(admin, userId, "admin.partner_commission_status", {
+      commission_id: commissionId,
+      status,
+    });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  if (req.method === "POST" && action === "partner-commission-create") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const baseCents = cents(body.base_cents);
+    if (!partnerId || baseCents <= 0) throw new ResponseError("Informe o parceiro e o valor base.", 400);
+    const { data: partner } = await admin
+      .from("cf_partners")
+      .select("id, commission_pct")
+      .eq("id", partnerId)
+      .maybeSingle();
+    if (!partner) throw new ResponseError("Parceiro não encontrado.", 404);
+    const pctValue = body.pct !== undefined ? pct(body.pct) : Number(partner.commission_pct ?? 0);
+    const { data, error } = await admin
+      .from("cf_partner_commissions")
+      .insert({
+        partner_id: partnerId,
+        workspace_id: String(body.workspace_id ?? "").trim() || null,
+        reference_type: "manual",
+        base_cents: baseCents,
+        pct: pctValue,
+        amount_cents: computeCommissionCents(baseCents, pctValue),
+        status: "pending",
+        note: String(body.note ?? "").trim().slice(0, 300),
+        created_by: userId,
+      })
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível registrar a comissão.", 500);
+    await audit(admin, userId, "admin.partner_commission_created", {
+      partner_id: partnerId,
+      commission_id: data.id,
+    });
+    return jsonResponse(req, { data, error: null }, 201);
+  }
+
+  throw new ResponseError("Operação de parceiros inválida.", 400);
+}

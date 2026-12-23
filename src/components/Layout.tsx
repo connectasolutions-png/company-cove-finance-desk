@@ -4,6 +4,7 @@ import gsap from "gsap";
 import {
   ArrowLeftRight,
   BookOpen,
+  Building2,
   Bot,
   CalendarDays,
   ChevronLeft,
@@ -37,6 +38,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
+import { usePartnerAccess } from "./PartnerAccess";
 import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { CommandPalette } from "./CommandPalette";
 import { PlanCheckoutGate } from "./PlanCheckoutGate";
@@ -207,6 +209,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/mensagens": "Mensagens e Régua de Cobrança",
   "/sugestoes": "Sugestões e Atendimento",
   "/auditoria": "Observabilidade e Privacidade",
+  "/parceiro": "Painel do Parceiro",
   "/financeiro": "Financeiro · Entradas e Saídas",
   "/conciliacao": "Conciliação Financeira",
   "/acordos": "Recuperação de Inadimplência",
@@ -270,18 +273,32 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     const mod = NAV_MODULE[item.id];
     return !mod || can(mod, "view");
   });
-  const navItems = globalAccess.data?.global_admin
-    ? [
-        ...visibleNav,
-        {
-          to: "/administracao",
-          id: "administracao",
-          label: "Administração",
-          shortLabel: "Admin.",
-          icon: ShieldCheck,
-        },
-      ]
-    : visibleNav;
+  const partnerAccess = usePartnerAccess();
+  const navItems = [
+    ...visibleNav,
+    ...(partnerAccess.data
+      ? [
+          {
+            to: "/parceiro",
+            id: "parceiro",
+            label: "Painel do Parceiro",
+            shortLabel: "Parceiro",
+            icon: Building2,
+          },
+        ]
+      : []),
+    ...(globalAccess.data?.global_admin
+      ? [
+          {
+            to: "/administracao",
+            id: "administracao",
+            label: "Administração",
+            shortLabel: "Admin.",
+            icon: ShieldCheck,
+          },
+        ]
+      : []),
+  ];
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);

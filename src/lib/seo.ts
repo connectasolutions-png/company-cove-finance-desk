@@ -229,6 +229,8 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/recuperacao",
   "/relacionamento",
   "/sugestoes",
+  "/parceiro",
+  "/convite-parceiro",
   "/api",
 ];
 
