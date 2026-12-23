@@ -1,0 +1,8 @@
+import { createFileRoute } from "@tanstack/react-router";
+async function handle({ request }: { request: Request }) {
+  const { handleRequest } = await import("@/lib/cobra/cf-support.server");
+  return handleRequest(request);
+}
+export const Route = createFileRoute("/api/cf-support")({
+  server: { handlers: { GET: handle, POST: handle, OPTIONS: handle } },
+});

@@ -66,11 +66,13 @@ function sanitizeClientOut(
   row: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> | null {
   if (!row || typeof row !== "object") return null;
-  const { cpf_ciphertext, cpf_digits_hash, ...rest } = row;
+  const { cpf_ciphertext, cpf_digits_hash, cnpj_ciphertext, cnpj_digits_hash, ...rest } = row;
   void cpf_digits_hash;
+  void cnpj_digits_hash;
   return {
     ...rest,
     has_cpf: Boolean(cpf_ciphertext),
+    has_cnpj: Boolean(cnpj_ciphertext),
   };
 }
 
@@ -97,8 +99,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     // DASHBOARD SUMMARY
     // =========================================================================
     if (resource === "dashboard" && req.method === "GET") {
-      const [clientsRes, chargesRes, txRes, leadsRes, apptsRes, msgsRes] = await Promise.all([
-        admin.from("cf_clients").select("id, status").eq("workspace_id", auth.workspaceId),
+      const [clientsRes, chargesRes, txRes, leadsRes, apptsRes, msgsRes, contractsRes, scheduledRes, paymentsRes] = await Promise.all([
+        admin
+          .from("cf_clients")
+          .select("id, name, email, phone_sanitized, company_name, status, created_at")
+          .eq("workspace_id", auth.workspaceId),
         admin
           .from("cf_charges")
           .select(
@@ -106,13 +111,13 @@ export async function handleRequest(req: Request): Promise<Response> {
           )
           .eq("workspace_id", auth.workspaceId)
           .order("due_date", { ascending: false })
-          .limit(200),
+          .limit(500),
         admin
           .from("cf_transactions")
           .select("*")
           .eq("workspace_id", auth.workspaceId)
           .order("occurred_at", { ascending: false })
-          .limit(300),
+          .limit(500),
         admin
           .from("cf_leads")
           .select("id, stage, estimated_value_cents")
@@ -126,10 +131,26 @@ export async function handleRequest(req: Request): Promise<Response> {
           .limit(8),
         admin
           .from("cf_messages")
-          .select("id, status, event_type, created_at")
+          .select("id, status, event_type, created_at, error_detail, client_id, charge_id, phone_sanitized, message")
           .eq("workspace_id", auth.workspaceId)
           .order("created_at", { ascending: false })
-          .limit(100),
+          .limit(200),
+        admin
+          .from("cf_contracts")
+          .select("id, status, amount_cents, next_billing_date, name, client_id")
+          .eq("workspace_id", auth.workspaceId),
+        admin
+          .from("cf_scheduled_messages")
+          .select("id, status, scheduled_for, template_key, charge_id, cf_charges(charge_code, title, due_date, cf_clients(name))")
+          .eq("workspace_id", auth.workspaceId)
+          .order("scheduled_for", { ascending: true })
+          .limit(120),
+        admin
+          .from("cf_charge_payments")
+          .select("id, charge_id, amount_cents, paid_at, method, source, status, created_at, cf_charges(charge_code, title, cf_clients(name))")
+          .eq("workspace_id", auth.workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(80),
       ]);
 
       return jsonResponse(req, {
@@ -142,6 +163,9 @@ export async function handleRequest(req: Request): Promise<Response> {
           leads: leadsRes.data ?? [],
           appointments: apptsRes.data ?? [],
           messages: msgsRes.data ?? [],
+          contracts: contractsRes.data ?? [],
+          scheduled_messages: scheduledRes.data ?? [],
+          payments: paymentsRes.data ?? [],
         },
         error: null,
       });
@@ -241,8 +265,27 @@ export async function handleRequest(req: Request): Promise<Response> {
           if (!existingClient) await assertWithinLimit(admin, auth.workspaceId, "clients", 1);
         }
 
+        const personType = String(body.person_type ?? "pf") === "pj" ? "pj" : "pf";
+        const rawCnpj = String(body.cnpj ?? "").replace(/\D/g, "");
+        let cnpjMasked = "";
+        let cnpjHash: string | null = null;
+        let cnpjCiphertext: string | null = null;
+        if (rawCnpj.length > 0) {
+          if (rawCnpj.length !== 14) {
+            return jsonResponse(req, { data: null, error: "CNPJ deve conter 14 dígitos." }, 400);
+          }
+          cnpjMasked = `${rawCnpj.slice(0, 2)}.${rawCnpj.slice(2, 5)}.${rawCnpj.slice(5, 8)}/${rawCnpj.slice(8, 12)}-${rawCnpj.slice(12)}`;
+          cnpjHash = await sha256Hex(`${auth.workspaceId}:cnpj:${rawCnpj}`);
+          cnpjCiphertext = await encryptSecret(rawCnpj, "client_cnpj");
+        }
+
         const upsertPayload: Record<string, unknown> = {
           workspace_id: auth.workspaceId,
+          person_type: personType,
+          state: String(body.state ?? "").trim().slice(0, 2).toUpperCase(),
+          postal_code: String(body.postal_code ?? "").trim().slice(0, 12),
+          neighborhood: String(body.neighborhood ?? "").trim().slice(0, 80),
+          complement: String(body.complement ?? "").trim().slice(0, 80),
           name,
           email: String(body.email ?? "")
             .trim()
@@ -280,6 +323,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           upsertPayload.cpf_digits_hash = cpfHash;
           upsertPayload.cpf_ciphertext = cpfCiphertext;
         }
+        if (rawCnpj.length > 0) {
+          upsertPayload.cnpj_masked = cnpjMasked;
+          upsertPayload.cnpj_digits_hash = cnpjHash;
+          upsertPayload.cnpj_ciphertext = cnpjCiphertext;
+        }
 
         const { data, error } = await admin
           .from("cf_clients")
@@ -311,6 +359,21 @@ export async function handleRequest(req: Request): Promise<Response> {
           patch.company_name = body.company_name.trim().slice(0, 120);
         if (typeof body.address === "string") patch.address = body.address.trim().slice(0, 200);
         if (typeof body.city === "string") patch.city = body.city.trim().slice(0, 80);
+        if (typeof body.state === "string") patch.state = body.state.trim().slice(0, 2).toUpperCase();
+        if (typeof body.postal_code === "string") patch.postal_code = body.postal_code.trim().slice(0, 12);
+        if (typeof body.neighborhood === "string")
+          patch.neighborhood = body.neighborhood.trim().slice(0, 80);
+        if (typeof body.complement === "string") patch.complement = body.complement.trim().slice(0, 80);
+        if (body.person_type === "pf" || body.person_type === "pj") patch.person_type = body.person_type;
+        if (typeof body.cnpj === "string" && body.cnpj.replace(/\D/g, "").length > 0) {
+          const digits = body.cnpj.replace(/\D/g, "");
+          if (digits.length !== 14) {
+            return jsonResponse(req, { data: null, error: "CNPJ deve conter 14 dígitos." }, 400);
+          }
+          patch.cnpj_masked = `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+          patch.cnpj_digits_hash = await sha256Hex(`${auth.workspaceId}:cnpj:${digits}`);
+          patch.cnpj_ciphertext = await encryptSecret(digits, "client_cnpj");
+        }
         if (typeof body.notes === "string") patch.notes = body.notes.trim().slice(0, 600);
         if (typeof body.avatar_url === "string")
           patch.avatar_url = body.avatar_url.trim().slice(0, 500);
@@ -502,6 +565,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                 : "pix",
               installment_number: idx + 1,
               installment_total: installments,
+              contract_id: body.contract_id ? String(body.contract_id) : null,
               auto_send_whatsapp: body.auto_send_whatsapp !== false,
               attachment_url: String(body.attachment_url ?? "")
                 .trim()
@@ -517,6 +581,10 @@ export async function handleRequest(req: Request): Promise<Response> {
 
           if (!error && charge) {
             createdCharges.push(sanitizeChargeOut(charge as Record<string, unknown>));
+            const { rescheduleChargeMessages } = await import("./collection.server");
+            await rescheduleChargeMessages(admin, auth.workspaceId, String(charge.id)).catch(
+              () => undefined,
+            );
           }
         }
 
@@ -562,6 +630,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           if (error || !synced) {
             return jsonResponse(req, { data: null, error: "Erro ao dar baixa na cobrança." }, 500);
           }
+          const { cancelPendingMessages } = await import("./collection.server");
+          await cancelPendingMessages(admin, auth.workspaceId, id).catch(() => undefined);
           return jsonResponse(req, { data: synced, error: null });
         }
 
@@ -584,6 +654,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           .single();
         if (error || !data)
           return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+        if (patch.due_date || patch.status === "cancelled") {
+          const { rescheduleChargeMessages, cancelPendingMessages } = await import(
+            "./collection.server"
+          );
+          if (patch.status === "cancelled") {
+            await cancelPendingMessages(admin, auth.workspaceId, id).catch(() => undefined);
+          } else {
+            await rescheduleChargeMessages(admin, auth.workspaceId, id).catch(() => undefined);
+          }
+        }
         return jsonResponse(req, {
           data: sanitizeChargeOut(data as Record<string, unknown>),
           error: null,

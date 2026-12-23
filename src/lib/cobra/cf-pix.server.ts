@@ -1,6 +1,7 @@
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
 import { decryptSecret, encryptSecret, maskLast4, sha256Hex } from "./crypto.server";
 import { dispatchEvolutionMessage, loadEvolutionCredentials } from "./evolution.server";
+import { ensurePortalLink } from "./portal.server";
 import {
   extractMercadoPagoError,
   loadMercadoPagoCredentials,
@@ -552,15 +553,31 @@ async function sendChargePixOnWhatsApp(
         "Olá {{nome}}! Sua cobrança #{{codigo}} ({{descricao}}) no valor de {{valor}} com vencimento em {{vencimento}} está disponível.\n\nUse o QR Code acima ou copie a chave PIX abaixo:\n{{pix_copia_cola}}",
     );
 
-  const rendered = renderTemplate(template, {
+  // Link individual do portal do cliente — incluído automaticamente em toda mensagem de cobrança
+  const portal = await ensurePortalLink(
+    admin,
+    workspaceId,
+    String(charge.client_id ?? ""),
+  ).catch(() => null);
+  const portalUrl = portal?.url ?? "";
+
+  const renderedBase = renderTemplate(template, {
     nome: String(client.name ?? "Cliente"),
+    primeiro_nome: String(client.name ?? "Cliente").split(/\s+/)[0] || "Cliente",
     codigo: String(charge.charge_code ?? ""),
     descricao: String(charge.title ?? ""),
     valor: formatCurrencyBRL(Number(charge.amount_cents ?? 0)),
     vencimento: formatDateBR(String(charge.due_date ?? "")),
-    pix_copia_cola: "",
+    pix_copia_cola: pixCode,
+    link_pagamento: String(charge.pix_ticket_url ?? ""),
+    codigo_pix: pixCode,
+    link_portal: portalUrl,
     empresa: String(ws?.name ?? "Nossa empresa"),
   }).trim();
+  const rendered =
+    portalUrl && !renderedBase.includes(portalUrl)
+      ? `${renderedBase}\n\nAcompanhe sua cobrança no portal: ${portalUrl}`
+      : renderedBase;
 
   const dispatch = await dispatchEvolutionMessage({
     admin,

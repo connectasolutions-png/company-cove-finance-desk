@@ -221,6 +221,9 @@ export const api = {
     leads: Lead[];
     appointments: Appointment[];
     messages: MessageLog[];
+    contracts?: Array<Record<string, unknown>>;
+    scheduled_messages?: Array<Record<string, unknown>>;
+    payments?: Array<Record<string, unknown>>;
   }> {
     if (demoModeActive) {
       return {
@@ -230,6 +233,9 @@ export const api = {
         leads: [...demoStore.leads],
         appointments: [...demoStore.appointments],
         messages: [...demoStore.messages],
+        contracts: [],
+        scheduled_messages: [],
+        payments: [],
       };
     }
     return invokeEdge("cf-api", { query: { resource: "dashboard" } });
@@ -279,10 +285,16 @@ export const api = {
     name: string;
     email?: string;
     cpf?: string;
+    cnpj?: string;
+    person_type?: "pf" | "pj";
     phone_raw: string;
     company_name?: string;
     address?: string;
     city?: string;
+    state?: string;
+    postal_code?: string;
+    neighborhood?: string;
+    complement?: string;
     notes?: string;
     tags?: string[];
     avatar_url?: string;
@@ -316,6 +328,12 @@ export const api = {
         total_billed_cents: 0,
         total_paid_cents: 0,
         created_at: new Date().toISOString(),
+        person_type: input.person_type ?? "pf",
+        cnpj_masked: input.cnpj ? input.cnpj.replace(/\D/g, "") : "",
+        state: input.state ?? "",
+        postal_code: input.postal_code ?? "",
+        neighborhood: input.neighborhood ?? "",
+        complement: input.complement ?? "",
       };
       demoStore.clients = [created, ...demoStore.clients];
       return created;
@@ -323,7 +341,7 @@ export const api = {
     return invokeEdge("cf-api", { method: "POST", query: { resource: "clients" }, body: input });
   },
 
-  async updateClient(id: string, patch: Partial<Client> & { cpf?: string }): Promise<Client> {
+  async updateClient(id: string, patch: Partial<Client> & { cpf?: string; cnpj?: string }): Promise<Client> {
     if (demoModeActive) {
       const cleanCpf = (patch.cpf ?? "").replace(/\D/g, "");
       if (cleanCpf.length > 0 && !isValidCpf(cleanCpf)) {

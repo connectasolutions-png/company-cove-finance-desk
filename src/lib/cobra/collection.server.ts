@@ -1,0 +1,311 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { dispatchEvolutionMessage, loadEvolutionCredentials } from "./evolution.server";
+import { ensurePortalLink } from "./portal.server";
+import { loadTemplate, renderMessageTemplate } from "./templates.server";
+import { formatCurrencyBRL, formatDateBR } from "./validators.server";
+
+export const DEFAULT_RULES = [
+  { name: "3 dias antes do vencimento", offset_days: -3, send_time: "09:00", template_key: "before_due", sort_order: 1 },
+  { name: "No dia do vencimento", offset_days: 0, send_time: "09:00", template_key: "on_due", sort_order: 2 },
+  { name: "3 dias após o vencimento", offset_days: 3, send_time: "09:00", template_key: "after_due", sort_order: 3 },
+  { name: "7 dias após o vencimento", offset_days: 7, send_time: "09:00", template_key: "second_overdue", sort_order: 4 },
+];
+
+export async function ensureDefaultRules(admin: SupabaseClient, workspaceId: string): Promise<void> {
+  const { count } = await admin
+    .from("cf_collection_rules")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId);
+  if ((count ?? 0) > 0) return;
+  await admin.from("cf_collection_rules").insert(
+    DEFAULT_RULES.map((r) => ({ ...r, workspace_id: workspaceId, channel: "whatsapp", is_active: true })),
+  );
+}
+
+function addDaysIso(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate.slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Converte data local de Brasília (UTC-3) + HH:MM em ISO UTC. */
+export function brasiliaDateTimeToUtcIso(dateIso: string, timeHHMM: string): string {
+  const [h, m] = (timeHHMM || "09:00").split(":").map((v) => Number(v) || 0);
+  const [y, mo, d] = dateIso.slice(0, 10).split("-").map((v) => Number(v));
+  return new Date(Date.UTC(y, (mo || 1) - 1, d || 1, (h || 0) + 3, m || 0, 0)).toISOString();
+}
+
+export function brasiliaTodayIso(now = new Date()): string {
+  return new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * Recalcula agendamentos futuros de uma cobrança (após criar ou alterar vencimento).
+ * Nunca duplica mensagens já enviadas: usa dedupe_key = charge:rule:dueDate.
+ */
+export async function rescheduleChargeMessages(
+  admin: SupabaseClient,
+  workspaceId: string,
+  chargeId: string,
+): Promise<{ scheduled: number; cancelled: number }> {
+  const { data: charge } = await admin
+    .from("cf_charges")
+    .select("id, client_id, due_date, status")
+    .eq("id", chargeId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (!charge) return { scheduled: 0, cancelled: 0 };
+
+  const { data: rules } = await admin
+    .from("cf_collection_rules")
+    .select("id, offset_days, send_time, template_key, is_active")
+    .eq("workspace_id", workspaceId)
+    .order("sort_order", { ascending: true });
+
+  const { data: pending } = await admin
+    .from("cf_scheduled_messages")
+    .select("id, dedupe_key")
+    .eq("workspace_id", workspaceId)
+    .eq("charge_id", chargeId)
+    .eq("status", "pending");
+
+  const { data: sent } = await admin
+    .from("cf_scheduled_messages")
+    .select("dedupe_key")
+    .eq("workspace_id", workspaceId)
+    .eq("charge_id", chargeId)
+    .eq("status", "sent");
+  const sentKeys = new Set((sent ?? []).map((s) => String(s.dedupe_key)));
+
+  const dueDate = String(charge.due_date ?? "").slice(0, 10);
+  const nowIso = new Date().toISOString();
+  const chargeOpen = charge.status === "pending" || charge.status === "overdue";
+
+  const desired = new Map<string, Record<string, unknown>>();
+  if (chargeOpen && dueDate) {
+    for (const rule of rules ?? []) {
+      if (rule.is_active === false) continue;
+      const targetDate = addDaysIso(dueDate, Number(rule.offset_days ?? 0));
+      const scheduledFor = brasiliaDateTimeToUtcIso(targetDate, String(rule.send_time ?? "09:00"));
+      const dedupeKey = `${chargeId}:${rule.id}:${dueDate}`;
+      if (sentKeys.has(dedupeKey)) continue;
+      if (scheduledFor <= nowIso) continue;
+      desired.set(dedupeKey, {
+        workspace_id: workspaceId,
+        charge_id: chargeId,
+        client_id: charge.client_id,
+        rule_id: rule.id,
+        template_key: rule.template_key,
+        scheduled_for: scheduledFor,
+        status: "pending",
+        dedupe_key: dedupeKey,
+        updated_at: nowIso,
+      });
+    }
+  }
+
+  let cancelled = 0;
+  for (const row of pending ?? []) {
+    if (!desired.has(String(row.dedupe_key))) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({ status: "cancelled", updated_at: nowIso })
+        .eq("id", row.id)
+        .eq("status", "pending");
+      cancelled += 1;
+    }
+  }
+
+  let scheduled = 0;
+  for (const [dedupeKey, payload] of desired) {
+    const { error } = await admin
+      .from("cf_scheduled_messages")
+      .upsert(payload, { onConflict: "dedupe_key", ignoreDuplicates: false });
+    if (!error) scheduled += 1;
+    void dedupeKey;
+  }
+  return { scheduled, cancelled };
+}
+
+export async function cancelPendingMessages(
+  admin: SupabaseClient,
+  workspaceId: string,
+  chargeId: string,
+): Promise<number> {
+  const { data } = await admin
+    .from("cf_scheduled_messages")
+    .update({ status: "cancelled", updated_at: new Date().toISOString() })
+    .eq("workspace_id", workspaceId)
+    .eq("charge_id", chargeId)
+    .eq("status", "pending")
+    .select("id");
+  return (data ?? []).length;
+}
+
+export interface ProcessResult {
+  processed: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  autoSendEnabled: boolean;
+}
+
+/**
+ * Processa a fila da régua automática. Executado no backend (cron ou ação manual).
+ * Envios automáticos só ocorrem se o administrador da empresa ativou auto_send_enabled.
+ */
+export async function processDueScheduledMessages(params: {
+  admin: SupabaseClient;
+  workspaceId: string;
+  origin?: string;
+  force?: boolean;
+  limit?: number;
+}): Promise<ProcessResult> {
+  const { admin, workspaceId } = params;
+  const { data: ws } = await admin
+    .from("cf_workspaces")
+    .select("name, auto_send_enabled, portal_base_url")
+    .eq("id", workspaceId)
+    .maybeSingle();
+  const autoSendEnabled = ws?.auto_send_enabled === true;
+  if (!autoSendEnabled && !params.force) {
+    return { processed: 0, sent: 0, failed: 0, skipped: 0, autoSendEnabled: false };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: due } = await admin
+    .from("cf_scheduled_messages")
+    .select("id, charge_id, client_id, template_key, attempts")
+    .eq("workspace_id", workspaceId)
+    .eq("status", "pending")
+    .lte("scheduled_for", nowIso)
+    .order("scheduled_for", { ascending: true })
+    .limit(Math.min(50, params.limit ?? 25));
+
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  const evoCreds = await loadEvolutionCredentials(admin, workspaceId).catch(() => null);
+
+  for (const item of due ?? []) {
+    const attempts = Number(item.attempts ?? 0);
+    if (attempts >= 3) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({ status: "failed", last_error: "Máximo de tentativas atingido.", updated_at: nowIso })
+        .eq("id", item.id);
+      failed += 1;
+      continue;
+    }
+
+    const { data: charge } = await admin
+      .from("cf_charges")
+      .select("*, cf_clients(id, name, phone_sanitized, email)")
+      .eq("id", item.charge_id)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
+
+    if (!charge || charge.status === "paid" || charge.status === "cancelled" || charge.status === "refunded") {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({ status: "skipped", last_error: "Cobrança paga ou cancelada.", updated_at: nowIso })
+        .eq("id", item.id);
+      skipped += 1;
+      continue;
+    }
+
+    const client = (charge.cf_clients ?? {}) as Record<string, unknown>;
+    const phone = String(client.phone_sanitized ?? "");
+    if (!phone || !evoCreds) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({
+          status: "failed",
+          attempts: attempts + 1,
+          last_error: !phone ? "Cliente sem WhatsApp." : "Evolution API não configurada.",
+          updated_at: nowIso,
+        })
+        .eq("id", item.id);
+      failed += 1;
+      continue;
+    }
+
+    const tpl = await loadTemplate(admin, workspaceId, String(item.template_key || "before_due"));
+    if (!tpl.isActive) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({ status: "skipped", last_error: "Modelo desativado.", updated_at: nowIso })
+        .eq("id", item.id);
+      skipped += 1;
+      continue;
+    }
+
+    const portal = await ensurePortalLink(
+      admin,
+      workspaceId,
+      String(charge.client_id),
+      params.origin,
+    ).catch(() => null);
+    const dueDate = String(charge.due_date ?? "").slice(0, 10);
+    const today = brasiliaTodayIso();
+    const diffDays = Math.round(
+      (new Date(`${today}T12:00:00Z`).getTime() - new Date(`${dueDate}T12:00:00Z`).getTime()) / 86400000,
+    );
+    const fullName = String(client.name ?? "Cliente");
+    const message = renderMessageTemplate(tpl.content, {
+      primeiro_nome: fullName.split(/\s+/)[0] || "Cliente",
+      nome_completo: fullName,
+      descricao: String(charge.title ?? ""),
+      valor: formatCurrencyBRL(Number(charge.amount_cents ?? 0)),
+      vencimento: formatDateBR(dueDate),
+      dias_atraso: String(Math.max(0, diffDays)),
+      link_pagamento: String(charge.pix_ticket_url ?? ""),
+      qr_code_pix: String(charge.pix_qr_code_base64 ?? ""),
+      codigo_pix: String(charge.pix_qr_code ?? ""),
+      proximo_vencimento: "",
+      comprovante: String(charge.receipt_url ?? ""),
+      link_portal: portal?.url ?? "",
+    }).trim();
+
+    const dispatch = await dispatchEvolutionMessage({
+      admin,
+      workspaceId,
+      phoneRaw: phone,
+      message,
+      eventType: tpl.key === "after_due" || tpl.key === "second_overdue" ? "overdue_notice" : "due_reminder",
+      clientId: String(charge.client_id ?? ""),
+      chargeId: String(charge.id ?? ""),
+      qrCodeBase64: String(charge.pix_qr_code_base64 ?? ""),
+      followUpText: String(charge.pix_qr_code ?? "") || null,
+      maxRetries: 2,
+    });
+
+    if (dispatch.ok) {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          attempts: attempts + 1,
+          message_id: dispatch.messageId,
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", item.id);
+      sent += 1;
+    } else {
+      await admin
+        .from("cf_scheduled_messages")
+        .update({
+          status: attempts + 1 >= 3 ? "failed" : "pending",
+          attempts: attempts + 1,
+          last_error: dispatch.error ?? "Falha no envio.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", item.id);
+      failed += 1;
+    }
+  }
+
+  return { processed: (due ?? []).length, sent, failed, skipped, autoSendEnabled };
+}

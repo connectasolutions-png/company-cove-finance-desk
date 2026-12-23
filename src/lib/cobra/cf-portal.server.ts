@@ -1,0 +1,238 @@
+import { handleCorsPreflight, jsonResponse } from "./cors.server";
+import { createAdminClient, ResponseError } from "./supabase.server";
+import { resolvePortalToken } from "./portal.server";
+import { generateProtocol, sendSupportEmail, SUPPORT_ADMIN_EMAIL } from "./support.server";
+
+const ALLOWED_MIME_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+const MAX_BYTES = 5 * 1024 * 1024;
+
+async function signedUrl(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  path: string,
+): Promise<string> {
+  if (!path) return "";
+  const { data } = await admin.storage.from("cf-media").createSignedUrl(path, 3600);
+  return data?.signedUrl ?? "";
+}
+
+export async function handleRequest(req: Request): Promise<Response> {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
+  try {
+    const admin = await createAdminClient();
+    const url = new URL(req.url);
+    const token = url.searchParams.get("token") ?? "";
+
+    if (req.method === "GET") {
+      const portal = await resolvePortalToken(admin, token, "view");
+      if (!portal)
+        return jsonResponse(
+          req,
+          { data: null, error: "Link do portal inválido, expirado ou revogado." },
+          401,
+        );
+
+      const [chargesRes, contractsRes, paymentsRes] = await Promise.all([
+        admin
+          .from("cf_charges")
+          .select(
+            "id, charge_code, title, description, amount_cents, paid_amount_cents, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at",
+          )
+          .eq("workspace_id", portal.workspaceId)
+          .eq("client_id", portal.clientId)
+          .order("due_date", { ascending: false })
+          .limit(120),
+        admin
+          .from("cf_contracts")
+          .select("id, name, description, amount_cents, periodicity, start_date, end_date, due_day, next_billing_date, status")
+          .eq("workspace_id", portal.workspaceId)
+          .eq("client_id", portal.clientId)
+          .order("created_at", { ascending: false }),
+        admin
+          .from("cf_charge_payments")
+          .select("id, charge_id, amount_cents, paid_at, method, source, status, receipt_path, receipt_url, notes, created_at")
+          .eq("workspace_id", portal.workspaceId)
+          .eq("client_id", portal.clientId)
+          .order("created_at", { ascending: false })
+          .limit(120),
+      ]);
+
+      const charges = await Promise.all(
+        (chargesRes.data ?? []).map(async (ch) => ({
+          ...ch,
+          receipt_signed_url: ch.receipt_path
+            ? await signedUrl(admin, String(ch.receipt_path))
+            : ch.receipt_url || "",
+        })),
+      );
+      const payments = await Promise.all(
+        (paymentsRes.data ?? []).map(async (p) => ({
+          ...p,
+          receipt_signed_url: p.receipt_path
+            ? await signedUrl(admin, String(p.receipt_path))
+            : p.receipt_url || "",
+        })),
+      );
+
+      return jsonResponse(req, {
+        data: {
+          workspace: {
+            name: String(portal.workspace["name"] ?? ""),
+            phone: String(portal.workspace["phone"] ?? ""),
+            email: String(portal.workspace["email"] ?? ""),
+            pix_key_label: String(portal.workspace["pix_key_label"] ?? ""),
+          },
+          client: {
+            id: String(portal.client["id"] ?? ""),
+            name: String(portal.client["name"] ?? ""),
+            email: String(portal.client["email"] ?? ""),
+            phone_sanitized: String(portal.client["phone_sanitized"] ?? ""),
+            cpf_masked: String(portal.client["cpf_masked"] ?? ""),
+            company_name: String(portal.client["company_name"] ?? ""),
+            person_type: String(portal.client["person_type"] ?? "pf"),
+          },
+          charges,
+          contracts: contractsRes.data ?? [],
+          payments,
+        },
+        error: null,
+      });
+    }
+
+    if (req.method === "POST") {
+      const action = url.searchParams.get("action") ?? "";
+      const portal = await resolvePortalToken(admin, token, action || "action");
+      if (!portal)
+        return jsonResponse(
+          req,
+          { data: null, error: "Link do portal inválido, expirado ou revogado." },
+          401,
+        );
+
+      if (action === "upload-receipt") {
+        const formData = await req.formData();
+        const chargeId = String(formData.get("charge_id") ?? "").trim();
+        const file = formData.get("file");
+        if (!chargeId || !(file instanceof File))
+          return jsonResponse(req, { data: null, error: "Selecione a cobrança e o comprovante." }, 400);
+        const ext = ALLOWED_MIME_EXT[file.type];
+        if (!ext)
+          return jsonResponse(req, { data: null, error: "Envie PNG, JPG, WEBP ou PDF." }, 400);
+        if (file.size > MAX_BYTES)
+          return jsonResponse(req, { data: null, error: "O arquivo excede 5 MB." }, 400);
+
+        const { data: charge } = await admin
+          .from("cf_charges")
+          .select("id, amount_cents, status")
+          .eq("id", chargeId)
+          .eq("workspace_id", portal.workspaceId)
+          .eq("client_id", portal.clientId)
+          .maybeSingle();
+        if (!charge)
+          return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+
+        const objectPath = `${portal.workspaceId}/receipts/portal-${crypto.randomUUID()}.${ext}`;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const { error: upErr } = await admin.storage.from("cf-media").upload(objectPath, bytes, {
+          contentType: file.type,
+          upsert: false,
+        });
+        if (upErr)
+          return jsonResponse(req, { data: null, error: "Não foi possível enviar o comprovante." }, 500);
+
+        const { data: payment, error } = await admin
+          .from("cf_charge_payments")
+          .insert({
+            workspace_id: portal.workspaceId,
+            charge_id: chargeId,
+            client_id: portal.clientId,
+            amount_cents: Number(charge.amount_cents ?? 0),
+            paid_at: new Date().toISOString().slice(0, 10),
+            method: "pix",
+            source: "portal_receipt",
+            status: "pending_review",
+            receipt_path: objectPath,
+            notes: "Comprovante enviado pelo cliente pelo portal.",
+          })
+          .select("id, status, created_at")
+          .single();
+        if (error || !payment)
+          return jsonResponse(req, { data: null, error: "Erro ao registrar comprovante." }, 500);
+
+        await admin.from("cf_charge_history").insert({
+          workspace_id: portal.workspaceId,
+          charge_id: chargeId,
+          action: "receipt_uploaded_by_client",
+          changes: { payment_id: payment.id, path: objectPath },
+        });
+
+        return jsonResponse(
+          req,
+          {
+            data: {
+              payment,
+              message:
+                "Comprovante enviado! Ele ficará pendente de conferência até a validação da empresa.",
+            },
+            error: null,
+          },
+          201,
+        );
+      }
+
+      if (action === "request-support") {
+        const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+        const subject = String(body.subject ?? "")
+          .trim()
+          .slice(0, 140);
+        const description = String(body.description ?? "")
+          .trim()
+          .slice(0, 3000);
+        if (subject.length < 3 || description.length < 10)
+          return jsonResponse(req, { data: null, error: "Informe assunto e descrição." }, 400);
+        const protocol = generateProtocol();
+        const { data: created, error } = await admin
+          .from("cf_support_requests")
+          .insert({
+            workspace_id: portal.workspaceId,
+            protocol,
+            request_type: "duvida",
+            subject,
+            description,
+            requester_name: String(portal.client["name"] ?? ""),
+            requester_email: String(portal.client["email"] ?? ""),
+            status: "received",
+          })
+          .select("id, protocol")
+          .single();
+        if (error || !created)
+          return jsonResponse(req, { data: null, error: "Erro ao registrar atendimento." }, 500);
+        const emailResult = await sendSupportEmail({
+          to: SUPPORT_ADMIN_EMAIL,
+          subject: `[${protocol}] Atendimento pelo portal — ${subject}`,
+          text: `Cliente: ${String(portal.client["name"] ?? "")}\nEmpresa: ${String(portal.workspace["name"] ?? "")}\n\n${description}`,
+        });
+        await admin
+          .from("cf_support_requests")
+          .update({
+            email_notified: emailResult.sent,
+            email_error: emailResult.sent ? "" : emailResult.error ?? "Falha no envio.",
+          })
+          .eq("id", created.id);
+        return jsonResponse(req, { data: { protocol, email_notified: emailResult.sent }, error: null }, 201);
+      }
+    }
+
+    return jsonResponse(req, { data: null, error: "Ação inválida." }, 400);
+  } catch (err) {
+    if (err instanceof ResponseError)
+      return jsonResponse(req, { data: null, error: err.message }, err.status);
+    return jsonResponse(req, { data: null, error: "Erro interno no portal." }, 500);
+  }
+}

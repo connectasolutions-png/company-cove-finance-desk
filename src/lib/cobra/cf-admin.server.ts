@@ -138,6 +138,73 @@ export async function handleRequest(req: Request) {
         return jsonResponse(req, { data: { saved: true }, error: null });
       }
     }
+    if (action === "support" && req.method === "GET") {
+      const { data, error } = await client
+        .from("cf_support_requests")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      check(error);
+      const ids = (data ?? []).map((r) => String(r.id));
+      let replies: Record<string, unknown>[] = [];
+      if (ids.length) {
+        const res = await client
+          .from("cf_support_replies")
+          .select("*")
+          .in("request_id", ids)
+          .order("created_at", { ascending: true });
+        check(res.error);
+        replies = (res.data ?? []) as Record<string, unknown>[];
+      }
+      return jsonResponse(req, { data: { requests: data ?? [], replies }, error: null });
+    }
+    if (action === "support-reply" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const requestId = idSchema.parse(String(body.request_id ?? ""));
+      const message = String(body.message ?? "")
+        .trim()
+        .slice(0, 4000);
+      const statusAfter = ["received", "in_review", "answered", "completed"].includes(
+        String(body.status),
+      )
+        ? String(body.status)
+        : "answered";
+      if (message.length < 2) throw new ResponseError("Informe a resposta.", 400);
+      const { data: request, error: reqErr } = await client
+        .from("cf_support_requests")
+        .select("id, workspace_id, requester_email, protocol, subject")
+        .eq("id", requestId)
+        .maybeSingle();
+      check(reqErr);
+      if (!request) throw new ResponseError("Solicitação não encontrada.", 404);
+      const { error: replyErr } = await client.from("cf_support_replies").insert({
+        request_id: requestId,
+        workspace_id: request.workspace_id,
+        author_user_id: userId,
+        author_name: "Equipe Connect Finance",
+        message,
+        status_after: statusAfter,
+      });
+      check(replyErr);
+      const { error: updErr } = await client
+        .from("cf_support_requests")
+        .update({ status: statusAfter, updated_at: new Date().toISOString() })
+        .eq("id", requestId);
+      check(updErr);
+      let emailNotified = false;
+      let emailError = "";
+      if (request.requester_email) {
+        const { sendSupportEmail } = await import("./support.server");
+        const result = await sendSupportEmail({
+          to: String(request.requester_email),
+          subject: `[${request.protocol}] Resposta à sua solicitação — ${request.subject}`,
+          text: message,
+        });
+        emailNotified = result.sent;
+        emailError = result.sent ? "" : result.error ?? "Falha no envio.";
+      }
+      return jsonResponse(req, { data: { saved: true, email_notified: emailNotified, email_error: emailError }, error: null });
+    }
     const workspaceId = url.searchParams.get("workspace_id");
     if (workspaceId) {
       idSchema.parse(workspaceId);

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { BellRing, CheckCircle2, Plus, QrCode, Search, Send, Trash2 } from "lucide-react";
+import { BellRing, CheckCircle2, MoreHorizontal, Plus, QrCode, Search, Send, Trash2 } from "lucide-react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import { Modal } from "../components/Modal";
+import { ChargeActionsModal } from "../components/ChargeActionsModal";
 import { Pagination } from "../components/Pagination";
 import { PixChargeModal } from "../components/PixChargeModal";
 import type { Charge, Client } from "../types";
@@ -26,6 +27,7 @@ const ChargesPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedPix, setSelectedPix] = useState<Charge | null>(null);
+  const [actionsCharge, setActionsCharge] = useState<Charge | null>(null);
   const [runningReminders, setRunningReminders] = useState(false);
 
   // Form state
@@ -451,6 +453,16 @@ const ChargesPage: React.FC = () => {
 
                           <button
                             type="button"
+                            onClick={() => setActionsCharge(ch)}
+                            aria-label={`Ações da cobrança ${ch.charge_code}`}
+                            title="Editar, confirmar, pagamento parcial, 2ª via, cancelar e histórico"
+                            className="cf-btn-secondary p-1.5"
+                          >
+                            <MoreHorizontal className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => handleDelete(ch)}
                             aria-label={`Excluir cobrança ${ch.charge_code}`}
                             title="Excluir cobrança"
@@ -633,6 +645,17 @@ const ChargesPage: React.FC = () => {
           setCharges((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
           setSelectedPix(updated);
         }}
+      />
+
+      <ChargeActionsModal
+        charge={actionsCharge}
+        open={Boolean(actionsCharge)}
+        onClose={() => setActionsCharge(null)}
+        onUpdated={(updated) => {
+          setCharges((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
+          setActionsCharge(updated);
+        }}
+        onNotify={notify}
       />
     </div>
   );

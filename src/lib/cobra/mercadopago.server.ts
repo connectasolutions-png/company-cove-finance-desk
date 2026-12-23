@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptSecret } from "./crypto.server";
 import { dispatchEvolutionMessage, loadEvolutionCredentials } from "./evolution.server";
-import { formatCurrencyBRL, renderTemplate } from "./validators.server";
+import { formatCurrencyBRL, formatDateBR, renderTemplate } from "./validators.server";
 
 export interface MercadoPagoCredentials {
   publicKey: string;
@@ -209,12 +209,43 @@ export async function sendPaymentConfirmedWhatsAppOnce(
       "Obrigado, {{nome}}! Confirmamos o recebimento do seu PIX de {{valor}} referente à cobrança #{{codigo}} em {{empresa}}.",
   );
 
-  const msg = renderTemplate(tpl, {
+  const { ensurePortalLink } = await import("./portal.server");
+  const portal = await ensurePortalLink(admin, workspaceId, String(charge.client_id ?? "")).catch(
+    () => null,
+  );
+  const portalUrl = portal?.url ?? "";
+
+  // Próximo vencimento em aberto do mesmo cliente (quando houver)
+  let nextDueLabel = "";
+  if (charge.client_id) {
+    const { data: nextCharge } = await admin
+      .from("cf_charges")
+      .select("due_date")
+      .eq("workspace_id", workspaceId)
+      .eq("client_id", charge.client_id)
+      .eq("status", "pending")
+      .neq("id", chargeId)
+      .order("due_date", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (nextCharge?.due_date) nextDueLabel = formatDateBR(String(nextCharge.due_date));
+  }
+
+  const msgBase = renderTemplate(tpl, {
     nome: String(client.name ?? "Cliente"),
+    primeiro_nome: String(client.name ?? "Cliente").split(/\s+/)[0] || "Cliente",
     codigo: String(charge.charge_code ?? ""),
+    descricao: String(charge.title ?? ""),
     valor: formatCurrencyBRL(Number(charge.amount_cents ?? 0)),
+    proximo_vencimento: nextDueLabel,
+    comprovante: String(charge.receipt_url ?? ""),
+    link_portal: portalUrl,
     empresa: String(ws?.name ?? "Nossa empresa"),
-  });
+  }).trim();
+  const extras: string[] = [];
+  if (nextDueLabel && !msgBase.includes(nextDueLabel)) extras.push(`Próximo vencimento: ${nextDueLabel}`);
+  if (portalUrl && !msgBase.includes(portalUrl)) extras.push(`Seu portal: ${portalUrl}`);
+  const msg = extras.length ? `${msgBase}\n\n${extras.join("\n")}` : msgBase;
 
   const dispatch = await dispatchEvolutionMessage({
     admin,

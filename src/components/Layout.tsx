@@ -20,6 +20,9 @@ import {
   Users,
   Kanban,
   X,
+  MessageSquareText,
+  FileText,
+  LifeBuoy,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useGlobalAdminAccess } from "./GlobalAdminAccess";
@@ -52,6 +55,20 @@ const NAV_ITEMS: NavItem[] = [
   },
   { to: "/clientes", id: "clientes", label: "Clientes", shortLabel: "Clientes", icon: Users },
   {
+    to: "/contratos",
+    id: "contratos",
+    label: "Contratos",
+    shortLabel: "Contratos",
+    icon: FileText,
+  },
+  {
+    to: "/mensagens",
+    id: "mensagens",
+    label: "Mensagens e Régua",
+    shortLabel: "Régua",
+    icon: MessageSquareText,
+  },
+  {
     to: "/financeiro",
     id: "financeiro",
     label: "Financeiro",
@@ -75,6 +92,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Plano",
     icon: CreditCard,
   },
+  {
+    to: "/sugestoes",
+    id: "sugestoes",
+    label: "Sugestões e Atendimento",
+    shortLabel: "Suporte",
+    icon: LifeBuoy,
+  },
 ];
 
 const MOBILE_PRIMARY_IDS = ["dashboard", "cobrancas", "financeiro", "crm"];
@@ -83,6 +107,9 @@ const PAGE_TITLES: Record<string, string> = {
   "/": "Visão Geral",
   "/cobrancas": "Cobranças & PIX Automático",
   "/clientes": "Gestão de Clientes",
+  "/contratos": "Contratos e Serviços",
+  "/mensagens": "Mensagens e Régua de Cobrança",
+  "/sugestoes": "Sugestões e Atendimento",
   "/financeiro": "Financeiro · Entradas e Saídas",
   "/crm": "CRM & Gestão de Leads",
   "/agenda": "Agenda & Retornos",

@@ -158,6 +158,7 @@ function AccessGate() {
   const { loadingAuth, authenticated } = useApp();
   const { pathname } = useLocation();
   if (pathname === "/reset-password") return <Outlet />;
+  if (pathname.startsWith("/portal/")) return <Outlet />;
   if (loadingAuth)
     return (
       <div className="min-h-screen flex items-center justify-center">

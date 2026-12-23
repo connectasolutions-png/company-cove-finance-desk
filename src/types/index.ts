@@ -43,6 +43,119 @@ export interface Client {
   total_billed_cents: number;
   total_paid_cents: number;
   created_at: string;
+  person_type?: "pf" | "pj";
+  cnpj_masked?: string;
+  state?: string;
+  postal_code?: string;
+  neighborhood?: string;
+  complement?: string;
+}
+
+export interface Contract {
+  id: string;
+  workspace_id: string;
+  client_id: string;
+  name: string;
+  description: string;
+  amount_cents: number;
+  periodicity: "monthly" | "bimonthly" | "quarterly" | "semiannual" | "annual";
+  start_date: string;
+  end_date: string | null;
+  due_day: number;
+  next_billing_date: string | null;
+  status: "active" | "paused" | "finished" | "cancelled";
+  auto_generate: boolean;
+  created_at: string;
+  updated_at: string;
+  cf_clients?: { id?: string; name: string; phone_sanitized?: string; email?: string } | null;
+}
+
+export interface ChargePayment {
+  id: string;
+  workspace_id: string;
+  charge_id: string;
+  client_id: string | null;
+  amount_cents: number;
+  paid_at: string;
+  method: string;
+  source: "manual" | "mercadopago" | "portal_receipt";
+  status: "confirmed" | "pending_review" | "rejected";
+  receipt_path: string;
+  receipt_url: string;
+  notes: string;
+  created_at: string;
+  cf_charges?: { charge_code?: string; title?: string; cf_clients?: { name?: string } | null } | null;
+}
+
+export interface MessageTemplate {
+  id: string;
+  workspace_id: string;
+  template_key: string;
+  name: string;
+  event_type: string;
+  content: string;
+  is_active: boolean;
+  is_default: boolean;
+  updated_at: string;
+}
+
+export interface CollectionRule {
+  id: string;
+  workspace_id: string;
+  name: string;
+  offset_days: number;
+  send_time: string;
+  template_key: string;
+  channel: string;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface ScheduledMessage {
+  id: string;
+  workspace_id: string;
+  charge_id: string;
+  client_id: string | null;
+  rule_id: string | null;
+  template_key: string;
+  scheduled_for: string;
+  status: "pending" | "sent" | "failed" | "cancelled" | "skipped";
+  attempts: number;
+  last_error: string | null;
+  sent_at: string | null;
+  cf_charges?: {
+    charge_code?: string;
+    title?: string;
+    due_date?: string;
+    status?: string;
+    cf_clients?: { name?: string } | null;
+  } | null;
+}
+
+export interface SupportRequest {
+  id: string;
+  workspace_id: string | null;
+  protocol: string;
+  request_type: "duvida" | "sugestao" | "melhoria" | "problema" | "elogio";
+  subject: string;
+  description: string;
+  requester_name: string;
+  requester_email: string;
+  attachment_url: string;
+  status: "received" | "in_review" | "answered" | "completed";
+  email_notified: boolean;
+  email_error: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupportReply {
+  id: string;
+  request_id: string;
+  author_name: string;
+  message: string;
+  status_after: string;
+  created_at: string;
 }
 
 export type ChargeStatus = "pending" | "paid" | "overdue" | "cancelled" | "refunded";
@@ -75,6 +188,15 @@ export interface Charge {
   attachment_url: string;
   notes: string;
   created_at: string;
+  contract_id?: string | null;
+  paid_amount_cents?: number;
+  cancelled_at?: string | null;
+  cancel_reason?: string;
+  receipt_url?: string;
+  receipt_path?: string;
+  confirmation_source?: string;
+  confirmation_date?: string | null;
+  confirmation_method?: string;
   cf_clients?: {
     id?: string;
     name: string;

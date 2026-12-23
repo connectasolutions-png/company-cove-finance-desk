@@ -1,25 +1,45 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import gsap from "gsap";
 import {
+  AlertTriangle,
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
-  CalendarDays,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
   CreditCard,
+  FileText,
+  MessageCircle,
   Plus,
-  QrCode,
+  RefreshCw,
   Send,
-  Sparkles,
   TrendingUp,
+  UserPlus,
+  Wallet,
+  XCircle,
 } from "lucide-react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import { PixChargeModal } from "../components/PixChargeModal";
-import { AnimatedCounter, EditorialAreaChart, Sparkline } from "../components/EditorialMotion";
-import type { Appointment, Charge, FinancialTransaction, Lead } from "../types";
-import { computeDashboardMetrics, computeMonthlyCashflow, isChargeOverdue } from "../utils/finance";
+import { AnimatedCounter } from "../components/EditorialMotion";
+import { DonutChart, MiniBarChart, MiniLineChart, ProgressBar } from "../components/DashboardCharts";
+import type { Charge, Client, FinancialTransaction, Lead, MessageLog } from "../types";
+import { isChargeOverdue } from "../utils/finance";
+import {
+  buildPeriodRange,
+  buildPreviousRange,
+  buildRecentActivities,
+  computeChartSeries,
+  computePeriodMetrics,
+  computeRulePerformance,
+  deltaPercent,
+  filterChargesByStatus,
+  sumTransactionsInRange,
+  type DashboardPeriod,
+  type DashboardStatusFilter,
+} from "../utils/dashboard";
 import {
   isReducedMotion,
   MOTION_DURATION,
@@ -29,60 +49,104 @@ import {
 } from "../utils/motionConfig";
 import { formatCurrencyBRL, formatDateBR, formatDateTimeBR } from "../utils/validators";
 
+const PERIOD_OPTIONS: Array<{ key: DashboardPeriod; label: string }> = [
+  { key: "7d", label: "7 dias" },
+  { key: "30d", label: "30 dias" },
+  { key: "90d", label: "90 dias" },
+  { key: "12m", label: "12 meses" },
+];
+
+const STATUS_OPTIONS: Array<{ key: DashboardStatusFilter; label: string }> = [
+  { key: "all", label: "Todas" },
+  { key: "pending", label: "Pendentes" },
+  { key: "paid", label: "Pagas" },
+  { key: "overdue", label: "Vencidas" },
+  { key: "cancelled", label: "Canceladas" },
+];
+
+const ACTIVITY_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
+  payment: CheckCircle2,
+  charge_created: FileText,
+  overdue: AlertTriangle,
+  client_created: UserPlus,
+  message_sent: MessageCircle,
+  integration_failure: XCircle,
+  upcoming_due: CalendarClock,
+};
+
+const ACTIVITY_COLOR: Record<string, string> = {
+  payment: "var(--good)",
+  charge_created: "var(--accent)",
+  overdue: "var(--bad)",
+  client_created: "var(--accent)",
+  message_sent: "var(--good)",
+  integration_failure: "var(--bad)",
+  upcoming_due: "var(--warn)",
+};
+
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { notify } = useApp();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [charges, setCharges] = useState<Charge[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [clientsCount, setClientsCount] = useState(0);
-  const [messagesCount, setMessagesCount] = useState(0);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [messages, setMessages] = useState<MessageLog[]>([]);
+  const [contracts, setContracts] = useState<Array<Record<string, unknown>>>([]);
+  const [scheduled, setScheduled] = useState<Array<Record<string, unknown>>>([]);
+  const [payments, setPayments] = useState<Array<Record<string, unknown>>>([]);
+  const [period, setPeriod] = useState<DashboardPeriod>("30d");
+  const [statusFilter, setStatusFilter] = useState<DashboardStatusFilter>("all");
   const [selectedPixCharge, setSelectedPixCharge] = useState<Charge | null>(null);
-
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (silent) setRefreshing(true);
+      else setLoading(true);
       try {
         const data = await api.getDashboard();
-        if (!active) return;
         setCharges(data.charges);
         setTransactions(data.transactions);
         setLeads(data.leads);
-        setAppointments(data.appointments);
-        setClientsCount(data.clients.length);
-        setMessagesCount(data.messages.length);
+        setClients(data.clients as Client[]);
+        setMessages(data.messages);
+        setContracts(data.contracts ?? []);
+        setScheduled(data.scheduled_messages ?? []);
+        setPayments(data.payments ?? []);
       } catch (err) {
         notify(err instanceof Error ? err.message : "Erro ao carregar painel.", "bad");
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
+        setRefreshing(false);
       }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [notify]);
+    },
+    [notify],
+  );
 
-  useLayoutEffect(() => {
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  useEffect(() => {
     if (loading || isReducedMotion() || !rootRef.current) return;
     const ctx = gsap.context(() => {
       gsap.from("[data-kpi-card]", {
-        y: 18,
+        y: 16,
         opacity: 0,
         duration: q(MOTION_DURATION.cardEnter),
         stagger: MOTION_STAGGER.card,
         ease: MOTION_EASE.archOut,
         clearProps: "transform,opacity",
       });
-      gsap.from("[data-table-row]", {
-        y: 10,
+      gsap.from("[data-panel]", {
+        y: 12,
         opacity: 0,
         duration: q(MOTION_DURATION.rowEnter),
-        stagger: MOTION_STAGGER.row,
-        delay: 0.14,
+        stagger: 0.05,
+        delay: 0.1,
         ease: MOTION_EASE.archOut,
         clearProps: "transform,opacity",
       });
@@ -90,35 +154,108 @@ const DashboardPage: React.FC = () => {
     return () => ctx.revert();
   }, [loading]);
 
-  const metrics = computeDashboardMetrics({ charges, transactions, leads });
-  const cashflow = computeMonthlyCashflow(transactions, 6);
-  const incomeSeries = cashflow.map((c) => c.incomeCents);
-  const expenseSeries = cashflow.map((c) => c.expenseCents);
-  const netSeries = cashflow.map((c) => Math.max(0, c.netCents));
-  const pendingSeries = cashflow.map((c, idx) =>
-    Math.max(0, Math.round(metrics.pendingCents * (0.65 + idx * 0.07))),
+  const range = useMemo(() => buildPeriodRange(period), [period]);
+  const prevRange = useMemo(() => buildPreviousRange(range), [range]);
+
+  const scopedCharges = useMemo(() => filterChargesByStatus(charges, statusFilter), [charges, statusFilter]);
+
+  const metrics = useMemo(
+    () =>
+      computePeriodMetrics({
+        charges: scopedCharges,
+        clients,
+        contracts,
+        messages,
+        range,
+      }),
+    [scopedCharges, clients, contracts, messages, range],
   );
 
-  const statusMeta = (ch: Charge) => {
-    if (ch.status === "paid")
-      return { label: "Pago", color: "var(--good)", bg: "var(--good-soft)" };
-    if (isChargeOverdue(ch))
-      return { label: "Vencido", color: "var(--bad)", bg: "var(--bad-soft)" };
-    if (ch.status === "cancelled")
-      return { label: "Cancelado", color: "var(--ink-3)", bg: "var(--card-3)" };
-    return { label: "Pendente", color: "var(--warn)", bg: "var(--warn-soft)" };
-  };
+  const prevMetrics = useMemo(
+    () =>
+      computePeriodMetrics({
+        charges: scopedCharges,
+        clients,
+        contracts,
+        messages,
+        range: prevRange,
+      }),
+    [scopedCharges, clients, contracts, messages, prevRange],
+  );
+
+  const series = useMemo(
+    () => computeChartSeries({ charges: scopedCharges, clients, range }),
+    [scopedCharges, clients, range],
+  );
+
+  const activities = useMemo(
+    () => buildRecentActivities({ charges, clients, messages, payments }),
+    [charges, clients, messages, payments],
+  );
+
+  const rulePerf = useMemo(() => computeRulePerformance(scheduled), [scheduled]);
+  const cash = useMemo(() => sumTransactionsInRange(transactions, range), [transactions, range]);
+  const activeLeads = leads.filter((l) => l.stage !== "ganho" && l.stage !== "perdido").length;
+
+  const kpis = [
+    {
+      label: "Total recebido",
+      value: metrics.receivedCents,
+      prev: prevMetrics.receivedCents,
+      format: formatCurrencyBRL,
+      icon: ArrowUpRight,
+      tone: "var(--good)",
+      hint: `${metrics.paidCount} cobrança(s) paga(s)`,
+    },
+    {
+      label: "Em aberto",
+      value: metrics.openCents,
+      prev: prevMetrics.openCents,
+      format: formatCurrencyBRL,
+      icon: Clock,
+      tone: "var(--warn)",
+      hint: `${metrics.pendingPaymentsCount} pagamento(s) pendente(s)`,
+    },
+    {
+      label: "Vencido",
+      value: metrics.overdueCents,
+      prev: prevMetrics.overdueCents,
+      format: formatCurrencyBRL,
+      icon: ArrowDownRight,
+      tone: "var(--bad)",
+      hint: `${metrics.overdueCount} cobrança(s) em atraso`,
+    },
+    {
+      label: "Receita prevista",
+      value: metrics.forecastCents,
+      prev: prevMetrics.forecastCents,
+      format: formatCurrencyBRL,
+      icon: TrendingUp,
+      tone: "var(--accent)",
+      hint: "Recebido + aberto + vencido",
+    },
+  ];
+
+  const secondaryKpis = [
+    { label: "Inadimplência", value: `${metrics.delinquencyRate}%`, hint: "Vencido / (recebido + vencido)" },
+    { label: "Clientes ativos", value: String(metrics.activeClients), hint: `${clients.length} cadastrados` },
+    { label: "Contratos ativos", value: String(metrics.activeContracts), hint: `${contracts.length} no total` },
+    { label: "Cobranças do mês", value: String(metrics.monthChargesCount), hint: `${metrics.chargesCount} no período` },
+    {
+      label: "Mensagens enviadas",
+      value: String(metrics.messagesSent),
+      hint: `${metrics.messagesFailed} falha(s) no período`,
+    },
+    { label: "Leads em aberto", value: String(activeLeads), hint: "Pipeline comercial" },
+  ];
 
   if (loading) {
     return (
       <div className="space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 cf-card-noir p-6 h-56 animate-pulse" />
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="cf-card p-5 h-[104px] animate-pulse" />
-            ))}
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="cf-card p-5 h-[118px] animate-pulse" />
+          ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 cf-card p-6 h-80 animate-pulse" />
@@ -130,446 +267,376 @@ const DashboardPage: React.FC = () => {
 
   return (
     <div ref={rootRef} className="space-y-6">
-      {/* =====================================================================
-          HERO BENTO ASSIMÉTRICO — 1 Card Protagonista Noir + 4 Tiles Tintados
-         ===================================================================== */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Protagonist Noir Hero Card (.cf-card-noir) */}
-        <article
-          data-kpi-card
-          className="lg:col-span-5 cf-card-noir p-6 flex flex-col justify-between gap-6"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="cf-eyebrow" style={{ color: "rgba(244,244,240,0.58)" }}>
-                Saldo Líquido · Caixa Consolidado
-              </p>
-              <div className="mt-2.5">
-                <AnimatedCounter
-                  value={metrics.netBalanceCents}
-                  format={formatCurrencyBRL}
-                  className="font-display text-[32px] sm:text-[38px] font-bold tracking-[-0.03em] leading-none"
-                  style={{ color: "#ffffff" }}
-                />
-              </div>
-            </div>
-            <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0"
-              style={{ backgroundColor: "var(--lime)", color: "var(--lime-ink)" }}
+      {/* Cabeçalho + filtros + atalhos */}
+      <section className="cf-card p-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="cf-eyebrow">Painel gerencial</p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight mt-1">
+              Dashboard financeira
+            </h1>
+            <p className="text-sm mt-1" style={{ color: "var(--ink-2)" }}>
+              Período de {formatDateBR(range.startIso)} a {formatDateBR(range.endIso)} · comparado ao
+              período anterior
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => navigate("/clientes")}
+              className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
             >
-              <Sparkles className="w-3 h-3" />
-              {metrics.pixConversionRate}% PIX
+              <UserPlus className="w-3.5 h-3.5" />
+              Cadastrar cliente
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/cobrancas")}
+              className="cf-btn-primary px-3 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Criar cobrança
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/financeiro")}
+              className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              Consultar pagamentos
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadData(true)}
+              className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
+              disabled={refreshing}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              Atualizar
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold" style={{ color: "var(--ink-3)" }}>
+            Período
+          </span>
+          {PERIOD_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setPeriod(opt.key)}
+              className={`${period === opt.key ? "cf-btn-primary" : "cf-btn-secondary"} px-3 py-1.5 text-xs`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <span className="text-xs font-semibold ml-2" style={{ color: "var(--ink-3)" }}>
+            Situação
+          </span>
+          {STATUS_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setStatusFilter(opt.key)}
+              className={`${statusFilter === opt.key ? "cf-btn-primary" : "cf-btn-secondary"} px-3 py-1.5 text-xs`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Indicadores principais */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {kpis.map((kpi) => {
+          const delta = deltaPercent(kpi.value, kpi.prev);
+          const Icon = kpi.icon;
+          return (
+            <article key={kpi.label} data-kpi-card className="cf-card p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="cf-eyebrow">{kpi.label}</span>
+                <span
+                  className="w-8 h-8 rounded-full inline-flex items-center justify-center"
+                  style={{ backgroundColor: "var(--card-3)", color: kpi.tone }}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+              </div>
+              <AnimatedCounter
+                value={kpi.value}
+                format={kpi.format}
+                className="font-display text-2xl font-bold tracking-tight"
+                style={{ color: "var(--ink)" }}
+              />
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <span style={{ color: "var(--ink-2)" }}>{kpi.hint}</span>
+                {delta !== null && (
+                  <span
+                    className="font-mono-num font-semibold px-1.5 py-0.5 rounded"
+                    style={{
+                      color: delta >= 0 ? "var(--good)" : "var(--bad)",
+                      backgroundColor: delta >= 0 ? "var(--good-soft)" : "var(--bad-soft)",
+                    }}
+                  >
+                    {delta >= 0 ? "+" : ""}
+                    {delta}%
+                  </span>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      {/* Indicadores secundários */}
+      <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {secondaryKpis.map((item) => (
+          <article key={item.label} data-kpi-card className="cf-card p-4">
+            <p className="cf-eyebrow">{item.label}</p>
+            <p className="font-display text-xl font-bold mt-1.5 font-mono-num">{item.value}</p>
+            <p className="text-[11px] mt-1" style={{ color: "var(--ink-3)" }}>
+              {item.hint}
+            </p>
+          </article>
+        ))}
+      </section>
+
+      {/* Gráficos */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <article data-panel className="lg:col-span-8 cf-card p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="font-display font-bold text-lg">Recebimentos por período</h2>
+              <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                Linha cheia: recebido · Linha tracejada: previsto
+              </p>
+            </div>
+            <span className="text-xs font-mono-num" style={{ color: "var(--ink-2)" }}>
+              Caixa: {formatCurrencyBRL(cash.incomeCents)} · Saídas: {formatCurrencyBRL(cash.expenseCents)}
             </span>
           </div>
+          <MiniLineChart data={series.received} format={formatCurrencyBRL} height={190} />
+        </article>
 
-          <div
-            className="grid grid-cols-2 gap-3 pt-4 border-t"
-            style={{ borderColor: "var(--noir-line)" }}
-          >
+        <article data-panel className="lg:col-span-4 cf-card p-5">
+          <h2 className="font-display font-bold text-lg mb-3">Cobranças por situação</h2>
+          <DonutChart
+            data={series.statusBreakdown}
+            centerValue={String(charges.length)}
+            centerLabel="cobranças"
+          />
+        </article>
+
+        <article data-panel className="lg:col-span-4 cf-card p-5">
+          <h2 className="font-display font-bold text-lg mb-1">Evolução da inadimplência</h2>
+          <p className="text-xs mb-3" style={{ color: "var(--ink-3)" }}>
+            Percentual vencido sobre o total do período
+          </p>
+          <MiniLineChart
+            data={series.delinquency}
+            format={(v) => `${v}%`}
+            showSecondary={false}
+            height={150}
+          />
+        </article>
+
+        <article data-panel className="lg:col-span-4 cf-card p-5">
+          <h2 className="font-display font-bold text-lg mb-3">Receitas mensais</h2>
+          <MiniBarChart data={series.monthlyRevenue} format={formatCurrencyBRL} color="var(--good)" />
+        </article>
+
+        <article data-panel className="lg:col-span-4 cf-card p-5">
+          <h2 className="font-display font-bold text-lg mb-3">Evolução de clientes</h2>
+          <MiniBarChart data={series.clientsEvolution} color="var(--accent)" />
+        </article>
+
+        <article data-panel className="lg:col-span-5 cf-card p-5">
+          <h2 className="font-display font-bold text-lg mb-3">Desempenho da régua de cobrança</h2>
+          <div className="space-y-3">
             <div>
-              <p className="text-[11px]" style={{ color: "rgba(244,244,240,0.56)" }}>
-                Carteira Ativa
-              </p>
-              <p className="font-mono-num text-sm font-semibold mt-0.5 text-white">
-                {clientsCount} cliente(s) · {messagesCount} envio(s)
-              </p>
+              <div className="flex justify-between text-xs mb-1">
+                <span style={{ color: "var(--ink-2)" }}>Enviadas</span>
+                <span className="font-mono-num font-semibold">{rulePerf.sent}</span>
+              </div>
+              <ProgressBar value={rulePerf.sent} max={Math.max(1, rulePerf.total)} color="var(--good)" />
             </div>
-            <div className="flex items-end justify-end">
-              <button
-                type="button"
-                onClick={() => navigate("/cobrancas")}
-                className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Emitir PIX
-              </button>
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span style={{ color: "var(--ink-2)" }}>Pendentes</span>
+                <span className="font-mono-num font-semibold">{rulePerf.pending}</span>
+              </div>
+              <ProgressBar value={rulePerf.pending} max={Math.max(1, rulePerf.total)} color="var(--warn)" />
             </div>
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span style={{ color: "var(--ink-2)" }}>Falhas</span>
+                <span className="font-mono-num font-semibold">{rulePerf.failed}</span>
+              </div>
+              <ProgressBar value={rulePerf.failed} max={Math.max(1, rulePerf.total)} color="var(--bad)" />
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-2 text-center">
+              <div className="rounded-lg p-2" style={{ backgroundColor: "var(--card-3)" }}>
+                <p className="text-[10px]" style={{ color: "var(--ink-3)" }}>
+                  Canceladas
+                </p>
+                <p className="font-mono-num font-bold">{rulePerf.cancelled}</p>
+              </div>
+              <div className="rounded-lg p-2" style={{ backgroundColor: "var(--card-3)" }}>
+                <p className="text-[10px]" style={{ color: "var(--ink-3)" }}>
+                  Ignoradas
+                </p>
+                <p className="font-mono-num font-bold">{rulePerf.skipped}</p>
+              </div>
+              <div className="rounded-lg p-2" style={{ backgroundColor: "var(--card-3)" }}>
+                <p className="text-[10px]" style={{ color: "var(--ink-3)" }}>
+                  Total
+                </p>
+                <p className="font-mono-num font-bold">{rulePerf.total}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/mensagens")}
+              className="cf-btn-secondary w-full px-3 py-2 text-xs inline-flex items-center justify-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" />
+              Configurar régua e mensagens
+            </button>
           </div>
         </article>
 
-        {/* 4 Tinted Pastel / Jewel KPI Tiles (2x2 Grid) */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <article
-            data-kpi-card
-            className="cf-kpi-tile cf-kpi-tile--2 p-5 flex flex-col justify-between gap-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="cf-eyebrow">Recebido em Cobranças</span>
-              <span
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center"
-                style={{ backgroundColor: "var(--tile-pill)", color: "var(--good)" }}
-              >
-                <ArrowUpRight className="w-4 h-4" />
-              </span>
-            </div>
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <AnimatedCounter
-                  value={metrics.receivedCents}
-                  format={formatCurrencyBRL}
-                  className="font-display text-2xl font-bold tracking-tight"
-                  style={{ color: "var(--ink)" }}
-                />
-                <p className="text-[11.5px] mt-1" style={{ color: "var(--ink-2)" }}>
-                  Conversão de{" "}
-                  <strong className="font-mono-num">{metrics.pixConversionRate}%</strong>
-                </p>
-              </div>
-              <Sparkline points={incomeSeries} color="var(--good)" />
-            </div>
-          </article>
-
-          <article
-            data-kpi-card
-            className="cf-kpi-tile cf-kpi-tile--4 p-5 flex flex-col justify-between gap-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="cf-eyebrow">A Receber · Em Aberto</span>
-              <span
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center"
-                style={{ backgroundColor: "var(--tile-pill)", color: "var(--info)" }}
-              >
-                <CreditCard className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <AnimatedCounter
-                  value={metrics.pendingCents}
-                  format={formatCurrencyBRL}
-                  className="font-display text-2xl font-bold tracking-tight"
-                  style={{ color: "var(--ink)" }}
-                />
-                <p className="text-[11.5px] mt-1" style={{ color: "var(--ink-2)" }}>
-                  {clientsCount} clientes ativos
-                </p>
-              </div>
-              <Sparkline points={pendingSeries} color="var(--info)" />
-            </div>
-          </article>
-
-          <article
-            data-kpi-card
-            className="cf-kpi-tile cf-kpi-tile--1 p-5 flex flex-col justify-between gap-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="cf-eyebrow">Cobranças Vencidas</span>
-              <span
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center"
-                style={{ backgroundColor: "var(--tile-pill)", color: "var(--bad)" }}
-              >
-                <ArrowDownRight className="w-4 h-4" />
-              </span>
-            </div>
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <AnimatedCounter
-                  value={metrics.overdueCents}
-                  format={formatCurrencyBRL}
-                  className="font-display text-2xl font-bold tracking-tight"
-                  style={{ color: metrics.overdueCents > 0 ? "var(--bad)" : "var(--ink)" }}
-                />
-                <p className="text-[11.5px] mt-1" style={{ color: "var(--ink-2)" }}>
-                  {metrics.overdueCount} fatura(s) em atraso
-                </p>
-              </div>
-              <Sparkline points={expenseSeries} color="var(--bad)" />
-            </div>
-          </article>
-
-          <article
-            data-kpi-card
-            className="cf-kpi-tile cf-kpi-tile--3 p-5 flex flex-col justify-between gap-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="cf-eyebrow">Pipeline CRM</span>
-              <span
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center"
-                style={{ backgroundColor: "var(--tile-pill)", color: "var(--warn)" }}
-              >
-                <TrendingUp className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <AnimatedCounter
-                  value={metrics.pipelineValueCents}
-                  format={formatCurrencyBRL}
-                  className="font-display text-2xl font-bold tracking-tight"
-                  style={{ color: "var(--ink)" }}
-                />
-                <p className="text-[11.5px] mt-1" style={{ color: "var(--ink-2)" }}>
-                  {metrics.activeLeadsCount} oportunidade(s) ativas
-                </p>
-              </div>
-              <Sparkline points={netSeries} color="var(--warn)" />
-            </div>
-          </article>
-        </div>
-      </section>
-
-      {/* =====================================================================
-          FLUXO DE CAIXA (SVG AREA CHART EDITORIAL) + PRÓXIMOS RETORNOS
-         ===================================================================== */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div
-          data-kpi-card
-          className="lg:col-span-8 cf-card p-5 sm:p-6 flex flex-col justify-between"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <p className="cf-eyebrow">Análise Financeira · 6 Meses</p>
-              <h2 className="font-display text-base font-bold mt-1">
-                Fluxo de Caixa · Entradas e Saídas
-              </h2>
-            </div>
-            <div className="flex items-center gap-4 text-xs" style={{ color: "var(--ink-2)" }}>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-full inline-block"
-                  style={{ backgroundColor: "var(--good)" }}
-                />
-                Entradas
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-3 h-0.5 inline-block border-t-2 border-dashed"
-                  style={{ borderColor: "var(--accent)" }}
-                />
-                Saídas
-              </span>
-              <button
-                type="button"
-                onClick={() => navigate("/financeiro")}
-                className="font-semibold inline-flex items-center gap-1 hover:underline"
-                style={{ color: "var(--accent)" }}
-              >
-                Relatórios <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <EditorialAreaChart data={cashflow} />
-        </div>
-
-        {/* Próximos Retornos & Agenda */}
-        <div
-          data-kpi-card
-          className="lg:col-span-4 cf-card p-5 sm:p-6 flex flex-col justify-between gap-4"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="cf-eyebrow">Agenda Operacional</p>
-              <h2 className="font-display text-base font-bold mt-1">Próximos Retornos</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("/agenda")}
-              className="text-xs font-semibold hover:underline"
-              style={{ color: "var(--accent)" }}
-            >
-              Ver agenda
-            </button>
-          </div>
-
-          <div className="space-y-2.5 flex-1">
-            {appointments.length === 0 ? (
-              <div className="py-8 text-center text-xs" style={{ color: "var(--ink-3)" }}>
-                Nenhum compromisso agendado.
-              </div>
-            ) : (
-              appointments.slice(0, 4).map((ap) => (
-                <div key={ap.id} className="cf-card-subtle p-3 transition-colors">
-                  <div
-                    className="flex items-center justify-between gap-2 text-[11px] font-mono-num"
-                    style={{ color: "var(--ink-3)" }}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDays className="w-3 h-3" />
-                      {formatDateTimeBR(ap.scheduled_at)}
-                    </span>
-                    <span
-                      className="capitalize px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                      style={{ backgroundColor: "var(--card-3)", color: "var(--ink-2)" }}
-                    >
-                      {ap.type}
-                    </span>
-                  </div>
-                  <p
-                    className="text-sm font-semibold mt-1.5 truncate"
-                    style={{ color: "var(--ink)" }}
-                  >
-                    {ap.title}
-                  </p>
-                  <p className="text-xs mt-0.5 truncate" style={{ color: "var(--ink-3)" }}>
-                    {ap.cf_leads?.name || ap.cf_clients?.name || ap.location || "Sem vínculo"}
-                  </p>
-                </div>
-              ))
+        <article data-panel className="lg:col-span-7 cf-card p-5">
+          <h2 className="font-display font-bold text-lg mb-3">Atividades recentes</h2>
+          <div className="space-y-2 max-h-[330px] overflow-y-auto pr-1">
+            {activities.length === 0 && (
+              <p className="text-sm" style={{ color: "var(--ink-3)" }}>
+                Nenhuma atividade registrada ainda.
+              </p>
             )}
+            {activities.map((act) => {
+              const Icon = ACTIVITY_ICON[act.kind] ?? FileText;
+              const color = ACTIVITY_COLOR[act.kind] ?? "var(--accent)";
+              return (
+                <div
+                  key={act.id}
+                  className="flex items-start gap-3 rounded-lg p-2.5"
+                  style={{ backgroundColor: "var(--card-3)" }}
+                >
+                  <span
+                    className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: "var(--card)", color }}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold truncate">{act.title}</p>
+                    <p className="text-xs truncate" style={{ color: "var(--ink-2)" }}>
+                      {act.detail}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    {act.amountCents !== undefined && (
+                      <p className="text-xs font-mono-num font-semibold">
+                        {formatCurrencyBRL(act.amountCents)}
+                      </p>
+                    )}
+                    <p className="text-[10px]" style={{ color: "var(--ink-3)" }}>
+                      {formatDateTimeBR(act.dateIso)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-
-          <div
-            className="pt-3 border-t flex items-center justify-between text-xs"
-            style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}
-          >
-            <span>
-              Disparos WhatsApp:{" "}
-              <strong className="font-mono-num" style={{ color: "var(--ink)" }}>
-                {messagesCount}
-              </strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate("/automacao")}
-              className="font-semibold hover:underline"
-              style={{ color: "var(--accent)" }}
-            >
-              Central IA
-            </button>
-          </div>
-        </div>
+        </article>
       </section>
 
-      {/* =====================================================================
-          COBRANÇAS RECENTES & PIX — Tabela Editorial com Status Pills
-         ===================================================================== */}
-      <section data-kpi-card className="cf-card overflow-hidden">
-        <div
-          className="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3"
-          style={{ borderColor: "var(--line)" }}
-        >
-          <div>
-            <p className="cf-eyebrow">Recebimentos em Tempo Real</p>
-            <h2 className="font-display text-base font-bold mt-1">Cobranças Recentes & PIX</h2>
-          </div>
+      {/* Cobranças recentes */}
+      <section data-panel className="cf-card p-5">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h2 className="font-display font-bold text-lg">Cobranças recentes</h2>
           <button
             type="button"
             onClick={() => navigate("/cobrancas")}
-            className="cf-btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >
-            Gerenciar todas <ArrowRight className="w-3.5 h-3.5" />
+            <CreditCard className="w-3.5 h-3.5" />
+            Ver todas
           </button>
         </div>
-
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[680px]">
+          <table className="w-full text-sm">
             <thead>
-              <tr
-                className="border-b cf-eyebrow"
-                style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}
-              >
-                <th className="py-3 px-5">Cobrança</th>
-                <th className="py-3 px-4">Cliente</th>
-                <th className="py-3 px-4">Vencimento</th>
-                <th className="py-3 px-4 text-right">Valor</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-5 text-right">Ações</th>
+              <tr className="text-left text-xs" style={{ color: "var(--ink-3)" }}>
+                <th className="pb-2 pr-3">Cliente</th>
+                <th className="pb-2 pr-3">Cobrança</th>
+                <th className="pb-2 pr-3">Vencimento</th>
+                <th className="pb-2 pr-3 text-right">Valor</th>
+                <th className="pb-2 pr-3">Situação</th>
+                <th className="pb-2 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
-              {charges.length === 0 ? (
+              {charges.slice(0, 6).map((ch) => {
+                const overdue = isChargeOverdue(ch);
+                const label =
+                  ch.status === "paid"
+                    ? "Pago"
+                    : ch.status === "cancelled"
+                      ? "Cancelado"
+                      : overdue
+                        ? "Vencido"
+                        : "Pendente";
+                const color =
+                  ch.status === "paid"
+                    ? "var(--good)"
+                    : ch.status === "cancelled"
+                      ? "var(--ink-3)"
+                      : overdue
+                        ? "var(--bad)"
+                        : "var(--warn)";
+                return (
+                  <tr key={ch.id} className="border-t" style={{ borderColor: "var(--line)" }}>
+                    <td className="py-2 pr-3 font-medium truncate max-w-[180px]">
+                      {ch.cf_clients?.name ?? "Cliente"}
+                    </td>
+                    <td className="py-2 pr-3 truncate max-w-[220px]">
+                      {ch.title} <span className="font-mono-num text-xs">#{ch.charge_code}</span>
+                    </td>
+                    <td className="py-2 pr-3 font-mono-num text-xs">{formatDateBR(ch.due_date)}</td>
+                    <td className="py-2 pr-3 text-right font-mono-num font-semibold">
+                      {formatCurrencyBRL(ch.amount_cents)}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <span
+                        className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                        style={{ color, backgroundColor: "var(--card-3)" }}
+                      >
+                        {label}
+                      </span>
+                    </td>
+                    <td className="py-2 text-right">
+                      {ch.status === "pending" && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPixCharge(ch)}
+                          className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Cobrar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {charges.length === 0 && (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="py-10 text-center text-sm"
-                    style={{ color: "var(--ink-3)" }}
-                  >
+                  <td colSpan={6} className="py-6 text-center text-sm" style={{ color: "var(--ink-3)" }}>
                     Nenhuma cobrança cadastrada ainda.
                   </td>
                 </tr>
-              ) : (
-                charges.slice(0, MOTION_STAGGER.maxTableRows).map((ch) => {
-                  const st = statusMeta(ch);
-                  const hasPix = Boolean(ch.pix_qr_code || ch.pix_qr_code_base64);
-                  const pixExpired =
-                    Boolean(ch.pix_expires_at) &&
-                    new Date(ch.pix_expires_at!).getTime() <= Date.now();
-                  const hasValidPix = hasPix && !pixExpired;
-
-                  return (
-                    <tr
-                      key={ch.id}
-                      data-table-row
-                      className="border-b last:border-b-0 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.025]"
-                      style={{ borderColor: "var(--line)" }}
-                    >
-                      <td className="py-3.5 px-5">
-                        <p className="text-sm font-semibold">{ch.title}</p>
-                        <p className="text-xs font-mono-num" style={{ color: "var(--ink-3)" }}>
-                          #{ch.charge_code} · {ch.whatsapp_send_count} envio(s) WhatsApp
-                        </p>
-                      </td>
-                      <td className="py-3.5 px-4 text-sm" style={{ color: "var(--ink-2)" }}>
-                        {ch.cf_clients?.name ?? "—"}
-                      </td>
-                      <td
-                        className="py-3.5 px-4 text-xs font-mono-num"
-                        style={{ color: "var(--ink-2)" }}
-                      >
-                        {formatDateBR(ch.due_date)}
-                      </td>
-                      <td className="py-3.5 px-4 text-sm font-mono-num font-semibold text-right">
-                        {formatCurrencyBRL(ch.amount_cents)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className="cf-status-pill"
-                          style={{ backgroundColor: st.bg, color: st.color }}
-                        >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: st.color }}
-                          />
-                          {st.label}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPixCharge(ch)}
-                            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1"
-                          >
-                            <QrCode className="w-3.5 h-3.5" />
-                            {hasValidPix ? "Ver PIX" : "Gerar PIX"}
-                          </button>
-                          {ch.status !== "paid" && hasValidPix && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  const res = await api.sendChargePixWhatsApp(ch.id);
-                                  if (res.mediaSent === false && res.mediaError) {
-                                    notify(
-                                      `Texto PIX enviado, mas a imagem do QR Code falhou: ${String(res.mediaError)}`,
-                                      "warn",
-                                    );
-                                  } else {
-                                    notify(
-                                      `QR Code e chave PIX #${ch.charge_code} enviados no WhatsApp!`,
-                                      "good",
-                                    );
-                                  }
-                                } catch (err) {
-                                  notify(
-                                    err instanceof Error ? err.message : "Erro ao enviar.",
-                                    "bad",
-                                  );
-                                }
-                              }}
-                              aria-label={`Enviar cobrança ${ch.charge_code} no WhatsApp`}
-                              className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              Cobrar
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
               )}
             </tbody>
           </table>

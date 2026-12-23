@@ -1,0 +1,349 @@
+import { supabaseAuthClient, supabasePublishableKey } from "./supabaseClient";
+import type {
+  Charge,
+  ChargePayment,
+  CollectionRule,
+  Contract,
+  MessageTemplate,
+  ScheduledMessage,
+  SupportReply,
+  SupportRequest,
+} from "../types";
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabaseAuthClient.auth.getSession();
+  const headers: Record<string, string> = { apikey: supabasePublishableKey };
+  if (data.session?.access_token) headers["Authorization"] = `Bearer ${data.session.access_token}`;
+  return headers;
+}
+
+async function request<T>(
+  endpoint: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    query?: Record<string, string | undefined>;
+    body?: unknown;
+    formData?: FormData;
+  } = {},
+): Promise<T> {
+  const url = new URL(endpoint, window.location.origin);
+  for (const [k, v] of Object.entries(options.query ?? {})) {
+    if (v !== undefined && v !== "") url.searchParams.set(k, v);
+  }
+  const headers = await authHeaders();
+  if (!options.formData && options.body !== undefined) headers["Content-Type"] = "application/json";
+  const resp = await fetch(url.toString(), {
+    method: options.method ?? "GET",
+    headers,
+    body: options.formData
+      ? options.formData
+      : options.body !== undefined
+        ? JSON.stringify(options.body)
+        : undefined,
+  });
+  const payload = (await resp.json().catch(() => ({}))) as { data?: T; error?: string | null };
+  if (!resp.ok || payload.error) {
+    throw new Error(payload.error ?? `Erro na requisição (${resp.status}).`);
+  }
+  return payload.data as T;
+}
+
+export interface PortalLinkInfo {
+  url: string;
+  tokenId: string;
+  expiresAt: string;
+  created: boolean;
+  baseUrl: string;
+  logs?: Array<{ id: string; action: string; created_at: string }>;
+}
+
+export interface ChargeHistoryPayload {
+  history: Array<Record<string, unknown>>;
+  payments: ChargePayment[];
+  scheduled: ScheduledMessage[];
+}
+
+export interface ClientHistoryPayload {
+  contracts: Contract[];
+  charges: Array<Record<string, unknown>>;
+  payments: ChargePayment[];
+  messages: Array<Record<string, unknown>>;
+}
+
+export interface RulesPayload {
+  rules: CollectionRule[];
+  auto_send_enabled: boolean;
+  timezone: string;
+}
+
+export interface ProcessResult {
+  processed: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  autoSendEnabled: boolean;
+}
+
+export const collectionApi = {
+  // ── Contratos ──────────────────────────────────────────────────────────────
+  listContracts(clientId?: string): Promise<Contract[]> {
+    return request<Contract[]>("/api/cf-collection", {
+      query: { resource: "contracts", client_id: clientId },
+    });
+  },
+  getContract(id: string): Promise<{
+    contract: Contract;
+    history: Array<Record<string, unknown>>;
+    charges: Array<Record<string, unknown>>;
+  }> {
+    return request("/api/cf-collection", { query: { resource: "contracts", id } });
+  },
+  createContract(input: Record<string, unknown>): Promise<Contract> {
+    return request<Contract>("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "contracts" },
+      body: input,
+    });
+  },
+  updateContract(id: string, patch: Record<string, unknown>): Promise<Contract> {
+    return request<Contract>("/api/cf-collection", {
+      method: "PATCH",
+      query: { resource: "contracts", id },
+      body: patch,
+    });
+  },
+  deleteContract(id: string): Promise<{ deleted: boolean }> {
+    return request("/api/cf-collection", {
+      method: "DELETE",
+      query: { resource: "contracts", id },
+    });
+  },
+
+  // ── Ações de cobrança ──────────────────────────────────────────────────────
+  chargeHistory(chargeId: string): Promise<ChargeHistoryPayload> {
+    return request<ChargeHistoryPayload>("/api/cf-collection", {
+      query: { resource: "charge-actions", action: "history", charge_id: chargeId },
+    });
+  },
+  editCharge(chargeId: string, patch: Record<string, unknown>): Promise<{ charge: Charge }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "charge-actions", action: "edit" },
+      body: { charge_id: chargeId, ...patch },
+    });
+  },
+  cancelCharge(chargeId: string, reason: string): Promise<{ charge: Charge }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "charge-actions", action: "cancel" },
+      body: { charge_id: chargeId, reason },
+    });
+  },
+  partialPayment(chargeId: string, input: Record<string, unknown>): Promise<{ charge: Charge }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "charge-actions", action: "partial-payment" },
+      body: { charge_id: chargeId, ...input },
+    });
+  },
+  manualConfirm(chargeId: string, input: Record<string, unknown>): Promise<{ charge: Charge; whatsapp_sent: boolean }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "charge-actions", action: "manual-confirm" },
+      body: { charge_id: chargeId, ...input },
+    });
+  },
+  secondCopy(chargeId: string): Promise<{
+    portal_url: string;
+    pix_code: string;
+    pix_qr_code_base64: string;
+    ticket_url: string;
+    amount_cents: number;
+    due_date: string;
+  }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "charge-actions", action: "second-copy" },
+      body: { charge_id: chargeId },
+    });
+  },
+
+  // ── Portal do cliente ──────────────────────────────────────────────────────
+  getPortalLink(clientId: string): Promise<PortalLinkInfo> {
+    return request<PortalLinkInfo>("/api/cf-collection", {
+      query: { resource: "portal-link", client_id: clientId },
+    });
+  },
+  revokePortalLink(clientId: string): Promise<{ revoked: number }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "portal-link", action: "revoke", client_id: clientId },
+    });
+  },
+  renewPortalLink(clientId: string): Promise<PortalLinkInfo> {
+    return request<PortalLinkInfo>("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "portal-link", action: "renew", client_id: clientId },
+    });
+  },
+
+  // ── Modelos de mensagem ────────────────────────────────────────────────────
+  listTemplates(): Promise<MessageTemplate[]> {
+    return request<MessageTemplate[]>("/api/cf-collection", { query: { resource: "templates" } });
+  },
+  saveTemplate(templateKey: string, content: string, isActive: boolean): Promise<MessageTemplate> {
+    return request<MessageTemplate>("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "templates", action: "save" },
+      body: { template_key: templateKey, content, is_active: isActive },
+    });
+  },
+  restoreTemplate(templateKey: string): Promise<MessageTemplate> {
+    return request<MessageTemplate>("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "templates", action: "restore" },
+      body: { template_key: templateKey },
+    });
+  },
+
+  // ── Régua automática ───────────────────────────────────────────────────────
+  getRules(): Promise<RulesPayload> {
+    return request<RulesPayload>("/api/cf-collection", { query: { resource: "rules" } });
+  },
+  createRule(input: Record<string, unknown>): Promise<CollectionRule> {
+    return request<CollectionRule>("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "rules" },
+      body: input,
+    });
+  },
+  updateRule(id: string, patch: Record<string, unknown>): Promise<CollectionRule> {
+    return request<CollectionRule>("/api/cf-collection", {
+      method: "PATCH",
+      query: { resource: "rules", id },
+      body: patch,
+    });
+  },
+  deleteRule(id: string): Promise<{ deleted: boolean }> {
+    return request("/api/cf-collection", { method: "DELETE", query: { resource: "rules", id } });
+  },
+  listScheduled(chargeId?: string): Promise<ScheduledMessage[]> {
+    return request<ScheduledMessage[]>("/api/cf-collection", {
+      query: { resource: "collection", action: "scheduled", charge_id: chargeId },
+    });
+  },
+  toggleAutoSend(enabled: boolean): Promise<{ auto_send_enabled: boolean }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "collection", action: "toggle-auto-send" },
+      body: { enabled },
+    });
+  },
+  rescheduleAll(): Promise<{ scheduled: number }> {
+    return request("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "collection", action: "reschedule-all" },
+    });
+  },
+  processNow(force = false): Promise<ProcessResult> {
+    return request<ProcessResult>("/api/cf-collection", {
+      method: "POST",
+      query: { resource: "collection", action: "process" },
+      body: { force },
+    });
+  },
+
+  // ── Histórico do cliente ───────────────────────────────────────────────────
+  clientHistory(clientId: string): Promise<ClientHistoryPayload> {
+    return request<ClientHistoryPayload>("/api/cf-collection", {
+      query: { resource: "client-history", client_id: clientId },
+    });
+  },
+
+  // ── Sugestões e atendimento ────────────────────────────────────────────────
+  listSupport(): Promise<{ requests: SupportRequest[]; replies: SupportReply[] }> {
+    return request("/api/cf-support", { query: { action: "list" } });
+  },
+  createSupport(input: Record<string, unknown>): Promise<{
+    request: SupportRequest;
+    protocol: string;
+    email_notified: boolean;
+    email_error: string;
+  }> {
+    return request("/api/cf-support", {
+      method: "POST",
+      query: { action: "create" },
+      body: input,
+    });
+  },
+  uploadAttachment(file: File): Promise<{ path: string; public_url: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("folder", "receipts");
+    return request("/api/cf-upload", { method: "POST", formData });
+  },
+};
+
+// ── Portal público (sem sessão) ──────────────────────────────────────────────
+export interface PortalData {
+  workspace: { name: string; phone: string; email: string; pix_key_label: string };
+  client: {
+    id: string;
+    name: string;
+    email: string;
+    phone_sanitized: string;
+    cpf_masked: string;
+    company_name: string;
+    person_type: string;
+  };
+  charges: Array<Record<string, unknown>>;
+  contracts: Array<Record<string, unknown>>;
+  payments: Array<Record<string, unknown>>;
+}
+
+export async function fetchPortal(token: string): Promise<PortalData> {
+  const url = new URL("/api/public/cf-portal", window.location.origin);
+  url.searchParams.set("token", token);
+  const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
+  const payload = (await resp.json().catch(() => ({}))) as { data?: PortalData; error?: string };
+  if (!resp.ok || payload.error) throw new Error(payload.error ?? "Não foi possível abrir o portal.");
+  return payload.data as PortalData;
+}
+
+export async function uploadPortalReceipt(
+  token: string,
+  chargeId: string,
+  file: File,
+): Promise<{ message: string }> {
+  const url = new URL("/api/public/cf-portal", window.location.origin);
+  url.searchParams.set("token", token);
+  url.searchParams.set("action", "upload-receipt");
+  const formData = new FormData();
+  formData.append("charge_id", chargeId);
+  formData.append("file", file);
+  const resp = await fetch(url.toString(), { method: "POST", body: formData });
+  const payload = (await resp.json().catch(() => ({}))) as { data?: { message: string }; error?: string };
+  if (!resp.ok || payload.error) throw new Error(payload.error ?? "Falha ao enviar comprovante.");
+  return payload.data as { message: string };
+}
+
+export async function requestPortalSupport(
+  token: string,
+  subject: string,
+  description: string,
+): Promise<{ protocol: string; email_notified: boolean }> {
+  const url = new URL("/api/public/cf-portal", window.location.origin);
+  url.searchParams.set("token", token);
+  url.searchParams.set("action", "request-support");
+  const resp = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subject, description }),
+  });
+  const payload = (await resp.json().catch(() => ({}))) as {
+    data?: { protocol: string; email_notified: boolean };
+    error?: string;
+  };
+  if (!resp.ok || payload.error) throw new Error(payload.error ?? "Falha ao solicitar atendimento.");
+  return payload.data as { protocol: string; email_notified: boolean };
+}

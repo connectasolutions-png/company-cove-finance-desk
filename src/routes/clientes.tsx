@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
-import { CreditCard, FileText, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { CreditCard, Download, FileText, History, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import { Modal } from "../components/Modal";
+import { ClientHistoryModal } from "../components/ClientHistoryModal";
 import { Pagination } from "../components/Pagination";
 import type { Client } from "../types";
 import {
@@ -45,6 +46,13 @@ const ClientsPage: React.FC = () => {
   const [documentUrl, setDocumentUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [personType, setPersonType] = useState<"pf" | "pj">("pf");
+  const [cnpj, setCnpj] = useState("");
+  const [stateUf, setStateUf] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [complement, setComplement] = useState("");
+  const [historyClient, setHistoryClient] = useState<Client | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -95,6 +103,12 @@ const ClientsPage: React.FC = () => {
     setTagsInput("");
     setNotes("");
     setDocumentUrl("");
+    setPersonType("pf");
+    setCnpj("");
+    setStateUf("");
+    setPostalCode("");
+    setNeighborhood("");
+    setComplement("");
     setModalOpen(true);
   }
 
@@ -110,7 +124,59 @@ const ClientsPage: React.FC = () => {
     setTagsInput((c.tags ?? []).join(", "));
     setNotes(c.notes);
     setDocumentUrl(c.document_url || "");
+    setPersonType(c.person_type === "pj" ? "pj" : "pf");
+    setCnpj("");
+    setStateUf(c.state ?? "");
+    setPostalCode(c.postal_code ?? "");
+    setNeighborhood(c.neighborhood ?? "");
+    setComplement(c.complement ?? "");
     setModalOpen(true);
+  }
+
+  function handleExportCsv() {
+    const header = [
+      "Nome",
+      "Tipo",
+      "CPF/CNPJ",
+      "Empresa",
+      "Email",
+      "WhatsApp",
+      "Endereco",
+      "Cidade",
+      "UF",
+      "CEP",
+      "Bairro",
+      "Situacao",
+      "Faturado",
+      "Recebido",
+    ];
+    const rows = clients.map((c) => [
+      c.name,
+      c.person_type === "pj" ? "PJ" : "PF",
+      c.cnpj_masked || c.cpf_masked || "",
+      c.company_name,
+      c.email,
+      c.phone_sanitized,
+      c.address,
+      c.city,
+      c.state ?? "",
+      c.postal_code ?? "",
+      c.neighborhood ?? "",
+      c.status,
+      (c.total_billed_cents / 100).toFixed(2).replace(".", ","),
+      (c.total_paid_cents / 100).toFixed(2).replace(".", ","),
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"))
+      .join("\n");
+    const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `clientes-connect-finance-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("CSV exportado com os clientes da página atual.", "good");
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -155,9 +221,15 @@ const ClientsPage: React.FC = () => {
           email: email.trim(),
           phone_raw: phone.trim(),
           cpf: cpfDigits || undefined,
+          cnpj: cnpj.replace(/\D/g, "") || undefined,
+          person_type: personType,
           company_name: company.trim(),
           city: city.trim(),
           address: address.trim(),
+          state: stateUf.trim().toUpperCase(),
+          postal_code: postalCode.trim(),
+          neighborhood: neighborhood.trim(),
+          complement: complement.trim(),
           tags,
           notes: notes.trim(),
           document_url: documentUrl,
@@ -170,9 +242,15 @@ const ClientsPage: React.FC = () => {
           email: email.trim(),
           phone_raw: phone.trim(),
           cpf: cpfDigits || undefined,
+          cnpj: cnpj.replace(/\D/g, "") || undefined,
+          person_type: personType,
           company_name: company.trim(),
           city: city.trim(),
           address: address.trim(),
+          state: stateUf.trim().toUpperCase(),
+          postal_code: postalCode.trim(),
+          neighborhood: neighborhood.trim(),
+          complement: complement.trim(),
           tags,
           notes: notes.trim(),
           document_url: documentUrl,
@@ -249,14 +327,24 @@ const ClientsPage: React.FC = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={openNew}
-          className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Novo Cliente
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar CSV
+          </button>
+          <button
+            type="button"
+            onClick={openNew}
+            className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Novo Cliente
+          </button>
+        </div>
       </div>
 
       <div className="cf-card overflow-hidden">
@@ -367,6 +455,15 @@ const ClientsPage: React.FC = () => {
                           )}
                           <button
                             type="button"
+                            onClick={() => setHistoryClient(c)}
+                            title="Histórico e link do portal"
+                            aria-label={`Histórico de ${c.name}`}
+                            className="cf-btn-secondary p-1.5"
+                          >
+                            <History className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => navigate("/cobrancas")}
                             title="Ir para cobranças"
                             aria-label={`Cobranças de ${c.name}`}
@@ -423,6 +520,23 @@ const ClientsPage: React.FC = () => {
         size="lg"
       >
         <form onSubmit={handleSave} className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: "pf", label: "Pessoa Física" },
+                { id: "pj", label: "Pessoa Jurídica" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPersonType(opt.id)}
+                className={`${personType === opt.id ? "cf-btn-primary" : "cf-btn-secondary"} px-3 py-1.5 text-xs`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
@@ -510,6 +624,20 @@ const ClientsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                CNPJ {personType === "pj" ? "(pessoa jurídica)" : "(opcional)"}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={cnpj}
+                onChange={(e) => setCnpj(e.target.value.replace(/\D/g, "").slice(0, 14))}
+                placeholder="00.000.000/0000-00"
+                className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
                 Empresa
               </label>
               <input
@@ -558,6 +686,57 @@ const ClientsPage: React.FC = () => {
                 onChange={(e) => setTagsInput(e.target.value)}
                 placeholder="Recorrente, VIP, Contrato"
                 className="cf-input w-full px-3.5 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                Bairro
+              </label>
+              <input
+                type="text"
+                value={neighborhood}
+                onChange={(e) => setNeighborhood(e.target.value)}
+                placeholder="Centro"
+                className="cf-input w-full px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                Complemento
+              </label>
+              <input
+                type="text"
+                value={complement}
+                onChange={(e) => setComplement(e.target.value)}
+                placeholder="Sala 12"
+                className="cf-input w-full px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                CEP
+              </label>
+              <input
+                type="text"
+                value={postalCode}
+                onChange={(e) => setPostalCode(e.target.value)}
+                placeholder="01310-100"
+                className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--ink-2)" }}>
+                UF
+              </label>
+              <input
+                type="text"
+                value={stateUf}
+                onChange={(e) => setStateUf(e.target.value.toUpperCase().slice(0, 2))}
+                placeholder="SP"
+                className="cf-input w-full px-3.5 py-2.5 text-sm font-mono-num"
               />
             </div>
           </div>
@@ -619,6 +798,13 @@ const ClientsPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <ClientHistoryModal
+        client={historyClient}
+        open={Boolean(historyClient)}
+        onClose={() => setHistoryClient(null)}
+        onNotify={notify}
+      />
     </div>
   );
 };
