@@ -33,6 +33,13 @@ Este documento é operacional. **Nenhum backup é declarado habilitado sem compr
 - Registrar data, responsável, tempo de restauração (RTO) e perda máxima aceitável (RPO).
 - **Não executar restauração real nem operação destrutiva sem autorização do titular.**
 
+## 4.1 Inventário e integridade (Etapa 28)
+
+- `select public.cf_backup_health(null);` — contagens por tabela e objetos de `cf-media` (rodar na origem e no ambiente restaurado e comparar).
+- `select * from public.cf_backup_integrity_checks();` — todas as linhas devem retornar `0`.
+- Registrar conferências em `cf_backup_checks` e testes de restauração em `cf_backup_restore_tests`.
+- Roteiro completo: `docs/fase28-backup-recuperacao.md`.
+
 ## 5. Responsabilidades
 
 - Titular da conta: confirmar plano, backups, PITR, retenção, segredos e executar restaurações.

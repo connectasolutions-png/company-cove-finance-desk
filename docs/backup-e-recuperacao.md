@@ -58,3 +58,14 @@ Registrar a data da conferência e o responsável no final deste arquivo.
 | Data | Responsável | Item conferido | Resultado |
 | --- | --- | --- | --- |
 | — | — | — | Pendente de confirmação no painel do provedor |
+
+## 8. Etapa 28 — registro no banco e inventário
+
+A Etapa 28 acrescentou (migração `20260923120000_etapa28_backup_recuperacao.sql`, aditiva):
+
+- `cf_backup_checks` — registro das conferências (`database`, `pitr`, `storage`, `secrets`, `retention`, `restore_test`, `cron`).
+- `cf_backup_restore_tests` — registro dos testes de restauração em ambiente separado (RTO/RPO).
+- `cf_backup_health(p_workspace_id)` — inventário de contagens por tabela + objetos de `cf-media` (comparar origem x restaurado).
+- `cf_backup_integrity_checks()` — divergências de `workspace_id` entre tabelas relacionadas (esperado: 0 em todas).
+
+Detalhes e roteiro completo em `docs/fase28-backup-recuperacao.md`. O backup do banco **não** inclui os objetos do bucket privado `cf-media` (comprovantes, anexos, contratos, logotipos): a cópia desse bucket precisa ser feita separadamente.
