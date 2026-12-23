@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight, CalendarClock, CreditCard, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { OFFICIAL_PLANS } from "@/lib/plans";
 import { trackEvent } from "@/lib/analytics";
 import { usePlanFeatureMatrix } from "@/hooks/usePlanFeatureMatrix";
@@ -12,6 +12,29 @@ interface LandingPlansProps {
 }
 
 const HIGHLIGHT_SLUG = "pro";
+
+const TRANSPARENCY_ITEMS = [
+  {
+    icon: Sparkles,
+    title: "Gratuito com trial de 7 dias",
+    text: "Teste o Connect Finance por 7 dias com até 10 clientes, 50 cobranças e 100 mensagens.",
+  },
+  {
+    icon: CalendarClock,
+    title: "Básico, Pro e Business mensais",
+    text: "Cobrança mensal por PIX via Mercado Pago, com ativação após a confirmação oficial do pagamento.",
+  },
+  {
+    icon: CreditCard,
+    title: "Vitalício com pagamento único",
+    text: "R$ 99,90 uma única vez, sem mensalidade, sem renovação e sem cobrança recorrente.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Recursos sujeitos à autorização",
+    text: "White Label, parceiros, revenda e sub-revenda são liberados pelo administrador da plataforma.",
+  },
+];
 
 export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
   const { matrix, catalog } = usePlanFeatureMatrix();
@@ -44,10 +67,28 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
               key={plan.slug}
               plan={plan}
               matrix={matrix}
+              catalog={catalog}
               highlight={plan.slug === HIGHLIGHT_SLUG}
               onPurchase={handlePurchase}
             />
           ))}
+        </div>
+
+        <div className="cf-plan-transparency mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {TRANSPARENCY_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.title} className="cf-plan-transparency-item p-4">
+                <span className="cf-plan-transparency-icon">
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <p className="font-display font-semibold text-sm mt-2.5">{item.title}</p>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--ink-2)" }}>
+                  {item.text}
+                </p>
+              </div>
+            );
+          })}
         </div>
 
         <PlanComparisonTable matrix={matrix} catalog={catalog} />
@@ -71,9 +112,10 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
         </div>
 
         <p className="text-xs mt-5" style={{ color: "var(--ink-3)" }}>
-          O plano Vitalício é pagamento único, sem mensalidade e sem renovação. Recursos especiais de
-          White Label, parceiros e revenda são liberados pelo administrador da plataforma conforme a
-          matriz de funcionalidades vigente.
+          Os limites de clientes, usuários, cobranças e mensagens de cada plano são aplicados pela
+          plataforma. O plano Vitalício é pagamento único, sem mensalidade e sem renovação. Recursos
+          especiais de White Label, parceiros e revenda são liberados pelo administrador da plataforma
+          conforme a matriz de funcionalidades vigente.
         </p>
       </div>
     </section>

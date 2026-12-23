@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Check, ChevronDown, Minus, ShieldCheck } from "lucide-react";
-import { OFFICIAL_PLANS } from "@/lib/plans";
+import { OFFICIAL_PLANS, formatPlanLimit } from "@/lib/plans";
 import {
   buildComparisonGroups,
   planFeatureState,
@@ -38,6 +38,18 @@ function StateCell({ state }: { state: "included" | "blocked" | "admin_only" }) 
   );
 }
 
+function limitText(value: number | null): string {
+  return value === null ? "Ilimitado" : formatPlanLimit(value);
+}
+
+const LIMIT_ROWS: Array<{ label: string; value: (plan: (typeof OFFICIAL_PLANS)[number]) => string }> = [
+  { label: "Preço", value: (plan) => `${plan.priceLabel} · ${plan.periodLabel}` },
+  { label: "Limite de clientes", value: (plan) => limitText(plan.clientLimit) },
+  { label: "Limite de usuários", value: (plan) => limitText(plan.memberLimit) },
+  { label: "Limite de cobranças", value: (plan) => limitText(plan.chargeLimit) },
+  { label: "Limite de mensagens", value: (plan) => limitText(plan.messageLimit) },
+];
+
 export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix, catalog }) => {
   const [open, setOpen] = useState(false);
   const groups = buildComparisonGroups(catalog ?? null);
@@ -54,7 +66,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
         <span className="min-w-0">
           <span className="block font-display text-lg font-semibold">Compare todos os recursos</span>
           <span className="block text-xs mt-0.5" style={{ color: "var(--ink-2)" }}>
-            Veja recurso por recurso o que está incluído em cada plano.
+            Limites, preços e recurso por recurso o que está incluído em cada plano.
           </span>
         </span>
         <ChevronDown
@@ -80,7 +92,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
           {/* Desktop / tablet: tabela comparativa */}
           <div className="hidden md:block cf-plan-table-wrap">
             <table className="cf-plan-table w-full text-sm">
-              <caption className="sr-only">Comparativo de recursos por plano</caption>
+              <caption className="sr-only">Comparativo de limites e recursos por plano</caption>
               <thead>
                 <tr>
                   <th scope="col" className="text-left">Recurso</th>
@@ -95,6 +107,21 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
                 </tr>
               </thead>
               <tbody>
+                <tr className="cf-plan-group-row">
+                  <th colSpan={OFFICIAL_PLANS.length + 1} scope="colgroup">
+                    Limites e condições
+                  </th>
+                </tr>
+                {LIMIT_ROWS.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row" className="text-left font-medium">{row.label}</th>
+                    {OFFICIAL_PLANS.map((plan) => (
+                      <td key={plan.slug} className="text-center text-xs font-mono-num" style={{ color: "var(--ink-2)" }}>
+                        {row.value(plan)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
                 {groups.map((group) => (
                   <React.Fragment key={group.category}>
                     <tr className="cf-plan-group-row">
@@ -130,6 +157,28 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
 
           {/* Mobile: um bloco por categoria, sem rolagem horizontal */}
           <div className="md:hidden space-y-4">
+            <section className="cf-card p-4">
+              <h4 className="font-display font-semibold text-sm mb-3">Limites e condições</h4>
+              <div className="space-y-3">
+                {LIMIT_ROWS.map((row) => (
+                  <div key={row.label} className="cf-plan-mobile-feature">
+                    <p className="text-xs font-medium">{row.label}</p>
+                    <div className="mt-1.5 grid grid-cols-5 gap-1">
+                      {OFFICIAL_PLANS.map((plan) => (
+                        <div key={plan.slug} className="flex flex-col items-center gap-1 text-center">
+                          <span className="text-[9px] uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>
+                            {plan.name}
+                          </span>
+                          <span className="text-[10px] font-mono-num leading-tight" style={{ color: "var(--ink-2)" }}>
+                            {row.value(plan)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
             {groups.map((group) => (
               <section key={group.category} className="cf-card p-4">
                 <h4 className="font-display font-semibold text-sm mb-3">{group.category}</h4>

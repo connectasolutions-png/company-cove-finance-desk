@@ -13,14 +13,16 @@ import {
 import { formatPlanLimit, type OfficialPlan } from "@/lib/plans";
 import {
   PLAN_NOTES,
-  planBlockedHighlights,
+  planBlockedSummary,
   planHighlightsFor,
   type PlanFeatureMatrix,
+  type PublicCatalogEntry,
 } from "@/lib/planComparison";
 
 interface PlanCardProps {
   plan: OfficialPlan;
   matrix: PlanFeatureMatrix;
+  catalog?: PublicCatalogEntry[] | null;
   highlight: boolean;
   onPurchase: (slug: string) => void;
 }
@@ -29,9 +31,15 @@ function limitLabel(value: number | null): string {
   return value === null ? "Ilimitado" : formatPlanLimit(value);
 }
 
-export const PlanCard: React.FC<PlanCardProps> = ({ plan, matrix, highlight, onPurchase }) => {
+export const PlanCard: React.FC<PlanCardProps> = ({
+  plan,
+  matrix,
+  catalog,
+  highlight,
+  onPurchase,
+}) => {
   const { included, conditional } = planHighlightsFor(matrix, plan.slug);
-  const blocked = planBlockedHighlights(matrix, plan.slug, 4);
+  const blocked = planBlockedSummary(matrix, plan.slug, 4, catalog);
   const note = PLAN_NOTES[plan.slug];
 
   const limits = [
@@ -56,7 +64,12 @@ export const PlanCard: React.FC<PlanCardProps> = ({ plan, matrix, highlight, onP
           )}
           {plan.billingType === "trial" && (
             <span className="cf-plan-tag mt-1.5 inline-flex items-center gap-1">
-              <Sparkles className="size-3" /> Teste gratuito
+              <Sparkles className="size-3" /> Teste gratuito de 7 dias
+            </span>
+          )}
+          {plan.billingType === "monthly" && (
+            <span className="cf-plan-tag mt-1.5 inline-flex items-center gap-1">
+              Cobrança mensal
             </span>
           )}
         </div>
@@ -115,19 +128,24 @@ export const PlanCard: React.FC<PlanCardProps> = ({ plan, matrix, highlight, onP
         ))}
       </ul>
 
-      {blocked.length > 0 && (
+      {blocked.labels.length > 0 && (
         <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--line)" }}>
           <p className="text-[10px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--ink-3)" }}>
             Não incluído neste plano
           </p>
           <ul className="space-y-1 text-[11px]" style={{ color: "var(--ink-3)" }}>
-            {blocked.map((label) => (
+            {blocked.labels.map((label) => (
               <li key={label} className="flex items-start gap-1.5">
                 <MinusCircle className="size-3 mt-0.5 shrink-0" />
                 <span>{label}</span>
               </li>
             ))}
           </ul>
+          {blocked.total > blocked.labels.length && (
+            <p className="text-[10px] mt-1.5" style={{ color: "var(--ink-3)" }}>
+              + {blocked.total - blocked.labels.length} outros recursos não incluídos — veja no comparativo completo.
+            </p>
+          )}
         </div>
       )}
 

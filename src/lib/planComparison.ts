@@ -217,7 +217,7 @@ export const PLAN_HIGHLIGHTS: Record<string, PlanHighlight[]> = {
     { key: "col_manual_charges", text: "Cobranças manuais" },
     { key: "fin_receipts", text: "Consulta de pagamentos" },
     { key: "portal_basic", text: "Portal do Cliente básico" },
-    { key: "fin_dashboard", text: "Relatórios básicos" },
+    { key: "adm_users", text: "Usuário proprietário com acesso completo" },
   ],
   basico: [
     { key: "fin_charges", text: "Gestão de cobranças" },
@@ -293,14 +293,37 @@ export function planHighlightsFor(
   return { included, conditional };
 }
 
-export function planBlockedHighlights(matrix: PlanFeatureMatrix, planSlug: string, limit = 5): string[] {
-  const out: string[] = [];
+/**
+ * Etapa 34 — Resumo dos recursos não incluídos no plano.
+ * Usa os rótulos do catálogo público (editáveis pelo administrador) quando disponíveis
+ * e prioriza os recursos de maior apelo comercial. Retorna também o total de bloqueados
+ * para o cartão indicar quantos outros recursos ficaram de fora.
+ */
+export function planBlockedSummary(
+  matrix: PlanFeatureMatrix,
+  planSlug: string,
+  limit = 4,
+  catalog?: PublicCatalogEntry[] | null,
+): { labels: string[]; total: number } {
+  const remote = catalog && catalog.length > 0 ? new Map(catalog.map((item) => [item.key, item])) : null;
+  const allKeys = remote ? catalog!.map((item) => item.key) : FEATURE_CATALOG.map((f) => f.key);
+  const ordered: string[] = [];
   for (const key of NOTABLE_BLOCKED_KEYS) {
-    if (planFeatureState(matrix, planSlug, key) === "blocked") {
-      const def = FEATURE_CATALOG.find((f) => f.key === key);
-      if (def) out.push(def.label);
-    }
-    if (out.length >= limit) break;
+    if (allKeys.includes(key)) ordered.push(key);
   }
-  return out;
+  for (const key of allKeys) {
+    if (!ordered.includes(key)) ordered.push(key);
+  }
+  const labels: string[] = [];
+  let total = 0;
+  for (const key of ordered) {
+    if (planFeatureState(matrix, planSlug, key) !== "blocked") continue;
+    total += 1;
+    if (labels.length < limit) {
+      const label =
+        remote?.get(key)?.label || FEATURE_CATALOG.find((f) => f.key === key)?.label || key;
+      labels.push(label);
+    }
+  }
+  return { labels, total };
 }
