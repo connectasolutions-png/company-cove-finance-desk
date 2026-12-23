@@ -888,6 +888,186 @@ body {
 }
 
 /* ==========================================================================
+   ETAPA 24 — Landing institucional (página pública "/")
+   Reaproveita os tokens existentes; nenhum token do app é alterado.
+   ========================================================================== */
+.cf-landing {
+  background:
+    radial-gradient(ellipse 70% 45% at 12% 0%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 95% 8%, rgba(44, 107, 237, 0.08), transparent 60%),
+    var(--bg);
+}
+.cf-landing-container {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.cf-landing-header,
+.cf-landing .cf-landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 14px 0;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.cf-landing-header.is-scrolled {
+  border-bottom-color: var(--line);
+  box-shadow: var(--shadow-sm);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+.cf-landing-navlink {
+  color: var(--ink-2);
+  transition: color 0.16s ease;
+}
+.cf-landing-navlink:hover {
+  color: var(--accent);
+}
+.cf-landing-mobile-menu {
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+}
+.cf-landing-mobile-link {
+  padding: 10px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
+}
+.cf-landing-hero {
+  padding: 56px 0 64px;
+}
+.cf-landing-section {
+  padding: 72px 0;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 72px;
+}
+.cf-landing-section-alt {
+  background: color-mix(in srgb, var(--card-2) 55%, transparent);
+}
+.cf-landing-mockup {
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+.cf-landing-mock-kpi {
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+}
+.cf-landing-mock-panel {
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+}
+.cf-landing-phone {
+  width: 100%;
+  max-width: 300px;
+  border-radius: 34px;
+  padding: 10px;
+  background: var(--noir);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--noir-line);
+  color: var(--noir-ink);
+  position: relative;
+}
+.cf-landing-phone .cf-landing-mock-panel,
+.cf-landing-phone .cf-landing-mock-kpi {
+  background: var(--noir-2);
+  box-shadow: inset 0 0 0 1px var(--noir-line);
+  color: var(--noir-ink);
+}
+.cf-landing-phone-notch {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.cf-landing-dark-panel {
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(238, 82, 48, 0.24) 0%, rgba(238, 82, 48, 0) 56%),
+    radial-gradient(90% 80% at 0% 100%, rgba(217, 239, 98, 0.08) 0%, rgba(217, 239, 98, 0) 55%),
+    var(--noir);
+  color: var(--noir-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px var(--noir-line), var(--shadow-md);
+}
+.cf-landing-dark-card {
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 1px var(--noir-line);
+}
+.cf-landing-dark-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(238, 82, 48, 0.18);
+  color: var(--lime);
+}
+.cf-landing-dark-btn {
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  color: var(--noir-ink);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: background-color 0.18s ease, transform 0.18s var(--ease-editorial);
+}
+.cf-landing-dark-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.cf-landing-plan-highlight {
+  box-shadow:
+    inset 0 1px 0 var(--top-light),
+    inset 0 0 0 2px var(--accent),
+    var(--shadow-md);
+}
+.cf-landing-footer {
+  padding: 56px 0 32px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card-2) 55%, transparent);
+}
+.cf-landing main {
+  padding-bottom: 0;
+}
+@media (max-width: 639px) {
+  .cf-landing-hero {
+    padding: 36px 0 44px;
+  }
+  .cf-landing-section {
+    padding: 48px 0;
+  }
+  .cf-landing-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-landing-header,
+  .cf-landing-navlink,
+  .cf-landing-dark-btn {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
    ETAPA 4 — Experiência mobile / PWA
    Áreas seguras (notch), alvos de toque confortáveis e tabelas roláveis.
    ========================================================================== */
