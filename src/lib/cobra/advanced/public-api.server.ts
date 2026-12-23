@@ -197,6 +197,11 @@ async function handleInner(req: Request): Promise<Response> {
       const phone = sanitizePhoneNumber(String(body.phone ?? body.phone_raw ?? ""));
       if (name.length < 2 || !phone.valid || !phone.sanitized)
         throw new ResponseError("Informe nome e telefone válidos.", 400);
+      // Etapa 23 — API v1 também respeita os limites do plano da empresa.
+      {
+        const { assertWithinLimit } = await import("../plan-limits.server");
+        await assertWithinLimit(admin, ws, "clients", 1);
+      }
       const { data, error } = await admin
         .from("cf_clients")
         .insert({
@@ -251,6 +256,11 @@ async function handleInner(req: Request): Promise<Response> {
         .eq("workspace_id", ws)
         .maybeSingle();
       if (!client) throw new ResponseError("Cliente não encontrado nesta empresa.", 404);
+      // Etapa 23 — API v1 também respeita os limites do plano da empresa.
+      {
+        const { assertWithinLimit } = await import("../plan-limits.server");
+        await assertWithinLimit(admin, ws, "charges", 1);
+      }
       const code = `CF-${Math.floor(10000 + Math.random() * 89999)}`;
       const { data, error } = await admin
         .from("cf_charges")

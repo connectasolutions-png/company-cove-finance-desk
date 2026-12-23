@@ -117,7 +117,9 @@ export async function verifyAndSyncChargePayment(params: {
   if (paymentMethod !== "pix") {
     throw new Error("Método de pagamento retornado pelo Mercado Pago não corresponde a PIX.");
   }
-  if (expectedRef && externalRef && externalRef !== expectedRef) {
+  // Etapa 23 — quando a cobrança tem referência externa registrada, o pagamento
+  // oficial precisa trazê-la idêntica (referência ausente também é divergência).
+  if (expectedRef && externalRef !== expectedRef) {
     throw new Error("Referência externa divergente na confirmação do pagamento.");
   }
   if (mpAmountCents !== expectedAmountCents) {

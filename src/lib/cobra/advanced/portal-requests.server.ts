@@ -31,6 +31,10 @@ async function signedAttachment(
   path: string,
 ): Promise<string> {
   if (!path) return "";
+  // Etapa 23 — só assina anexos dentro da pasta da própria empresa.
+  if (!path.startsWith(`${ctx.auth.workspaceId}/`) || path.includes("..") || path.startsWith("/")) {
+    return "";
+  }
   const { data } = await ctx.admin.storage.from("cf-media").createSignedUrl(path, 3600);
   return data?.signedUrl ?? "";
 }
@@ -377,6 +381,9 @@ export async function handlePortalRequests(ctx: AdvCtx): Promise<Response> {
       );
 
     const reason = String(body["reason"] ?? "").trim().slice(0, 1000);
+    // Etapa 23 — aprovação exige justificativa registrada no histórico (Etapa 21).
+    if (reason.length < 5)
+      throw new ResponseError("Informe a justificativa da aprovação (mínimo 5 caracteres).", 400);
 
     // 1) Registra a decisão (histórico imutável)
     const { data: updated, error } = await admin

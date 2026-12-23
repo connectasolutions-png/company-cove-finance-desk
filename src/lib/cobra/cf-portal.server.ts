@@ -15,8 +15,12 @@ const MAX_BYTES = 5 * 1024 * 1024;
 async function signedUrl(
   admin: Awaited<ReturnType<typeof createAdminClient>>,
   path: string,
+  workspaceId: string,
 ): Promise<string> {
-  if (!path) return "";
+  if (!path || !workspaceId) return "";
+  // Etapa 23 — defesa em profundidade: só assina objetos do bucket privado
+  // pertencentes à pasta da própria empresa (impede anexo de outra empresa).
+  if (!path.startsWith(`${workspaceId}/`) || path.includes("..") || path.startsWith("/")) return "";
   const { data } = await admin.storage.from("cf-media").createSignedUrl(path, 3600);
   return data?.signedUrl ?? "";
 }
@@ -33,12 +37,20 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "GET") {
       const portal = await resolvePortalToken(admin, token, "view");
       if (!portal) {
-        // Etapa 21 — limita tentativas com token inválido por IP (anti-força bruta).
+        // Etapa 21/23 — limita tentativas com token inválido por IP (anti-força bruta).
+        // O resultado do rate limit agora é respeitado: excedido o limite, responde 429.
         const ip = clientIpFromRequest(req);
-        await checkPortalRateLimit(admin, {
+        const invalidLimit = await checkPortalRateLimit(admin, {
           key: `ip:${ip}`,
           rule: PORTAL_RATE_RULES["invalid_token"]!,
         });
+        if (!invalidLimit.allowed) {
+          return jsonResponse(
+            req,
+            { data: null, error: "Muitas tentativas inválidas. Aguarde alguns minutos e tente novamente." },
+            429,
+          );
+        }
         const { recordAccessAudit } = await import("./advanced/ops.server");
         await recordAccessAudit(admin, {
           actorType: "portal",
@@ -111,7 +123,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         (chargesRes.data ?? []).map(async (ch) => ({
           ...ch,
           receipt_signed_url: ch.receipt_path
-            ? await signedUrl(admin, String(ch.receipt_path))
+            ? await signedUrl(admin, String(ch.receipt_path), portal.workspaceId)
             : ch.receipt_url || "",
         })),
       );
@@ -119,7 +131,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         (paymentsRes.data ?? []).map(async (p) => ({
           ...p,
           receipt_signed_url: p.receipt_path
-            ? await signedUrl(admin, String(p.receipt_path))
+            ? await signedUrl(admin, String(p.receipt_path), portal.workspaceId)
             : p.receipt_url || "",
         })),
       );

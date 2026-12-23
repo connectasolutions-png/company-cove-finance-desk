@@ -529,11 +529,17 @@ export const PortalRequestsAdminPanel: React.FC = () => {
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       className="cf-input w-full px-3 py-2 text-xs"
-                      placeholder="Justificativa da decisão (opcional, registrada no histórico)"
+                      placeholder="Justificativa da aprovação (obrigatória, registrada no histórico)"
                     />
                     <button
                       type="button"
-                      disabled={saving || discountCents > openCents || finalCents < 100 || !firstDue}
+                      disabled={
+                        saving ||
+                        discountCents > openCents ||
+                        finalCents < 100 ||
+                        !firstDue ||
+                        reason.trim().length < 5
+                      }
                       onClick={() =>
                         void runAction(
                           () =>

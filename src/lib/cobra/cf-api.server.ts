@@ -494,6 +494,30 @@ export async function handleRequest(req: Request): Promise<Response> {
           "clients",
           "delete",
         );
+        // Etapa 23 — integridade financeira: cliente com histórico financeiro não é excluído.
+        const [{ count: clientCharges }, { count: clientTx }] = await Promise.all([
+          admin
+            .from("cf_charges")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", auth.workspaceId)
+            .eq("client_id", id),
+          admin
+            .from("cf_transactions")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", auth.workspaceId)
+            .eq("client_id", id),
+        ]);
+        if ((clientCharges ?? 0) > 0 || (clientTx ?? 0) > 0) {
+          return jsonResponse(
+            req,
+            {
+              data: null,
+              error:
+                "Este cliente possui cobranças ou lançamentos financeiros e não pode ser excluído. Cancele as cobranças em aberto ou mantenha o histórico.",
+            },
+            409,
+          );
+        }
         const { error } = await admin
           .from("cf_clients")
           .delete()
@@ -712,6 +736,37 @@ export async function handleRequest(req: Request): Promise<Response> {
           return jsonResponse(req, { data: synced, error: null });
         }
 
+        // Etapa 23 — estorno só pelo Mercado Pago; cancelamento não se aplica a cobrança paga.
+        if (nextStatus === "refunded") {
+          return jsonResponse(
+            req,
+            {
+              data: null,
+              error: "Estorno deve ser realizado pelo Mercado Pago para manter a conciliação correta.",
+            },
+            400,
+          );
+        }
+        if (nextStatus === "cancelled") {
+          const { data: currentCharge } = await admin
+            .from("cf_charges")
+            .select("status, paid_amount_cents")
+            .eq("id", id)
+            .eq("workspace_id", auth.workspaceId)
+            .maybeSingle();
+          if (
+            currentCharge &&
+            (String(currentCharge.status) === "paid" ||
+              Number(currentCharge.paid_amount_cents ?? 0) > 0)
+          ) {
+            return jsonResponse(
+              req,
+              { data: null, error: "Cobrança com pagamento registrado não pode ser cancelada." },
+              409,
+            );
+          }
+        }
+
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (ALLOWED_CHARGE_STATUS.has(nextStatus)) patch.status = nextStatus;
         if (typeof body.title === "string" && body.title.trim().length >= 2)
@@ -754,6 +809,29 @@ export async function handleRequest(req: Request): Promise<Response> {
           "charges",
           "delete",
         );
+        // Etapa 23 — cobrança com pagamento registrado não pode ser excluída (preserva histórico).
+        const { data: existingCharge } = await admin
+          .from("cf_charges")
+          .select("id, status, paid_amount_cents")
+          .eq("id", id)
+          .eq("workspace_id", auth.workspaceId)
+          .maybeSingle();
+        if (!existingCharge)
+          return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+        if (
+          String(existingCharge.status) === "paid" ||
+          Number(existingCharge.paid_amount_cents ?? 0) > 0
+        ) {
+          return jsonResponse(
+            req,
+            {
+              data: null,
+              error:
+                "Cobrança com pagamento registrado não pode ser excluída. Cancele apenas cobranças em aberto.",
+            },
+            409,
+          );
+        }
         const { error } = await admin
           .from("cf_charges")
           .delete()

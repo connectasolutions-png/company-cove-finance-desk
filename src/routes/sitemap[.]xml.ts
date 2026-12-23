@@ -67,7 +67,9 @@ function renderSitemap(origin: string): string {
 }
 
 async function handle({ request }: { request: Request }) {
-  const origin = new URL(request.url).origin;
+  // Etapa 23 — usa a URL canônica configurada (VITE_SITE_URL) quando existir.
+  const { getSiteUrl } = await import("@/lib/seo");
+  const origin = getSiteUrl() || new URL(request.url).origin;
   return new Response(renderSitemap(origin), {
     status: 200,
     headers: {

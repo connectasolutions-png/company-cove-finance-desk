@@ -350,6 +350,7 @@ export async function createPortalRequest(
   const { data: existing } = await admin
     .from("cf_portal_requests")
     .select("id")
+    .eq("workspace_id", portal.workspaceId)
     .eq("charge_id", chargeId)
     .eq("kind", kind)
     .in("status", ["received", "in_review", "needs_info"])
