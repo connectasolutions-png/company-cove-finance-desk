@@ -20,9 +20,20 @@ import { OFFICIAL_PLANS, formatPlanLimit } from "@/lib/plans";
 import { PublicPlanPurchaseModal } from "./PublicPlanPurchaseModal";
 import { isReducedMotion, MOTION_DURATION, MOTION_EASE, q } from "../utils/motionConfig";
 import { trackEvent } from "@/lib/analytics";
+import { usePublicBrand } from "@/hooks/usePublicBrand";
 
 export const LoginPage: React.FC = () => {
   const { signIn, signUpWorkspace, enterDemoMode, theme, toggleTheme } = useApp();
+  // Etapa 22 — marca white label resolvida pelo domínio validado (Host) também na página pública.
+  const brand = usePublicBrand();
+  const brandName = brand?.commercial_name || "Connect Finance";
+  const brandInitials =
+    brandName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "CF";
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [purchasePlan, setPurchasePlan] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
@@ -126,13 +137,21 @@ export const LoginPage: React.FC = () => {
       {/* Topo discreto e amigável */}
       <header className="w-full max-w-6xl mx-auto flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span
-            className="w-9 h-9 rounded-xl flex items-center justify-center font-display font-extrabold text-sm"
-            style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
-          >
-            CF
-          </span>
-          <span className="font-display font-bold text-lg tracking-tight">Connect Finance</span>
+          {brand?.logo_url ? (
+            <img
+              src={brand.logo_url}
+              alt={`Logotipo ${brandName}`}
+              className="w-9 h-9 rounded-xl object-contain"
+            />
+          ) : (
+            <span
+              className="w-9 h-9 rounded-xl flex items-center justify-center font-display font-extrabold text-sm"
+              style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
+            >
+              {brandInitials}
+            </span>
+          )}
+          <span className="font-display font-bold text-lg tracking-tight">{brandName}</span>
         </div>
 
         <nav

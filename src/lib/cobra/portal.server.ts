@@ -149,11 +149,15 @@ export async function resolvePortalToken(
       .maybeSingle(),
     admin
       .from("cf_workspaces")
-      .select("id, name, phone, email, pix_key_label, portal_base_url")
+      .select("id, name, phone, email, pix_key_label, portal_base_url, admin_status")
       .eq("id", row.workspace_id)
       .maybeSingle(),
   ]);
   if (!client || !ws) return null;
+  // Etapa 22 — empresa suspensa administrativamente não mantém o portal público ativo.
+  if (String((ws as Record<string, unknown>)["admin_status"] ?? "active") === "suspended") {
+    return null;
+  }
 
   await admin
     .from("cf_client_portal_tokens")

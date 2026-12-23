@@ -175,9 +175,21 @@ export async function markAttributionConverted(
     .from("cf_partner_attributions")
     .select("id, converted")
     .eq("purchase_id", params.purchaseId);
+  let convertedNow = 0;
   for (const row of rows ?? []) {
-    if (row.converted) continue;
-    await admin
+    if (row.converted) {
+      // Etapa 22 — atribuição já convertida no pagamento recebe a empresa quando o vínculo acontece.
+      if (params.workspaceId) {
+        await admin
+          .from("cf_partner_attributions")
+          .update({ workspace_id: params.workspaceId })
+          .eq("id", row.id)
+          .is("workspace_id", null)
+          .then(() => undefined, () => undefined);
+      }
+      continue;
+    }
+    const { data: updated } = await admin
       .from("cf_partner_attributions")
       .update({
         converted: true,
@@ -185,9 +197,13 @@ export async function markAttributionConverted(
         workspace_id: params.workspaceId ?? null,
       })
       .eq("id", row.id)
-      .eq("converted", false);
+      .eq("converted", false)
+      .select("id");
+    if (Array.isArray(updated) ? updated.length > 0 : Boolean(updated)) convertedNow += 1;
   }
-  if (params.offerId) {
+  // Etapa 22 — o uso da oferta só é contado quando a atribuição realmente converteu
+  // (webhook de pagamento + vínculo da compra à empresa não podem contar em dobro).
+  if (params.offerId && convertedNow > 0) {
     const { data: offer } = await admin
       .from("cf_partner_offers")
       .select("id, redemptions_count")

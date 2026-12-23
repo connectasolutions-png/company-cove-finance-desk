@@ -575,6 +575,7 @@ export async function handleAdminPartners(
       review_note: String(body.note ?? "").trim().slice(0, 500),
       updated_at: nowIso,
     };
+    let chosen: string[] = [];
     if (decision === "paid") {
       const externalReference = String(body.external_reference ?? "").trim().slice(0, 200);
       if (!externalReference) {
@@ -586,6 +587,31 @@ export async function handleAdminPartners(
       patch.method = ["manual", "pix", "transferencia", "credito"].includes(String(body.method))
         ? String(body.method)
         : request.method;
+
+      // Etapa 22 — valida as comissões liberadas ANTES de encerrar a solicitação como paga.
+      const { data: commissions } = await admin
+        .from("cf_partner_commissions")
+        .select("id, amount_cents, available_at")
+        .eq("partner_id", String(request.partner_id))
+        .eq("status", "approved")
+        .is("payout_request_id", null)
+        .order("created_at", { ascending: true });
+      const eligible = (commissions ?? []).filter(
+        (c) => !c.available_at || new Date(String(c.available_at)).getTime() <= Date.now(),
+      );
+      const eligibleTotal = eligible.reduce((acc, c) => acc + cents(c.amount_cents), 0);
+      if (eligibleTotal < Number(request.amount_cents ?? 0)) {
+        throw new ResponseError(
+          "As comissões liberadas deste parceiro não cobrem o valor solicitado. Ajuste a solicitação antes de marcar como paga.",
+          409,
+        );
+      }
+      let remaining = Number(request.amount_cents ?? 0);
+      for (const c of eligible) {
+        if (remaining <= 0) break;
+        chosen.push(String(c.id));
+        remaining -= Number(c.amount_cents ?? 0);
+      }
     }
     const { data: updated, error } = await admin
       .from("cf_partner_payout_requests")
@@ -597,22 +623,6 @@ export async function handleAdminPartners(
 
     if (decision === "paid") {
       // Registra o repasse no histórico existente e liquida as comissões liberadas até o valor solicitado.
-      const { data: commissions } = await admin
-        .from("cf_partner_commissions")
-        .select("id, amount_cents, available_at")
-        .eq("partner_id", String(request.partner_id))
-        .eq("status", "approved")
-        .order("created_at", { ascending: true });
-      const eligible = (commissions ?? []).filter(
-        (c) => !c.available_at || new Date(String(c.available_at)).getTime() <= Date.now(),
-      );
-      let remaining = Number(request.amount_cents ?? 0);
-      const chosen: string[] = [];
-      for (const c of eligible) {
-        if (remaining <= 0) break;
-        chosen.push(String(c.id));
-        remaining -= Number(c.amount_cents ?? 0);
-      }
       const { data: payout } = await admin
         .from("cf_partner_payouts")
         .insert({
@@ -706,6 +716,12 @@ export async function handleAdminPartners(
     if (!["approved", "rejected", "pending"].includes(decision)) {
       throw new ResponseError("Decisão inválida.", 400);
     }
+    const { data: beforePartner } = await admin
+      .from("cf_partners")
+      .select("id, approval_status, status")
+      .eq("id", partnerId)
+      .maybeSingle();
+    if (!beforePartner) throw new ResponseError("Parceiro não encontrado.", 404);
     const patch: Record<string, unknown> = {
       approval_status: decision,
       approval_note: note,
@@ -714,6 +730,10 @@ export async function handleAdminPartners(
     if (decision === "approved") {
       patch["approved_at"] = new Date().toISOString();
       patch["approved_by"] = userId;
+      // Etapa 22 — reativar parceiro que havia sido suspenso pela própria recusa anterior.
+      if (beforePartner.approval_status === "rejected" && beforePartner.status === "suspended") {
+        patch["status"] = "active";
+      }
     }
     if (decision === "rejected") patch["status"] = "suspended";
     const { data, error } = await admin
@@ -737,10 +757,22 @@ export async function handleAdminPartners(
     if (!partnerId) throw new ResponseError("Informe o parceiro.", 400);
     const { data: pending } = await admin
       .from("cf_partner_commissions")
-      .select("id, amount_cents")
+      .select("id, amount_cents, status, available_at, payout_request_id")
       .eq("partner_id", partnerId)
       .in("status", ["pending", "approved"]);
-    const rows = (pending ?? []) as Array<{ id: string; amount_cents: number }>;
+    // Etapa 22 — repasse manual só liquida comissões liberadas e ainda não reservadas por solicitação.
+    const rows = ((pending ?? []) as Array<{
+      id: string;
+      amount_cents: number;
+      status: string;
+      available_at: string | null;
+      payout_request_id: string | null;
+    }>).filter(
+      (r) =>
+        r.status === "approved" &&
+        !r.payout_request_id &&
+        (!r.available_at || new Date(String(r.available_at)).getTime() <= Date.now()),
+    );
     const total = rows.reduce((acc, r) => acc + cents(r.amount_cents), 0);
     if (rows.length === 0 || total <= 0) {
       throw new ResponseError("Não há comissões pendentes para este parceiro.", 400);

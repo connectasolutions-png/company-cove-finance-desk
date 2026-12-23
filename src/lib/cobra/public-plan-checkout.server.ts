@@ -275,6 +275,12 @@ export async function handleRequest(req: Request): Promise<Response> {
           payer_cpf: cpf,
           access_token_hash: tokenHash,
           paid_at: new Date().toISOString(),
+          // Etapa 22 — o teste gratuito também preserva a origem de parceiro para o vínculo na ativação.
+          partner_id: attribution.partner?.id ?? null,
+          partner_offer_id: attribution.offer?.id ?? null,
+          partner_code: attribution.code,
+          attribution_source: attribution.source,
+          partner_commission_pct: attribution.partner ? attribution.commissionPct : null,
         });
         if (error) throw new ResponseError("Não foi possível iniciar o teste gratuito.", 500);
         if (attribution.partner) {

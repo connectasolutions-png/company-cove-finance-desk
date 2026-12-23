@@ -415,7 +415,9 @@ export async function handlePortalRequests(ctx: AdvCtx): Promise<Response> {
     const clearPix = discountCents > 0 || installments > 1 || firstDue !== String(charge["due_date"] ?? "");
     const nextStatus = chargeStatus === "overdue" && firstDue >= todayIso() ? "pending" : chargeStatus;
     const chargePatch: Record<string, unknown> = {
-      amount_cents: first.amount_cents,
+      // Etapa 22 — o valor já pago é preservado: o saldo em aberto passa a ser exatamente
+      // a primeira parcela aprovada (amount_cents - paid_amount_cents = first.amount_cents).
+      amount_cents: first.amount_cents + paidCents,
       due_date: first.due_date,
       approved_discount_cents: discountCents,
       portal_request_id: requestId,

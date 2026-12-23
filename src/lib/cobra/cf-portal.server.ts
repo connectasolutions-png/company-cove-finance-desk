@@ -194,7 +194,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         .order("created_at", { ascending: false })
         .limit(60);
 
-      // Etapa 21 — meios de pagamento realmente habilitados na conta Mercado Pago da empresa.
+      // Etapa 21/22 — meios de pagamento realmente habilitados na conta Mercado Pago da empresa.
+      // O portal gera apenas PIX no servidor; cartão e boleto não são gerados por este fluxo
+      // e por isso nunca são anunciados como habilitados (o link do Mercado Pago abre a página
+      // oficial de pagamento da cobrança, onde os meios disponíveis são os da conta da empresa).
       let paymentMethods = { pix: false, card: false, boleto: false };
       try {
         const { loadMercadoPagoCredentials } = await import("./mercadopago.server");
@@ -202,8 +205,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         if (creds) {
           paymentMethods = {
             pix: creds.pixEnabled,
-            card: creds.pixEnabled,
-            boleto: creds.pixEnabled,
+            card: false,
+            boleto: false,
           };
         }
       } catch {
@@ -279,13 +282,33 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         const { data: charge } = await admin
           .from("cf_charges")
-          .select("id, amount_cents, status")
+          .select("id, amount_cents, paid_amount_cents, status")
           .eq("id", chargeId)
           .eq("workspace_id", portal.workspaceId)
           .eq("client_id", portal.clientId)
           .maybeSingle();
         if (!charge)
           return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+        // Etapa 22 — não aceita comprovante de fatura já paga, cancelada ou estornada.
+        const chargeStatus = String(charge.status ?? "pending");
+        if (chargeStatus === "paid" || chargeStatus === "cancelled" || chargeStatus === "refunded") {
+          return jsonResponse(
+            req,
+            { data: null, error: "Esta fatura não está mais em aberto para envio de comprovante." },
+            409,
+          );
+        }
+        const openCents = Math.max(
+          0,
+          Number(charge.amount_cents ?? 0) - Number(charge.paid_amount_cents ?? 0),
+        );
+        if (openCents <= 0) {
+          return jsonResponse(
+            req,
+            { data: null, error: "Esta fatura não possui saldo em aberto." },
+            409,
+          );
+        }
 
         const objectPath = `${portal.workspaceId}/receipts/portal-${crypto.randomUUID()}.${ext}`;
         const bytes = new Uint8Array(await file.arrayBuffer());
@@ -302,7 +325,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             workspace_id: portal.workspaceId,
             charge_id: chargeId,
             client_id: portal.clientId,
-            amount_cents: Number(charge.amount_cents ?? 0),
+            amount_cents: openCents,
             paid_at: new Date().toISOString().slice(0, 10),
             method: "pix",
             source: "portal_receipt",

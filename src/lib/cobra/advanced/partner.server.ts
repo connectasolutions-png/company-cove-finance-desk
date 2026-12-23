@@ -93,6 +93,16 @@ export async function requirePartnerSession(req: Request): Promise<PartnerSessio
   if (!isPartnerActive(String(partner.status))) {
     throw new ResponseError("Parceiro suspenso ou cancelado. Fale com o administrador da plataforma.", 403);
   }
+  // Etapa 22 — parceiro criado pelo administrador global só opera depois de aprovado.
+  const approval = String((partner as Record<string, unknown>)["approval_status"] ?? "approved");
+  if (approval !== "approved") {
+    throw new ResponseError(
+      approval === "rejected"
+        ? "Cadastro de parceiro recusado pelo administrador da plataforma."
+        : "Cadastro de parceiro aguardando aprovação do administrador da plataforma.",
+      403,
+    );
+  }
   return { userId, email, admin, partner: partner as PartnerRow, role: String(chosen.role) };
 }
 
@@ -268,6 +278,9 @@ export async function handlePartner(req: Request): Promise<Response> {
       loadSubResellers(admin, scopeIds),
       loadPartnerWallet(admin, scopeIds),
     ]);
+    // Etapa 22 — carteira de repasse é sempre do próprio parceiro autenticado; comissões de
+    // sub-revendedores aparecem na listagem, mas não entram no saldo sacável do parceiro principal.
+    const ownWallet = scopeIds.length > 1 ? await loadPartnerWallet(admin, [partner.id]) : wallet;
     return jsonResponse(req, {
       data: {
         partner,
@@ -297,9 +310,9 @@ export async function handlePartner(req: Request): Promise<Response> {
         invites,
         sub_resellers: subResellers,
         attributions: wallet.attributions,
-        payouts: wallet.payouts,
-        payout_requests: wallet.payout_requests,
-        wallet_summary: wallet.wallet_summary,
+        payouts: ownWallet.payouts,
+        payout_requests: ownWallet.payout_requests,
+        wallet_summary: ownWallet.wallet_summary,
       },
       error: null,
     });

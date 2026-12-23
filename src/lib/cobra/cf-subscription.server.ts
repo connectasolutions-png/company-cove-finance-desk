@@ -344,7 +344,53 @@ export async function handleRequest(req: Request): Promise<Response> {
             })
             .then(() => undefined, () => undefined);
         }
-        const { markAttributionConverted } = await import("./advanced/partner-commerce.server");
+        const { markAttributionConverted, createAutomaticCommission } = await import(
+          "./advanced/partner-commerce.server"
+        );
+        // Etapa 22 — a comissão nasce no pagamento (webhook) e é vinculada à empresa na ativação.
+        // Se o parceiro só foi aprovado depois do pagamento, a comissão é criada aqui (idempotente).
+        const { data: partnerRow } = await admin
+          .from("cf_partners")
+          .select("id, commission_pct, payout_hold_days, status, approval_status")
+          .eq("id", String(purchase.partner_id))
+          .maybeSingle();
+        if (
+          partnerRow &&
+          partnerRow.status === "active" &&
+          String(partnerRow.approval_status ?? "approved") === "approved"
+        ) {
+          const { data: offerRow } = purchase.partner_offer_id
+            ? await admin
+                .from("cf_partner_offers")
+                .select("id, commission_pct_override")
+                .eq("id", String(purchase.partner_offer_id))
+                .maybeSingle()
+            : { data: null };
+          const override =
+            offerRow?.commission_pct_override === null || offerRow?.commission_pct_override === undefined
+              ? null
+              : Number(offerRow.commission_pct_override);
+          await createAutomaticCommission(admin, {
+            partnerId: String(partnerRow.id),
+            workspaceId: targetWorkspaceId,
+            referenceType: "purchase",
+            referenceId: purchaseId,
+            baseCents: Number(purchase.amount_cents ?? 0),
+            partnerPct: Number(partnerRow.commission_pct ?? 0),
+            offerPctOverride: override,
+            holdDays: Number(partnerRow.payout_hold_days ?? 0),
+            transactionRef: String(purchase.mp_payment_id ?? ""),
+            note: `Compra pública do plano ${String(purchase.plan_slug ?? "")}`,
+          }).catch(() => null);
+        }
+        await admin
+          .from("cf_partner_commissions")
+          .update({ workspace_id: targetWorkspaceId, updated_at: now.toISOString() })
+          .eq("partner_id", String(purchase.partner_id))
+          .eq("reference_type", "purchase")
+          .eq("reference_id", purchaseId)
+          .is("workspace_id", null)
+          .then(() => undefined, () => undefined);
         await markAttributionConverted(admin, {
           purchaseId,
           workspaceId: targetWorkspaceId,
