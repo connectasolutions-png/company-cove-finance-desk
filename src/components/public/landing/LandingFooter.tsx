@@ -103,14 +103,14 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
                 </a>
               </li>
               <li>
-                <a href={`mailto:${SUPPORT_EMAIL}?subject=Pol%C3%ADtica%20de%20Privacidade`} className="hover:underline">
+                <Link to="/privacidade" className="hover:underline">
                   Política de Privacidade
-                </a>
+                </Link>
               </li>
               <li>
-                <a href={`mailto:${SUPPORT_EMAIL}?subject=Termos%20de%20Uso`} className="hover:underline">
+                <Link to="/termos" className="hover:underline">
                   Termos de Uso
-                </a>
+                </Link>
               </li>
               <li>
                 <a href={`mailto:${SUPPORT_EMAIL}?subject=Suporte%20Connect%20Finance`} className="hover:underline">

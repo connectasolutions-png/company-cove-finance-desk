@@ -210,11 +210,14 @@ function AccessGate() {
   if (pathname === "/reset-password") return <Outlet />;
   if (pathname.startsWith("/portal/")) return <Outlet />;
   // Fase 13 — páginas públicas de SEO (soluções e blog) acessíveis sem login.
+  // Etapa 30 — documentos jurídicos públicos (Política de Privacidade e Termos de Uso).
   if (
     pathname === "/solucoes" ||
     pathname.startsWith("/solucoes/") ||
     pathname === "/blog" ||
-    pathname.startsWith("/blog/")
+    pathname.startsWith("/blog/") ||
+    pathname === "/privacidade" ||
+    pathname === "/termos"
   ) {
     return <Outlet />;
   }

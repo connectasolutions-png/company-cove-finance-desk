@@ -19,7 +19,7 @@ function AuditPage() {
       <PageHeader
         eyebrow="Segurança e auditoria"
         title="Observabilidade e Privacidade"
-        description="Indicadores operacionais da empresa (erros, integrações, webhooks, filas, agendamentos, consumo de IA e desempenho) e registro das solicitações do titular conforme a LGPD."
+        description="Indicadores operacionais da empresa (erros, integrações, webhooks, filas, agendamentos, consumo de IA e desempenho) e módulo de privacidade: solicitações do titular com protocolo e prazo, verificação de identidade, exportação de dados, retenção informativa e documentos jurídicos versionados."
       />
 
       <div className="cf-card p-2 flex flex-wrap gap-1.5">

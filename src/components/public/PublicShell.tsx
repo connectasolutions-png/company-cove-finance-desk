@@ -143,6 +143,16 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
                   Guia de uso
                 </a>
               </li>
+              <li>
+                <Link to="/privacidade" className="hover:underline">
+                  Política de Privacidade
+                </Link>
+              </li>
+              <li>
+                <Link to="/termos" className="hover:underline">
+                  Termos de Uso
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

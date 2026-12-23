@@ -1198,6 +1198,31 @@ export const advancedApi = {
       request<Record<string, unknown>>("privacy", { method: "POST", body: payload }),
     update: (payload: Record<string, unknown>) =>
       request<Record<string, unknown>>("privacy", { method: "PATCH", body: payload }),
+    verify: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("privacy", {
+        method: "POST",
+        body: { action: "verify", ...payload },
+      }),
+    exportClient: (client_id: string, request_id?: string) =>
+      request<PrivacyClientExport>("privacy", {
+        method: "POST",
+        body: { action: "export-client", client_id, request_id },
+      }),
+    saveDocument: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("privacy", {
+        method: "POST",
+        body: { action: "save-document", ...payload },
+      }),
+    publishDocument: (payload: Record<string, unknown>) =>
+      request<Record<string, unknown>>("privacy", {
+        method: "POST",
+        body: { action: "publish-document", ...payload },
+      }),
+    saveSettings: (payload: Record<string, unknown>) =>
+      request<PrivacySettings>("privacy", {
+        method: "POST",
+        body: { action: "save-settings", ...payload },
+      }),
   },
 };
 
@@ -1215,12 +1240,66 @@ export interface OpsOverview {
   availability: { status: "ok" | "degraded" | "critical"; reason: string };
 }
 
+export interface PrivacySettings {
+  dpo_name: string;
+  dpo_email: string;
+  contact_channel: string;
+  response_days: number;
+  retention_years: number;
+  legal_hold_default: boolean;
+}
+
+export interface PrivacyDocument {
+  id?: string;
+  doc_key: string;
+  title: string;
+  version: string;
+  content: string;
+  status: string;
+  requires_legal_review: boolean;
+  published_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface PrivacyEvent {
+  id: string;
+  request_id: string;
+  event_type: string;
+  note: string;
+  created_at: string;
+}
+
+export interface PrivacyRetention {
+  retention_years: number;
+  cutoff: string;
+  candidates: Record<string, number>;
+  total: number;
+  note: string;
+}
+
+export interface PrivacyClientExport {
+  found: boolean;
+  generated_at?: string;
+  client?: Record<string, unknown>;
+  charges?: Array<Record<string, unknown>>;
+  payments?: Array<Record<string, unknown>>;
+  contracts?: Array<Record<string, unknown>>;
+  portal_requests?: Array<Record<string, unknown>>;
+  scheduled_messages?: Array<Record<string, unknown>>;
+  portal_tokens?: Array<Record<string, unknown>>;
+}
+
 export interface PrivacyPayload {
   requests: Array<Record<string, unknown>>;
-  summary: { total: number; open: number; completed: number; rejected: number };
+  summary: { total: number; open: number; completed: number; rejected: number; overdue?: number };
   types: string[];
   statuses: string[];
   notice: string;
+  settings?: PrivacySettings;
+  documents?: PrivacyDocument[];
+  events?: PrivacyEvent[];
+  retention?: PrivacyRetention | null;
+  clients?: Array<{ id: string; name: string }>;
 }
 
 // ── Tipos da Fase 9 (CRM avançado, contratos e relacionamento) ───────────────

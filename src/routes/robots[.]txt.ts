@@ -46,6 +46,8 @@ function renderRobots(origin: string): string {
     "Allow: /",
     "Allow: /solucoes",
     "Allow: /blog",
+    "Allow: /privacidade",
+    "Allow: /termos",
     "Allow: /guia.html",
     "",
     "# Áreas privadas e autenticadas — nunca indexar",
