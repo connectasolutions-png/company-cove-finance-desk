@@ -204,6 +204,90 @@ export function conversionRate(attributions: number, converted: number): number 
   return Math.round((Math.max(0, converted) / attributions) * 1000) / 10;
 }
 
+/**
+ * Etapa 37 — tipos de estorno de comissão. Cada motivo é registrado no histórico
+ * (nunca apaga o registro) para auditoria de estorno, cancelamento, reembolso,
+ * chargeback e inadimplência.
+ */
+export type ReversalKind = "" | "refund" | "cancellation" | "chargeback" | "delinquency" | "manual";
+export const REVERSAL_KINDS: ReversalKind[] = ["refund", "cancellation", "chargeback", "delinquency", "manual"];
+
+export function normalizeReversalKind(value: unknown): ReversalKind {
+  return typeof value === "string" && (REVERSAL_KINDS as string[]).includes(value)
+    ? (value as ReversalKind)
+    : "manual";
+}
+
+export function reversalKindLabel(value: unknown): string {
+  switch (value) {
+    case "refund":
+      return "Reembolso";
+    case "cancellation":
+      return "Cancelamento";
+    case "chargeback":
+      return "Chargeback";
+    case "delinquency":
+      return "Inadimplência";
+    case "manual":
+      return "Ajuste administrativo";
+    default:
+      return "";
+  }
+}
+
+/**
+ * Comissão do parceiro ascendente (upline) sobre a venda de um sub-revendedor.
+ * Percentual definido pelo administrador global no vínculo hierárquico; nunca
+ * ultrapassa 100% e é calculado em centavos inteiros (arredondado para baixo).
+ */
+export function computeUplineCommission(input: {
+  baseCents: number;
+  parentPct: number;
+}): { pct: number; amountCents: number; rule: string } | null {
+  const base = Math.max(0, Math.round(Number(input.baseCents) || 0));
+  const pct = Math.max(0, Math.min(100, Number(input.parentPct) || 0));
+  if (base <= 0 || pct <= 0) return null;
+  const amountCents = Math.floor((base * pct) / 100);
+  if (amountCents <= 0) return null;
+  return {
+    pct,
+    amountCents,
+    rule: `Comissão hierárquica do parceiro ascendente (${pct.toFixed(2)}% sobre a venda do sub-revendedor)`,
+  };
+}
+
+/** Limite de sub-revendedores por parceiro (0 = ilimitado dentro do escopo aprovado). */
+export function canAddSubReseller(input: {
+  currentCount: number;
+  maxSubResellers: number;
+}): { ok: boolean; error: string | null } {
+  const max = Math.max(0, Math.round(Number(input.maxSubResellers) || 0));
+  if (max > 0 && Math.max(0, Math.round(Number(input.currentCount) || 0)) >= max) {
+    return { ok: false, error: `Limite de ${max} sub-revendedores atingido para este parceiro.` };
+  }
+  return { ok: true, error: null };
+}
+
+/**
+ * Requisitos reais de White Label (Etapa 37): autorização administrativa,
+ * parceiro aprovado/ativo, domínio com propriedade verificada e SSL emitido.
+ * Um registro administrativo sem comprovação não libera o White Label.
+ */
+export function whiteLabelRequirements(input: {
+  partnerApproved: boolean;
+  partnerActive: boolean;
+  domains: Array<{ status?: string; ownership_verified?: boolean; ssl_status?: string }>;
+}): { ok: boolean; missing: string[] } {
+  const missing: string[] = [];
+  if (!input.partnerApproved) missing.push("Aprovação administrativa do White Label");
+  if (!input.partnerActive) missing.push("Parceiro ativo");
+  const hasVerifiedDomain = input.domains.some(
+    (d) => d.status === "verified" && d.ownership_verified === true && d.ssl_status === "issued",
+  );
+  if (!hasVerifiedDomain) missing.push("Domínio com propriedade verificada e SSL emitido");
+  return { ok: missing.length === 0, missing };
+}
+
 /** Evita ciclo hierárquico ao vincular um sub-revendedor a um parceiro. */
 export function wouldCreateCycle(
   rows: Array<{ id: string; parent_partner_id: string | null }>,

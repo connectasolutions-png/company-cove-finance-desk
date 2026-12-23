@@ -4,6 +4,7 @@ import { sha256Hex } from "../crypto.server";
 import { createAdminClient, requireAuthenticatedUser, ResponseError } from "../supabase.server";
 import { sendSupportEmail } from "../support.server";
 import { OFFICIAL_PLANS } from "@/lib/plans";
+import { canAddSubReseller } from "./partner-commerce";
 import {
   canCreateSubReseller,
   canManagePartner,
@@ -229,7 +230,7 @@ async function loadInvites(admin: SupabaseClient, partnerIds: string[]) {
 async function loadSubResellers(admin: SupabaseClient, partnerIds: string[]) {
   const { data } = await admin
     .from("cf_partners")
-    .select("id, parent_partner_id, kind, commercial_name, slug, contact_email, status, commission_pct, created_at")
+    .select("id, parent_partner_id, kind, commercial_name, slug, contact_email, status, approval_status, commission_pct, created_at")
     .in("parent_partner_id", partnerIds)
     .order("created_at", { ascending: false });
   return data ?? [];
@@ -309,6 +310,13 @@ export async function handlePartner(req: Request): Promise<Response> {
         ),
         invites,
         sub_resellers: subResellers,
+        hierarchy: {
+          parent_partner_id: partner.parent_partner_id ?? null,
+          parent_commission_pct: Number((partner as unknown as Record<string, unknown>)["parent_commission_pct"] ?? 0),
+          max_sub_resellers: Number((partner as unknown as Record<string, unknown>)["max_sub_resellers"] ?? 0),
+          white_label_approved: Boolean((partner as unknown as Record<string, unknown>)["white_label_approved"]),
+          sub_resellers_count: subResellers.length,
+        },
         attributions: wallet.attributions,
         payouts: ownWallet.payouts,
         payout_requests: ownWallet.payout_requests,
@@ -728,6 +736,16 @@ export async function handlePartner(req: Request): Promise<Response> {
     }
     const name = String(body.commercial_name ?? "").trim().slice(0, 120);
     if (name.length < 2) throw new ResponseError("Informe o nome comercial do sub-revendedor.", 400);
+    // Etapa 37 — limite de hierarquia definido pelo administrador global.
+    const { count: subCount } = await admin
+      .from("cf_partners")
+      .select("id", { count: "exact", head: true })
+      .eq("parent_partner_id", partner.id);
+    const limitCheck = canAddSubReseller({
+      currentCount: subCount ?? 0,
+      maxSubResellers: Number((partner as unknown as Record<string, unknown>)["max_sub_resellers"] ?? 0),
+    });
+    if (!limitCheck.ok) throw new ResponseError(limitCheck.error ?? "Limite de sub-revendedores atingido.", 409);
     const slugBase = sanitizeSlug(body.slug || name) || "sub";
     const slug = `${slugBase}-${randomToken(3)}`;
     const { data, error } = await admin
@@ -736,9 +754,9 @@ export async function handlePartner(req: Request): Promise<Response> {
         parent_partner_id: partner.id,
         kind: "sub_reseller",
         partner_model: "sub_reseller",
-        approval_status: "approved",
-        approved_at: new Date().toISOString(),
-        approved_by: userId,
+        // Etapa 37 — sub-revendedor criado pelo parceiro depende de aprovação administrativa
+        // antes de vender, atribuir comissões ou acessar dados financeiros.
+        approval_status: "pending",
         commercial_name: name,
         legal_name: String(body.legal_name ?? "").trim().slice(0, 160),
         slug,
@@ -838,6 +856,13 @@ export async function resolveBrandForHost(host: string): Promise<Record<string, 
   if (!unified.error && unified.data) {
     const payload = unified.data as Record<string, unknown>;
     return payload;
+  }
+  // Etapa 37 — marca de parceiro só é servida com autorização administrativa de White Label,
+  // domínio verificado, propriedade confirmada e SSL emitido.
+  const strict = await admin.rpc("cf_resolve_partner_domain_strict", { p_domain: cleanHost });
+  if (!strict.error && strict.data) {
+    const strictRow = Array.isArray(strict.data) ? strict.data[0] : strict.data;
+    if (strictRow) return { ...(strictRow as Record<string, unknown>), scope: "partner" };
   }
   const { data, error } = await admin.rpc("cf_resolve_partner_domain", { p_domain: cleanHost });
   if (error) return null;

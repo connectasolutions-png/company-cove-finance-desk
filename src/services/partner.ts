@@ -121,6 +121,9 @@ export interface PartnerCommissionRow {
   available_at?: string | null;
   reversed_at?: string | null;
   reversal_reason?: string;
+  reversal_kind?: string;
+  hierarchy_level?: "direct" | "upline" | string;
+  source_partner_id?: string | null;
   note: string;
   created_at: string;
 }
@@ -136,6 +139,13 @@ export interface PartnerAttributionRow {
   converted: boolean;
   created_at: string;
   converted_at: string | null;
+  plan_slug?: string;
+  amount_cents?: number;
+  offer_code?: string;
+  partner_code?: string;
+  status?: string;
+  reversed_at?: string | null;
+  reversal_reason?: string;
 }
 
 export interface PartnerPayoutRow {
@@ -164,6 +174,9 @@ export interface PartnerPayoutRequestRow {
   reviewed_at: string | null;
   paid_at: string | null;
   created_at: string;
+  approved_at?: string | null;
+  receipt_confirmed_at?: string | null;
+  transfer_reference?: string;
 }
 
 export interface PartnerWalletSummary {
@@ -216,6 +229,13 @@ export interface PartnerOverview {
   };
   invites: PartnerInviteRow[];
   sub_resellers: Array<Record<string, unknown>>;
+  hierarchy?: {
+    parent_partner_id: string | null;
+    parent_commission_pct: number;
+    max_sub_resellers: number;
+    white_label_approved: boolean;
+    sub_resellers_count: number;
+  };
   attributions?: PartnerAttributionRow[];
   payouts?: PartnerPayoutRow[];
   payout_requests?: PartnerPayoutRequestRow[];
@@ -326,6 +346,15 @@ export interface AdminPartnersPayload {
   payout_requests?: PartnerPayoutRequestRow[];
   attributions?: PartnerAttributionRow[];
   payouts?: PartnerPayoutRow[];
+  white_label_approvals?: Array<{
+    id: string;
+    partner_id: string;
+    status: string;
+    requirements: Record<string, unknown>;
+    note: string;
+    reviewed_at: string | null;
+    updated_at: string;
+  }>;
   partner_models?: Array<{
     key: string;
     label: string;
@@ -407,6 +436,35 @@ export const adminPartnerApi = {
     request<PartnerPayoutRequestRow>("/api/cf-admin", {
       method: "POST",
       query: { action: "partner-payout-request-review" },
+      body,
+    }),
+  // Etapa 37 — hierarquia comercial, estorno tipificado, White Label e comprovante de repasse.
+  updateHierarchy: (body: {
+    partner_id: string;
+    parent_partner_id?: string | null;
+    parent_commission_pct?: number;
+    max_sub_resellers?: number;
+  }) =>
+    request<PartnerBranding>("/api/cf-admin", {
+      method: "POST",
+      query: { action: "partner-hierarchy" },
+      body,
+    }),
+  reverseCommission: (body: { commission_id: string; reason: string; kind?: string }) =>
+    request<PartnerCommissionRow>("/api/cf-admin", {
+      method: "POST",
+      query: { action: "partner-commission-reverse" },
+      body,
+    }),
+  reviewWhiteLabel: (body: { partner_id: string; decision: "approved" | "rejected" | "revoked"; note?: string }) =>
+    request<{ partner_id: string; status: string; requirements: { ok: boolean; missing: string[] } }>(
+      "/api/cf-admin",
+      { method: "POST", query: { action: "partner-white-label-review" }, body },
+    ),
+  confirmPayoutReceipt: (body: { request_id: string; transfer_reference: string; receipt_url?: string }) =>
+    request<PartnerPayoutRequestRow>("/api/cf-admin", {
+      method: "POST",
+      query: { action: "partner-payout-receipt" },
       body,
     }),
 };

@@ -94,12 +94,14 @@ export async function processSubscriptionWebhook(params: {
 
   if (nextStatus !== "approved") {
     if (nextStatus === "refunded") {
-      // Etapa 19 — estorno/chargeback reverte a comissão da assinatura sem apagar o histórico.
+      // Etapa 19/37 — estorno/chargeback/reembolso reverte a comissão da assinatura sem apagar o histórico.
       const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+      const kind = /chargeback/i.test(mpStatusDetail) ? "chargeback" : "refund";
       await reverseCommissionForReference(admin, {
         referenceType: "subscription_payment",
         referenceId: String(payment.id),
         reason: `Pagamento de assinatura estornado no Mercado Pago (${mpStatusDetail || mpStatus})`,
+        kind,
       }).catch(() => null);
     }
     if (nextStatus === "rejected" || nextStatus === "cancelled") {
@@ -112,6 +114,16 @@ export async function processSubscriptionWebhook(params: {
         amountCents: Number(payment.amount_cents ?? 0),
         metadata: { payment_id: payment.id, mp_status: mpStatus, detail: mpStatusDetail },
       }).catch(() => null);
+      // Etapa 37 — pagamento cancelado/rejeitado com parceiro estorna comissão eventualmente já criada.
+      if (payment.partner_id) {
+        const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+        await reverseCommissionForReference(admin, {
+          referenceType: "subscription_payment",
+          referenceId: String(payment.id),
+          reason: `Pagamento de assinatura cancelado (${mpStatusDetail || mpStatus})`,
+          kind: "cancellation",
+        }).catch(() => null);
+      }
     }
     return { handled: true, status: nextStatus };
   }
@@ -217,16 +229,17 @@ export async function processSubscriptionWebhook(params: {
     actorUserId: payment.created_by ?? null,
   }).catch(() => null);
 
-  // Etapa 19 — comissão automática da assinatura (idempotente por pagamento).
+  // Etapa 19/37 — comissão automática da assinatura (idempotente por pagamento), incluindo
+  // a comissão hierárquica do parceiro ascendente quando a venda vier de um sub-revendedor.
   if (payment.partner_id) {
-    const { createAutomaticCommission } = await import("./advanced/partner-commerce.server");
+    const { createHierarchyCommissions } = await import("./advanced/partner-commerce.server");
     const { data: partnerRow } = await admin
       .from("cf_partners")
       .select("id, commission_pct, payout_hold_days, status, approval_status")
       .eq("id", String(payment.partner_id))
       .maybeSingle();
     if (partnerRow && partnerRow.status === "active" && (partnerRow.approval_status ?? "approved") === "approved") {
-      await createAutomaticCommission(admin, {
+      await createHierarchyCommissions(admin, {
         partnerId: String(partnerRow.id),
         workspaceId: String(fresh.workspace_id),
         referenceType: "subscription_payment",

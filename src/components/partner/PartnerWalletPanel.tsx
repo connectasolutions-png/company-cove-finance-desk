@@ -227,7 +227,10 @@ export const PartnerWalletPanel: React.FC<{
                 {commissions.map((c) => (
                   <tr key={c.id} className="border-t" style={{ borderColor: "var(--line)" }}>
                     <td className="py-2 pr-3">{dateBR(c.created_at)}</td>
-                    <td className="py-2 pr-3 text-xs">{c.reference_type}</td>
+                    <td className="py-2 pr-3 text-xs">
+                      {c.reference_type}
+                      {c.hierarchy_level === "upline" ? " · hierárquica" : ""}
+                    </td>
                     <td className="py-2 pr-3 font-mono-num">{money(c.gross_cents ?? c.base_cents)}</td>
                     <td className="py-2 pr-3 font-mono-num">{Number(c.pct).toFixed(1)}%</td>
                     <td className="py-2 pr-3 font-mono-num">{money(c.amount_cents)}</td>
@@ -275,8 +278,17 @@ export const PartnerWalletPanel: React.FC<{
                   <tr key={a.id} className="border-t" style={{ borderColor: "var(--line)" }}>
                     <td className="py-2 pr-3">{dateBR(a.created_at)}</td>
                     <td className="py-2 pr-3 font-mono-num">{a.code || "—"}</td>
-                    <td className="py-2 pr-3">{SOURCE_LABEL[a.source] ?? a.source}</td>
-                    <td className="py-2 pr-3">{a.converted ? "Sim" : "Aguardando pagamento"}</td>
+                    <td className="py-2 pr-3">
+                      {SOURCE_LABEL[a.source] ?? a.source}
+                      {a.plan_slug ? ` · ${a.plan_slug}` : ""}
+                    </td>
+                    <td className="py-2 pr-3">
+                      {a.status === "reversed"
+                        ? "Estornada"
+                        : a.converted
+                          ? "Sim"
+                          : "Aguardando pagamento"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

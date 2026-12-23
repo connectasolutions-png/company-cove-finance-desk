@@ -75,6 +75,15 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
   const [referralCode, setReferralCode] = useState("");
   const [partnerCode, setPartnerCode] = useState("");
   const [offerCode, setOfferCode] = useState("");
+  const [partnerInfo, setPartnerInfo] = useState<{
+    valid: boolean;
+    error: string | null;
+    partner_name: string;
+    offer_name: string;
+    amount_cents: number;
+    discount_cents: number;
+  } | null>(null);
+  const [checkingPartner, setCheckingPartner] = useState(false);
   const [checkout, setCheckout] = useState<PublicCheckoutResult | null>(null);
   const [qrImage, setQrImage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -93,8 +102,47 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
       setReferralCode("");
       setPartnerCode("");
       setOfferCode("");
+      setPartnerInfo(null);
+      setCheckingPartner(false);
     }
   }, [open]);
+
+  // Etapa 37 — valida no servidor a oferta/parceiro do link e exibe apenas o preço autorizado.
+  useEffect(() => {
+    if (!open || !plan || (!partnerCode.trim() && !offerCode.trim())) {
+      setPartnerInfo(null);
+      return;
+    }
+    let cancelled = false;
+    setCheckingPartner(true);
+    publicCheckoutApi
+      .partnerOffer({
+        planSlug: plan.slug,
+        partnerCode: partnerCode.trim() || undefined,
+        offerCode: offerCode.trim() || undefined,
+      })
+      .then((res) => {
+        if (!cancelled) setPartnerInfo(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPartnerInfo({
+            valid: false,
+            error: err instanceof Error ? err.message : "Oferta indisponível.",
+            partner_name: "",
+            offer_name: "",
+            amount_cents: plan.priceCents,
+            discount_cents: 0,
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingPartner(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, plan, partnerCode, offerCode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -181,6 +229,10 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Informe um e-mail válido para receber a confirmação.");
+      return;
+    }
+    if (partnerInfo && !partnerInfo.valid) {
+      setError(partnerInfo.error ?? "Oferta do parceiro inválida para este plano.");
       return;
     }
     setPhase("creating");
@@ -335,6 +387,34 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
             {couponError && (
               <p role="alert" className="text-xs" style={{ color: "var(--bad)" }}>
                 {couponError}
+              </p>
+            )}
+            {checkingPartner && (
+              <p className="text-xs flex items-center gap-1.5 text-muted-foreground">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Validando oferta do parceiro...
+              </p>
+            )}
+            {!checkingPartner && partnerInfo && partnerInfo.valid && (
+              <div
+                className="rounded-lg border px-3 py-2 text-xs space-y-0.5"
+                style={{ borderColor: "var(--line)", backgroundColor: "var(--accent-soft)" }}
+              >
+                <p className="font-semibold">
+                  Oferta autorizada{partnerInfo.partner_name ? ` · ${partnerInfo.partner_name}` : ""}
+                  {partnerInfo.offer_name ? ` — ${partnerInfo.offer_name}` : ""}
+                </p>
+                <p>
+                  Valor autorizado: {formatCurrencyBRL(partnerInfo.amount_cents)}
+                  {partnerInfo.discount_cents > 0
+                    ? ` (desconto de ${formatCurrencyBRL(partnerInfo.discount_cents)} sobre o preço oficial)`
+                    : " (preço oficial do plano)"}
+                </p>
+              </div>
+            )}
+            {!checkingPartner && partnerInfo && !partnerInfo.valid && (
+              <p role="alert" className="text-xs" style={{ color: "var(--bad)" }}>
+                {partnerInfo.error ?? "Oferta indisponível para este plano."} Remova o código do parceiro/oferta
+                do link ou escolha outro plano para continuar.
               </p>
             )}
             {couponInfo && (

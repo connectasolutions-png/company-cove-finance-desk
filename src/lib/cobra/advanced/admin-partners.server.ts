@@ -12,7 +12,7 @@ import {
   summarizeCommissions,
   summarizePortfolio,
 } from "./partner-rules";
-import { PARTNER_MODELS, isPartnerModel, wouldCreateCycle } from "./partner-commerce";
+import { PARTNER_MODELS, isPartnerModel, normalizeReversalKind, whiteLabelRequirements, wouldCreateCycle } from "./partner-commerce";
 
 const PARTNER_KINDS = ["partner", "sub_reseller"];
 const PARTNER_STATUSES = ["active", "suspended", "cancelled"];
@@ -94,7 +94,7 @@ async function loadAll(admin: SupabaseClient) {
         .order("created_at", { ascending: false }),
       admin
         .from("cf_partner_commissions")
-        .select("id, partner_id, workspace_id, reference_type, reference_id, base_cents, gross_cents, pct, amount_cents, status, rule, transaction_ref, available_at, reversed_at, reversal_reason, note, created_at")
+        .select("id, partner_id, workspace_id, reference_type, reference_id, base_cents, gross_cents, pct, amount_cents, status, rule, transaction_ref, available_at, reversed_at, reversal_reason, reversal_kind, hierarchy_level, source_partner_id, note, created_at")
         .order("created_at", { ascending: false })
         .limit(300),
       admin
@@ -104,12 +104,12 @@ async function loadAll(admin: SupabaseClient) {
         .limit(200),
       admin
         .from("cf_partner_payout_requests")
-        .select("id, partner_id, requested_by, amount_cents, status, method, external_reference, receipt_url, note, review_note, reviewed_by, reviewed_at, paid_at, created_at")
+        .select("id, partner_id, requested_by, amount_cents, status, method, external_reference, receipt_url, note, review_note, reviewed_by, reviewed_at, paid_at, created_at, approved_at, receipt_confirmed_at, transfer_reference")
         .order("created_at", { ascending: false })
         .limit(200),
       admin
         .from("cf_partner_attributions")
-        .select("id, partner_id, offer_id, code, source, purchase_id, workspace_id, converted, created_at, converted_at")
+        .select("id, partner_id, offer_id, code, source, purchase_id, workspace_id, converted, created_at, converted_at, plan_slug, amount_cents, offer_code, partner_code, status, reversed_at, reversal_reason")
         .order("created_at", { ascending: false })
         .limit(300),
       admin
@@ -149,6 +149,9 @@ async function loadAll(admin: SupabaseClient) {
       ),
     };
   });
+  const { data: wlApprovals } = await admin
+    .from("cf_partner_white_label_approvals")
+    .select("id, partner_id, status, requirements, note, reviewed_by, reviewed_at, updated_at");
   return {
     partners: enriched,
     members: membersRes.data ?? [],
@@ -160,6 +163,7 @@ async function loadAll(admin: SupabaseClient) {
     payout_requests: payoutRequestsRes.data ?? [],
     attributions: attributionsRes.data ?? [],
     payouts: payoutsRes.data ?? [],
+    white_label_approvals: wlApprovals ?? [],
     partner_models: Object.values(PARTNER_MODELS).map((m) => ({
       key: m.key,
       label: m.label,
@@ -819,6 +823,217 @@ export async function handleAdminPartners(
       method,
     });
     return jsonResponse(req, { data: payout, error: null }, 201);
+  }
+
+  // Etapa 37 — hierarquia comercial: comissão do ascendente e limite de sub-revendedores.
+  if (req.method === "POST" && action === "partner-hierarchy") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    if (!partnerId) throw new ResponseError("Informe o parceiro.", 400);
+    const { data: partner } = await admin
+      .from("cf_partners")
+      .select("id, kind, parent_partner_id")
+      .eq("id", partnerId)
+      .maybeSingle();
+    if (!partner) throw new ResponseError("Parceiro não encontrado.", 404);
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (body.parent_commission_pct !== undefined) {
+      patch["parent_commission_pct"] = pct(body.parent_commission_pct, 0);
+    }
+    if (body.max_sub_resellers !== undefined) {
+      patch["max_sub_resellers"] = Math.min(500, intOrZero(body.max_sub_resellers));
+    }
+    if (body.parent_partner_id !== undefined) {
+      const parentId = String(body.parent_partner_id ?? "").trim() || null;
+      if (parentId) {
+        if (parentId === partnerId) throw new ResponseError("Um parceiro não pode ser ascendente de si mesmo.", 400);
+        const { data: parent } = await admin
+          .from("cf_partners")
+          .select("id, kind")
+          .eq("id", parentId)
+          .maybeSingle();
+        if (!parent || parent.kind !== "partner") {
+          throw new ResponseError("Parceiro ascendente inválido.", 400);
+        }
+        const { data: all } = await admin.from("cf_partners").select("id, parent_partner_id");
+        const rows = (all ?? []) as Array<{ id: string; parent_partner_id: string | null }>;
+        if (wouldCreateCycle(rows, partnerId, parentId)) {
+          throw new ResponseError("Vínculo hierárquico criaria um ciclo.", 409);
+        }
+      }
+      patch["parent_partner_id"] = parentId;
+      patch["kind"] = parentId ? "sub_reseller" : "partner";
+    }
+    const { data, error } = await admin
+      .from("cf_partners")
+      .update(patch)
+      .eq("id", partnerId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível atualizar a hierarquia.", 500);
+    await audit(admin, userId, "admin.partner_hierarchy_updated", { partner_id: partnerId, patch });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  // Etapa 37 — estorno manual de comissão com motivo tipificado (nunca apaga o histórico).
+  if (req.method === "POST" && action === "partner-commission-reverse") {
+    const commissionId = String(body.commission_id ?? "").trim();
+    const reason = String(body.reason ?? "").trim().slice(0, 300);
+    if (!commissionId) throw new ResponseError("Informe a comissão.", 400);
+    if (reason.length < 3) throw new ResponseError("Informe o motivo do estorno.", 400);
+    const { data: before } = await admin
+      .from("cf_partner_commissions")
+      .select("id, partner_id, status, amount_cents, reference_type, reference_id")
+      .eq("id", commissionId)
+      .maybeSingle();
+    if (!before) throw new ResponseError("Comissão não encontrada.", 404);
+    if (before.status === "reversed" || before.status === "cancelled") {
+      throw new ResponseError("Esta comissão já está estornada ou cancelada.", 409);
+    }
+    if (before.status === "paid") {
+      throw new ResponseError("Comissão já repassada não pode ser estornada automaticamente.", 409);
+    }
+    const kind = normalizeReversalKind(body.kind);
+    const nowIso = new Date().toISOString();
+    const { data, error } = await admin
+      .from("cf_partner_commissions")
+      .update({
+        status: "reversed",
+        reversed_at: nowIso,
+        reversal_reason: reason,
+        reversal_kind: kind,
+        reversed_by: userId,
+        updated_at: nowIso,
+      })
+      .eq("id", commissionId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível estornar a comissão.", 500);
+    await admin
+      .from("cf_partner_commission_audit")
+      .insert({
+        commission_id: commissionId,
+        partner_id: String(before.partner_id),
+        action: "reversed",
+        actor_user_id: userId,
+        details: { reason, kind, previous_status: before.status, amount_cents: before.amount_cents },
+      })
+      .then(() => undefined, () => undefined);
+    await audit(admin, userId, "admin.partner_commission_reversed", {
+      commission_id: commissionId,
+      kind,
+      reason,
+    });
+    return jsonResponse(req, { data, error: null });
+  }
+
+  // Etapa 37 — White Label: autorização administrativa com requisitos reais de DNS e SSL.
+  if (req.method === "POST" && action === "partner-white-label-review") {
+    const partnerId = String(body.partner_id ?? "").trim();
+    const decision = String(body.decision ?? "");
+    const note = String(body.note ?? "").trim().slice(0, 500);
+    if (!partnerId) throw new ResponseError("Informe o parceiro.", 400);
+    if (!["approved", "rejected", "revoked"].includes(decision)) {
+      throw new ResponseError("Decisão inválida.", 400);
+    }
+    const { data: partner } = await admin
+      .from("cf_partners")
+      .select("id, status, approval_status, partner_model")
+      .eq("id", partnerId)
+      .maybeSingle();
+    if (!partner) throw new ResponseError("Parceiro não encontrado.", 404);
+    const { data: domains } = await admin
+      .from("cf_partner_domains")
+      .select("status, ownership_verified, ssl_status")
+      .eq("partner_id", partnerId);
+    const reqs = whiteLabelRequirements({
+      partnerApproved: String(partner.approval_status ?? "") === "approved",
+      partnerActive: String(partner.status ?? "") === "active",
+      domains: (domains ?? []) as Array<{ status?: string; ownership_verified?: boolean; ssl_status?: string }>,
+    });
+    if (decision === "approved" && !reqs.ok) {
+      throw new ResponseError(
+        `White Label não pode ser autorizado. Pendências: ${reqs.missing.join("; ")}.`,
+        409,
+      );
+    }
+    const nowIso = new Date().toISOString();
+    const { error: upsertError } = await admin
+      .from("cf_partner_white_label_approvals")
+      .upsert(
+        {
+          partner_id: partnerId,
+          status: decision,
+          requirements: {
+            partner_approved: String(partner.approval_status ?? "") === "approved",
+            partner_active: String(partner.status ?? "") === "active",
+            verified_domain: reqs.ok,
+            missing: reqs.missing,
+          },
+          note,
+          reviewed_by: userId,
+          reviewed_at: nowIso,
+          updated_at: nowIso,
+        },
+        { onConflict: "partner_id" },
+      );
+    if (upsertError) throw new ResponseError("Não foi possível registrar a análise de White Label.", 500);
+    const { error: partnerError } = await admin
+      .from("cf_partners")
+      .update({
+        white_label_approved: decision === "approved",
+        white_label_approved_at: decision === "approved" ? nowIso : null,
+        white_label_approved_by: decision === "approved" ? userId : null,
+        updated_at: nowIso,
+      })
+      .eq("id", partnerId);
+    if (partnerError) throw new ResponseError("Não foi possível atualizar o parceiro.", 500);
+    await audit(admin, userId, "admin.partner_white_label_review", {
+      partner_id: partnerId,
+      decision,
+      note,
+      missing: reqs.missing,
+    });
+    return jsonResponse(req, { data: { partner_id: partnerId, status: decision, requirements: reqs }, error: null });
+  }
+
+  // Etapa 37 — confirmação de transferência externa e comprovante (sem simular transferência).
+  if (req.method === "POST" && action === "partner-payout-receipt") {
+    const requestId = String(body.request_id ?? "").trim();
+    if (!requestId) throw new ResponseError("Informe a solicitação de repasse.", 400);
+    const { data: request } = await admin
+      .from("cf_partner_payout_requests")
+      .select("id, partner_id, status, amount_cents")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (!request) throw new ResponseError("Solicitação não encontrada.", 404);
+    if (request.status !== "paid") {
+      throw new ResponseError("Só é possível confirmar o comprovante de uma solicitação já marcada como paga.", 409);
+    }
+    const transferReference = String(body.transfer_reference ?? "").trim().slice(0, 200);
+    if (transferReference.length < 3) {
+      throw new ResponseError("Informe o identificador da transferência externa.", 400);
+    }
+    const receiptUrl = sanitizeHttpsUrl(body.receipt_url);
+    const nowIso = new Date().toISOString();
+    const { data, error } = await admin
+      .from("cf_partner_payout_requests")
+      .update({
+        transfer_reference: transferReference,
+        receipt_url: receiptUrl || undefined,
+        receipt_confirmed_by: userId,
+        receipt_confirmed_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq("id", requestId)
+      .select("*")
+      .single();
+    if (error || !data) throw new ResponseError("Não foi possível registrar o comprovante.", 500);
+    await audit(admin, userId, "admin.partner_payout_receipt_confirmed", {
+      request_id: requestId,
+      partner_id: request.partner_id,
+      transfer_reference: transferReference,
+    });
+    return jsonResponse(req, { data, error: null });
   }
 
   throw new ResponseError("Operação de parceiros inválida.", 400);

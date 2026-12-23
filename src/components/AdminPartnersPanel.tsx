@@ -146,6 +146,80 @@ export function AdminPartnersPanel() {
     onError: (e: Error) => setMessage(e.message),
   });
 
+  // Etapa 37 — hierarquia, estorno tipificado, White Label e comprovante de repasse.
+  const [hierPartner, setHierPartner] = useState("");
+  const [hierParent, setHierParent] = useState("");
+  const [hierParentPct, setHierParentPct] = useState("0");
+  const [hierMaxSubs, setHierMaxSubs] = useState("0");
+  const [wlPartner, setWlPartner] = useState("");
+  const [wlNote, setWlNote] = useState("");
+  const [reverseFor, setReverseFor] = useState<string | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reverseKind, setReverseKind] = useState("manual");
+  const [receiptFor, setReceiptFor] = useState<string | null>(null);
+  const [receiptRef, setReceiptRef] = useState("");
+  const [receiptUrl, setReceiptUrl] = useState("");
+
+  const updateHierarchy = useMutation({
+    mutationFn: () =>
+      adminPartnerApi.updateHierarchy({
+        partner_id: hierPartner,
+        parent_partner_id: hierParent || null,
+        parent_commission_pct: Number(hierParentPct.replace(",", ".")) || 0,
+        max_sub_resellers: Math.round(Number(hierMaxSubs) || 0),
+      }),
+    onSuccess: async () => {
+      setMessage("Hierarquia comercial atualizada.");
+      await refresh();
+    },
+    onError: (e: Error) => setMessage(e.message),
+  });
+
+  const reverseCommission = useMutation({
+    mutationFn: (input: { commission_id: string; reason: string; kind: string }) =>
+      adminPartnerApi.reverseCommission(input),
+    onSuccess: async () => {
+      setMessage("Comissão estornada com registro no histórico.");
+      setReverseFor(null);
+      setReverseReason("");
+      await refresh();
+    },
+    onError: (e: Error) => setMessage(e.message),
+  });
+
+  const reviewWhiteLabel = useMutation({
+    mutationFn: (input: { partner_id: string; decision: "approved" | "rejected" | "revoked"; note?: string }) =>
+      adminPartnerApi.reviewWhiteLabel(input),
+    onSuccess: async () => {
+      setMessage("Análise de White Label registrada.");
+      await refresh();
+    },
+    onError: (e: Error) => setMessage(e.message),
+  });
+
+  const confirmReceipt = useMutation({
+    mutationFn: (input: { request_id: string; transfer_reference: string; receipt_url?: string }) =>
+      adminPartnerApi.confirmPayoutReceipt(input),
+    onSuccess: async () => {
+      setMessage("Comprovante de repasse confirmado.");
+      setReceiptFor(null);
+      setReceiptRef("");
+      setReceiptUrl("");
+      await refresh();
+    },
+    onError: (e: Error) => setMessage(e.message),
+  });
+
+  const setApproval = useMutation({
+    mutationFn: (input: { partner_id: string; decision: "approved" | "rejected" | "pending"; note?: string }) =>
+      adminPartnerApi.setApproval(input),
+    onSuccess: async () => {
+      setMessage("Aprovação do parceiro atualizada.");
+      await refresh();
+    },
+    onError: (e: Error) => setMessage(e.message),
+  });
+
   const data: AdminPartnersPayload | undefined = q.data;
   const partners = data?.partners ?? [];
   const partnerName = (id: string) => partners.find((p) => p.id === id)?.commercial_name ?? id.slice(0, 8);
@@ -259,7 +333,12 @@ export function AdminPartnersPanel() {
                       <p className="text-xs text-muted-foreground">{p.contact_email || p.slug}</p>
                     </td>
                     <td className="py-2 pr-3">{p.kind === "partner" ? "Parceiro" : "Sub-revendedor"}</td>
-                    <td className="py-2 pr-3">{p.status}</td>
+                    <td className="py-2 pr-3">
+                      {p.status}
+                      {String((p as unknown as Record<string, unknown>)["approval_status"] ?? "approved") !== "approved"
+                        ? ` · ${String((p as unknown as Record<string, unknown>)["approval_status"])}`
+                        : ""}
+                    </td>
                     <td className="py-2 pr-3 font-mono-num">{money(p.license_cost_cents)}</td>
                     <td className="py-2 pr-3">{Number(p.commission_pct).toFixed(1)}%</td>
                     <td className="py-2 pr-3">{p.companies_count}</td>
@@ -279,6 +358,26 @@ export function AdminPartnersPanel() {
                         >
                           {p.can_set_prices ? "Revogar preço próprio" : "Autorizar preço próprio"}
                         </button>
+                        {String((p as unknown as Record<string, unknown>)["approval_status"] ?? "approved") !== "approved" ? (
+                          <>
+                            <button
+                              type="button"
+                              className="cf-btn-primary px-2 py-1 text-xs"
+                              disabled={setApproval.isPending}
+                              onClick={() => setApproval.mutate({ partner_id: p.id, decision: "approved" })}
+                            >
+                              Aprovar
+                            </button>
+                            <button
+                              type="button"
+                              className="cf-btn-secondary px-2 py-1 text-xs"
+                              disabled={setApproval.isPending}
+                              onClick={() => setApproval.mutate({ partner_id: p.id, decision: "rejected" })}
+                            >
+                              Recusar
+                            </button>
+                          </>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -479,13 +578,262 @@ export function AdminPartnersPanel() {
                             {status === "approved" ? "Aprovar" : status === "paid" ? "Pagar" : "Cancelar"}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          className="cf-btn-secondary px-2 py-1 text-xs"
+                          disabled={c.status === "reversed" || c.status === "paid"}
+                          onClick={() => {
+                            setReverseFor(reverseFor === c.id ? null : c.id);
+                            setReverseReason("");
+                            setReverseKind("manual");
+                          }}
+                        >
+                          Estornar
+                        </button>
                       </div>
+                      {reverseFor === c.id ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5 items-center">
+                          <select
+                            className="cf-input text-xs py-1"
+                            value={reverseKind}
+                            onChange={(e) => setReverseKind(e.target.value)}
+                            aria-label="Motivo do estorno"
+                          >
+                            <option value="manual">Ajuste administrativo</option>
+                            <option value="refund">Reembolso</option>
+                            <option value="cancellation">Cancelamento</option>
+                            <option value="chargeback">Chargeback</option>
+                            <option value="delinquency">Inadimplência</option>
+                          </select>
+                          <input
+                            className="cf-input text-xs py-1"
+                            placeholder="Motivo do estorno"
+                            value={reverseReason}
+                            onChange={(e) => setReverseReason(e.target.value)}
+                            aria-label="Motivo do estorno"
+                          />
+                          <button
+                            type="button"
+                            className="cf-btn-primary px-2 py-1 text-xs"
+                            disabled={reverseCommission.isPending || reverseReason.trim().length < 3}
+                            onClick={() =>
+                              reverseCommission.mutate({
+                                commission_id: c.id,
+                                reason: reverseReason.trim(),
+                                kind: reverseKind,
+                              })
+                            }
+                          >
+                            Confirmar estorno
+                          </button>
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="cf-card p-4 space-y-3">
+        <p className="text-sm font-semibold">Hierarquia comercial e comissão do ascendente</p>
+        <p className="text-xs text-muted-foreground">
+          Define o parceiro ascendente, o percentual de comissão hierárquica sobre vendas do sub-revendedor e o
+          limite de sub-revendedores. Sub-revendedores criados pelo parceiro dependem de aprovação administrativa.
+        </p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <select
+            className="cf-input"
+            value={hierPartner}
+            onChange={(e) => {
+              const id = e.target.value;
+              setHierPartner(id);
+              const p = partners.find((x) => x.id === id);
+              setHierParent(String((p as unknown as Record<string, unknown> | undefined)?.["parent_partner_id"] ?? ""));
+              setHierParentPct(String((p as unknown as Record<string, unknown> | undefined)?.["parent_commission_pct"] ?? 0));
+              setHierMaxSubs(String((p as unknown as Record<string, unknown> | undefined)?.["max_sub_resellers"] ?? 0));
+            }}
+            aria-label="Parceiro"
+          >
+            <option value="">Parceiro</option>
+            {partners.map((p) => (
+              <option key={p.id} value={p.id}>{p.commercial_name}</option>
+            ))}
+          </select>
+          <select className="cf-input" value={hierParent} onChange={(e) => setHierParent(e.target.value)} aria-label="Parceiro ascendente">
+            <option value="">Sem ascendente</option>
+            {partners.filter((p) => p.kind === "partner" && p.id !== hierPartner).map((p) => (
+              <option key={p.id} value={p.id}>{p.commercial_name}</option>
+            ))}
+          </select>
+          <input className="cf-input" placeholder="Comissão do ascendente (%)" value={hierParentPct} onChange={(e) => setHierParentPct(e.target.value)} aria-label="Comissão do ascendente" />
+          <input className="cf-input" placeholder="Máx. sub-revendedores (0 = sem limite)" value={hierMaxSubs} onChange={(e) => setHierMaxSubs(e.target.value)} aria-label="Máximo de sub-revendedores" />
+          <button
+            type="button"
+            className="cf-btn-primary px-4 py-2 text-sm"
+            disabled={updateHierarchy.isPending || !hierPartner}
+            onClick={() => updateHierarchy.mutate()}
+          >
+            Salvar hierarquia
+          </button>
+        </div>
+      </section>
+
+      <section className="cf-card p-4 space-y-3">
+        <p className="text-sm font-semibold">White Label — autorização administrativa</p>
+        <p className="text-xs text-muted-foreground">
+          A aprovação exige parceiro aprovado e ativo, domínio com propriedade verificada e SSL emitido. Sem esses
+          requisitos o White Label não é liberado.
+        </p>
+        <div className="grid sm:grid-cols-3 gap-2">
+          <select className="cf-input" value={wlPartner} onChange={(e) => setWlPartner(e.target.value)} aria-label="Parceiro White Label">
+            <option value="">Parceiro</option>
+            {partners.map((p) => (
+              <option key={p.id} value={p.id}>{p.commercial_name}</option>
+            ))}
+          </select>
+          <input className="cf-input" placeholder="Observação da análise" value={wlNote} onChange={(e) => setWlNote(e.target.value)} aria-label="Observação da análise" />
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              className="cf-btn-primary px-3 py-2 text-xs"
+              disabled={reviewWhiteLabel.isPending || !wlPartner}
+              onClick={() => reviewWhiteLabel.mutate({ partner_id: wlPartner, decision: "approved", note: wlNote })}
+            >
+              Autorizar
+            </button>
+            <button
+              type="button"
+              className="cf-btn-secondary px-3 py-2 text-xs"
+              disabled={reviewWhiteLabel.isPending || !wlPartner}
+              onClick={() => reviewWhiteLabel.mutate({ partner_id: wlPartner, decision: "rejected", note: wlNote })}
+            >
+              Recusar
+            </button>
+            <button
+              type="button"
+              className="cf-btn-secondary px-3 py-2 text-xs"
+              disabled={reviewWhiteLabel.isPending || !wlPartner}
+              onClick={() => reviewWhiteLabel.mutate({ partner_id: wlPartner, decision: "revoked", note: wlNote })}
+            >
+              Revogar
+            </button>
+          </div>
+        </div>
+        {(data?.white_label_approvals ?? []).length > 0 ? (
+          <ul className="space-y-1 text-xs">
+            {(data?.white_label_approvals ?? []).map((a) => (
+              <li key={a.id}>
+                <strong>{partnerName(a.partner_id)}</strong> · {a.status}
+                {a.note ? ` · ${a.note}` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="cf-card p-4 space-y-3">
+        <p className="text-sm font-semibold">Solicitações de repasse e comprovantes</p>
+        {(data?.payout_requests ?? []).length === 0 ? (
+          <p className="text-xs text-muted-foreground">Nenhuma solicitação de repasse registrada.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {(data?.payout_requests ?? []).map((r) => (
+              <li key={r.id} className="border-t pt-2 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>{partnerName(r.partner_id)}</strong> · {money(r.amount_cents)} · {r.status}
+                    {r.transfer_reference ? ` · Ref. ${r.transfer_reference}` : ""}
+                    {r.receipt_confirmed_at ? " · Comprovante confirmado" : ""}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {r.status === "requested" ? (
+                      <>
+                        <button
+                          type="button"
+                          className="cf-btn-secondary px-2 py-1 text-xs"
+                          onClick={() => adminPartnerApi.reviewPayoutRequest({ request_id: r.id, decision: "approved" }).then(refresh).catch((e: Error) => setMessage(e.message))}
+                        >
+                          Aprovar
+                        </button>
+                        <button
+                          type="button"
+                          className="cf-btn-secondary px-2 py-1 text-xs"
+                          onClick={() => adminPartnerApi.reviewPayoutRequest({ request_id: r.id, decision: "rejected" }).then(refresh).catch((e: Error) => setMessage(e.message))}
+                        >
+                          Rejeitar
+                        </button>
+                      </>
+                    ) : null}
+                    {r.status === "approved" ? (
+                      <button
+                        type="button"
+                        className="cf-btn-secondary px-2 py-1 text-xs"
+                        onClick={() => {
+                          const ref = window.prompt("Identificador da operação externa (transferência já realizada):");
+                          if (ref && ref.trim().length >= 3) {
+                            adminPartnerApi
+                              .reviewPayoutRequest({ request_id: r.id, decision: "paid", external_reference: ref.trim() })
+                              .then(refresh)
+                              .catch((e: Error) => setMessage(e.message));
+                          }
+                        }}
+                      >
+                        Registrar como pago
+                      </button>
+                    ) : null}
+                    {r.status === "paid" && !r.receipt_confirmed_at ? (
+                      <button
+                        type="button"
+                        className="cf-btn-secondary px-2 py-1 text-xs"
+                        onClick={() => {
+                          setReceiptFor(receiptFor === r.id ? null : r.id);
+                          setReceiptRef("");
+                          setReceiptUrl("");
+                        }}
+                      >
+                        Confirmar comprovante
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                {receiptFor === r.id ? (
+                  <div className="flex flex-wrap gap-1.5 items-center">
+                    <input
+                      className="cf-input text-xs py-1"
+                      placeholder="Identificador da transferência externa"
+                      value={receiptRef}
+                      onChange={(e) => setReceiptRef(e.target.value)}
+                      aria-label="Identificador da transferência externa"
+                    />
+                    <input
+                      className="cf-input text-xs py-1"
+                      placeholder="URL do comprovante (https://...)"
+                      value={receiptUrl}
+                      onChange={(e) => setReceiptUrl(e.target.value)}
+                      aria-label="URL do comprovante"
+                    />
+                    <button
+                      type="button"
+                      className="cf-btn-primary px-2 py-1 text-xs"
+                      disabled={confirmReceipt.isPending || receiptRef.trim().length < 3}
+                      onClick={() =>
+                        confirmReceipt.mutate({
+                          request_id: r.id,
+                          transfer_reference: receiptRef.trim(),
+                          receipt_url: receiptUrl.trim() || undefined,
+                        })
+                      }
+                    >
+                      Salvar comprovante
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>

@@ -53,6 +53,18 @@ async function request<T>(action: string, options: { method?: "GET" | "POST"; bo
   return payload.data as T;
 }
 
+export interface PartnerOfferCheckResult {
+  valid: boolean;
+  error: string | null;
+  partner_name: string;
+  partner_slug: string;
+  offer_name: string;
+  source: string;
+  official_amount_cents: number;
+  amount_cents: number;
+  discount_cents: number;
+}
+
 export const publicCheckoutApi = {
   create: (input: {
     plan_slug: string;
@@ -68,4 +80,12 @@ export const publicCheckoutApi = {
     request<PublicPurchaseStatus>("status", { params: { id, token } }),
   coupon: (code: string, planSlug: string) =>
     request<CouponCheckResult>("coupon", { params: { code, plan_slug: planSlug } }),
+  partnerOffer: (input: { planSlug: string; partnerCode?: string; offerCode?: string }) =>
+    request<PartnerOfferCheckResult>("partner-offer", {
+      params: {
+        plan_slug: input.planSlug,
+        partner_code: input.partnerCode,
+        offer_code: input.offerCode,
+      },
+    }),
 };

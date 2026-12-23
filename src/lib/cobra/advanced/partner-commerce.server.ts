@@ -3,9 +3,12 @@ import { OFFICIAL_PLANS } from "@/lib/plans";
 import {
   availableForPayout,
   computeAutomaticCommission,
+  computeUplineCommission,
   conversionRate,
   isPartnerOperational,
+  normalizeReversalKind,
   validateOfferForCheckout,
+  type ReversalKind,
 } from "./partner-commerce";
 
 /**
@@ -149,6 +152,10 @@ export async function recordAttribution(
     purchaseId?: string | null;
     workspaceId?: string | null;
     converted?: boolean;
+    planSlug?: string;
+    amountCents?: number;
+    offerCode?: string;
+    partnerCode?: string;
   },
 ): Promise<void> {
   await admin
@@ -162,6 +169,11 @@ export async function recordAttribution(
       workspace_id: params.workspaceId ?? null,
       converted: Boolean(params.converted),
       converted_at: params.converted ? new Date().toISOString() : null,
+      plan_slug: String(params.planSlug ?? "").slice(0, 40),
+      amount_cents: Math.max(0, Math.round(Number(params.amountCents) || 0)),
+      offer_code: String(params.offerCode ?? "").slice(0, 64),
+      partner_code: String(params.partnerCode ?? "").slice(0, 64),
+      status: params.converted ? "converted" : "attributed",
     })
     .then(() => undefined, () => undefined);
 }
@@ -195,6 +207,7 @@ export async function markAttributionConverted(
         converted: true,
         converted_at: new Date().toISOString(),
         workspace_id: params.workspaceId ?? null,
+        status: "converted",
       })
       .eq("id", row.id)
       .eq("converted", false)
@@ -251,15 +264,20 @@ export async function createAutomaticCommission(
     holdDays?: number;
     transactionRef?: string;
     note?: string;
+    hierarchyLevel?: "direct" | "upline";
+    sourcePartnerId?: string | null;
+    parentPartnerId?: string | null;
   },
 ): Promise<{ created: boolean; commissionId?: string; amountCents?: number }> {
   if (!params.partnerId || !params.referenceId) return { created: false };
+  const level = params.hierarchyLevel === "upline" ? "upline" : "direct";
   const { data: existing } = await admin
     .from("cf_partner_commissions")
     .select("id")
     .eq("partner_id", params.partnerId)
     .eq("reference_type", params.referenceType)
     .eq("reference_id", params.referenceId)
+    .eq("hierarchy_level", level)
     .maybeSingle();
   if (existing?.id) return { created: false, commissionId: String(existing.id) };
 
@@ -288,6 +306,9 @@ export async function createAutomaticCommission(
       transaction_ref: params.transactionRef ?? params.referenceId,
       available_at: calc.availableAt,
       note: params.note ?? "",
+      hierarchy_level: level,
+      source_partner_id: params.sourcePartnerId ?? params.partnerId,
+      parent_partner_id: params.parentPartnerId ?? null,
     })
     .select("id")
     .single();
@@ -296,9 +317,84 @@ export async function createAutomaticCommission(
     commissionId: String(data.id),
     partnerId: params.partnerId,
     action: "created",
-    details: { base_cents: calc.baseCents, pct: calc.pct, amount_cents: calc.amountCents, rule: calc.rule },
+    details: {
+      base_cents: calc.baseCents,
+      pct: calc.pct,
+      amount_cents: calc.amountCents,
+      rule: calc.rule,
+      hierarchy_level: level,
+    },
   });
   return { created: true, commissionId: String(data.id), amountCents: calc.amountCents };
+}
+
+/**
+ * Etapa 37 — cria a comissão direta do parceiro e, quando o parceiro é um
+ * sub-revendedor com ascendente aprovado, a comissão hierárquica do ascendente.
+ * Idempotente por nível (direta e upline nunca duplicam).
+ */
+export async function createHierarchyCommissions(
+  admin: SupabaseClient,
+  params: {
+    partnerId: string;
+    workspaceId?: string | null;
+    referenceType: "purchase" | "subscription_payment" | "renewal";
+    referenceId: string;
+    baseCents: number;
+    partnerPct: number;
+    offerPctOverride?: number | null;
+    holdDays?: number;
+    transactionRef?: string;
+    note?: string;
+  },
+): Promise<{ direct: boolean; upline: boolean }> {
+  const direct = await createAutomaticCommission(admin, { ...params, hierarchyLevel: "direct" });
+  let upline = false;
+  try {
+    const { data: partner } = await admin
+      .from("cf_partners")
+      .select("id, parent_partner_id, parent_commission_pct")
+      .eq("id", params.partnerId)
+      .maybeSingle();
+    const parentId = partner?.parent_partner_id ? String(partner.parent_partner_id) : "";
+    const parentPct = Number(partner?.parent_commission_pct ?? 0);
+    if (parentId && parentPct > 0) {
+      const { data: parent } = await admin
+        .from("cf_partners")
+        .select("id, status, approval_status, payout_hold_days")
+        .eq("id", parentId)
+        .maybeSingle();
+      if (
+        parent &&
+        isPartnerOperational({
+          status: String(parent.status ?? ""),
+          approval_status: parent.approval_status as string | null,
+        })
+      ) {
+        const calc = computeUplineCommission({ baseCents: params.baseCents, parentPct });
+        if (calc) {
+          const res = await createAutomaticCommission(admin, {
+            partnerId: parentId,
+            workspaceId: params.workspaceId ?? null,
+            referenceType: params.referenceType,
+            referenceId: params.referenceId,
+            baseCents: params.baseCents,
+            partnerPct: calc.pct,
+            holdDays: Number(parent.payout_hold_days ?? 0),
+            transactionRef: params.transactionRef,
+            note: `Comissão hierárquica · sub-revendedor ${params.partnerId}`,
+            hierarchyLevel: "upline",
+            sourcePartnerId: params.partnerId,
+            parentPartnerId: parentId,
+          });
+          upline = res.created;
+        }
+      }
+    }
+  } catch {
+    // falha na comissão hierárquica nunca bloqueia a comissão direta já registrada
+  }
+  return { direct: direct.created, upline };
 }
 
 /**
@@ -307,8 +403,15 @@ export async function createAutomaticCommission(
  */
 export async function reverseCommissionForReference(
   admin: SupabaseClient,
-  params: { referenceType: string; referenceId: string; reason: string; actorUserId?: string | null },
+  params: {
+    referenceType: string;
+    referenceId: string;
+    reason: string;
+    actorUserId?: string | null;
+    kind?: ReversalKind | string;
+  },
 ): Promise<{ reversed: number }> {
+  const kind = normalizeReversalKind(params.kind);
   const { data: rows } = await admin
     .from("cf_partner_commissions")
     .select("id, partner_id, status, amount_cents")
@@ -323,6 +426,8 @@ export async function reverseCommissionForReference(
         status: "reversed",
         reversed_at: new Date().toISOString(),
         reversal_reason: params.reason.slice(0, 300),
+        reversal_kind: kind,
+        reversed_by: params.actorUserId ?? null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", row.id);
@@ -331,9 +436,26 @@ export async function reverseCommissionForReference(
       partnerId: String(row.partner_id),
       action: "reversed",
       actorUserId: params.actorUserId ?? null,
-      details: { reason: params.reason, previous_status: row.status, amount_cents: row.amount_cents },
+      details: {
+        reason: params.reason,
+        kind,
+        previous_status: row.status,
+        amount_cents: row.amount_cents,
+      },
     });
     reversed += 1;
+  }
+  // Etapa 37 — a atribuição da venda também passa a refletir o estorno (sem apagar o histórico).
+  if (reversed > 0 && params.referenceType === "purchase") {
+    await admin
+      .from("cf_partner_attributions")
+      .update({
+        status: "reversed",
+        reversed_at: new Date().toISOString(),
+        reversal_reason: params.reason.slice(0, 300),
+      })
+      .eq("purchase_id", params.referenceId)
+      .then(() => undefined, () => undefined);
   }
   return { reversed };
 }
@@ -343,7 +465,7 @@ export async function loadPartnerWallet(admin: SupabaseClient, partnerIds: strin
   const [attrRes, payoutsRes, requestsRes, commissionsRes] = await Promise.all([
     admin
       .from("cf_partner_attributions")
-      .select("id, partner_id, offer_id, code, source, purchase_id, workspace_id, converted, created_at, converted_at")
+      .select("id, partner_id, offer_id, code, source, purchase_id, workspace_id, converted, created_at, converted_at, plan_slug, amount_cents, offer_code, partner_code, status, reversed_at, reversal_reason")
       .in("partner_id", partnerIds)
       .order("created_at", { ascending: false })
       .limit(300),
@@ -355,20 +477,20 @@ export async function loadPartnerWallet(admin: SupabaseClient, partnerIds: strin
       .limit(100),
     admin
       .from("cf_partner_payout_requests")
-      .select("id, partner_id, amount_cents, status, method, external_reference, receipt_url, note, review_note, reviewed_at, paid_at, created_at")
+      .select("id, partner_id, amount_cents, status, method, external_reference, receipt_url, note, review_note, reviewed_at, paid_at, created_at, approved_at, receipt_confirmed_at, transfer_reference")
       .in("partner_id", partnerIds)
       .order("created_at", { ascending: false })
       .limit(100),
     admin
       .from("cf_partner_commissions")
-      .select("id, partner_id, workspace_id, reference_type, reference_id, base_cents, gross_cents, pct, amount_cents, status, rule, transaction_ref, available_at, reversed_at, reversal_reason, note, created_at")
+      .select("id, partner_id, workspace_id, reference_type, reference_id, base_cents, gross_cents, pct, amount_cents, status, rule, transaction_ref, available_at, reversed_at, reversal_reason, reversal_kind, hierarchy_level, source_partner_id, note, created_at")
       .in("partner_id", partnerIds)
       .order("created_at", { ascending: false })
       .limit(300),
   ]);
   const attributions = attrRes.data ?? [];
   const commissions = commissionsRes.data ?? [];
-  const converted = attributions.filter((a) => a.converted).length;
+  const converted = attributions.filter((a) => a.converted && a.status !== "reversed").length;
   const sum = (status: string) =>
     commissions
       .filter((c) => c.status === status)

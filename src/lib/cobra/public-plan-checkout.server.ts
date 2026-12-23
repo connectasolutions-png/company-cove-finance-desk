@@ -138,9 +138,10 @@ export async function processPublicPurchaseWebhook(params: {
       amountCents: Number(purchase.amount_cents ?? 0),
     }).catch(() => null);
 
-    // Etapa 19 — comissão automática somente sobre pagamento efetivamente aprovado.
+    // Etapa 19/37 — comissão automática somente sobre pagamento efetivamente aprovado,
+    // incluindo a comissão hierárquica do parceiro ascendente quando houver sub-revenda.
     if (purchase.partner_id) {
-      const { createAutomaticCommission, markAttributionConverted } = await import(
+      const { createHierarchyCommissions, markAttributionConverted } = await import(
         "./advanced/partner-commerce.server"
       );
       const { data: partnerRow } = await admin
@@ -160,7 +161,7 @@ export async function processPublicPurchaseWebhook(params: {
           offerRow?.commission_pct_override === null || offerRow?.commission_pct_override === undefined
             ? null
             : Number(offerRow.commission_pct_override);
-        await createAutomaticCommission(admin, {
+        await createHierarchyCommissions(admin, {
           partnerId: String(partnerRow.id),
           workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
           referenceType: "purchase",
@@ -182,13 +183,25 @@ export async function processPublicPurchaseWebhook(params: {
   } else if (nextStatus === "rejected" || nextStatus === "cancelled") {
     const { cancelCouponRedemption } = await import("./commercial.server");
     await cancelCouponRedemption(admin, { purchaseId: String(purchase.id) }).catch(() => null);
+    // Etapa 37 — cancelamento de compra com parceiro também estorna a comissão (nunca apaga o histórico).
+    if (purchase.partner_id) {
+      const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+      await reverseCommissionForReference(admin, {
+        referenceType: "purchase",
+        referenceId: String(purchase.id),
+        reason: `Compra cancelada (${mpStatusDetail || mpStatus})`,
+        kind: "cancellation",
+      }).catch(() => null);
+    }
   } else if (nextStatus === "refunded") {
-    // Etapa 19 — estorno/chargeback reverte a comissão sem apagar o histórico.
+    // Etapa 19/37 — estorno/chargeback/reembolso reverte a comissão sem apagar o histórico.
     const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+    const kind = /chargeback/i.test(mpStatusDetail) ? "chargeback" : "refund";
     await reverseCommissionForReference(admin, {
       referenceType: "purchase",
       referenceId: String(purchase.id),
       reason: `Pagamento estornado no Mercado Pago (${mpStatusDetail || mpStatus})`,
+      kind,
     }).catch(() => null);
   }
 
@@ -291,6 +304,10 @@ export async function handleRequest(req: Request): Promise<Response> {
             source: attribution.source,
             purchaseId,
             converted: true,
+            planSlug: slug,
+            amountCents: 0,
+            offerCode: offerCodeInput,
+            partnerCode: partnerCodeInput,
           });
         }
         if (referralCodeInput) {
@@ -424,6 +441,10 @@ export async function handleRequest(req: Request): Promise<Response> {
           source: attribution.source,
           purchaseId,
           converted: false,
+          planSlug: slug,
+          amountCents: finalCents,
+          offerCode: offerCodeInput,
+          partnerCode: partnerCodeInput,
         });
       }
 
@@ -515,6 +536,39 @@ export async function handleRequest(req: Request): Promise<Response> {
           original_amount_cents: Number(plan.monthly_price_cents ?? 0),
           discount_cents: check.discountCents,
           final_amount_cents: check.finalCents,
+        },
+        error: null,
+      });
+    }
+
+    // GET ?action=partner-offer&offer_code=...&partner_code=...&plan_slug=...
+    // Etapa 37 — valida a elegibilidade da oferta/parceiro no checkout público e devolve
+    // apenas o preço autorizado pelo servidor (nunca aceita preço ou desconto do navegador).
+    if (req.method === "GET" && action === "partner-offer") {
+      const slug = normalizeSlug(url.searchParams.get("plan_slug") ?? "");
+      const plan = await loadPlanBySlug(admin, slug);
+      if (!plan) throw new ResponseError("Plano não encontrado ou inativo.", 404);
+      const officialPriceCents = Number(plan.monthly_price_cents ?? 0);
+      const { resolvePartnerAttribution } = await import("./advanced/partner-commerce.server");
+      const attribution = await resolvePartnerAttribution(admin, {
+        partnerCode: url.searchParams.get("partner_code") ?? "",
+        offerCode: url.searchParams.get("offer_code") ?? "",
+        planSlug: slug,
+        officialPriceCents,
+      });
+      return jsonResponse(req, {
+        data: {
+          valid: !attribution.error && Boolean(attribution.partner),
+          error: attribution.error,
+          partner_name: attribution.partner?.commercial_name ?? "",
+          partner_slug: attribution.partner?.slug ?? "",
+          offer_name: attribution.offer?.name ?? "",
+          source: attribution.source,
+          official_amount_cents: officialPriceCents,
+          amount_cents: attribution.partner ? attribution.priceCents : officialPriceCents,
+          discount_cents: attribution.partner
+            ? Math.max(0, officialPriceCents - attribution.priceCents)
+            : 0,
         },
         error: null,
       });

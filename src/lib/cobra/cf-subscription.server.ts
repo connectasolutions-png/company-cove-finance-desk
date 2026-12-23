@@ -156,6 +156,27 @@ export async function handleRequest(req: Request): Promise<Response> {
         fromPlanSlug: limits.planSlug,
         actorUserId: auth.userId,
       }).catch(() => null);
+      // Etapa 37 — cancelamento da assinatura estorna comissões de parceiro ainda não pagas
+      // vinculadas à empresa (comissões já pagas permanecem no histórico financeiro).
+      const { data: openCommissions } = await admin
+        .from("cf_partner_commissions")
+        .select("id, reference_type, reference_id, status")
+        .eq("workspace_id", auth.workspaceId)
+        .in("status", ["pending", "approved"]);
+      const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
+      const seen = new Set<string>();
+      for (const row of openCommissions ?? []) {
+        const key = `${String(row.reference_type)}:${String(row.reference_id)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        await reverseCommissionForReference(admin, {
+          referenceType: String(row.reference_type),
+          referenceId: String(row.reference_id),
+          reason: "Assinatura cancelada pelo cliente",
+          kind: "cancellation",
+          actorUserId: auth.userId,
+        }).catch(() => null);
+      }
       const summary = await buildSubscriptionSummary(admin, auth.workspaceId);
       return jsonResponse(req, { data: summary, error: null });
     }
@@ -344,7 +365,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             })
             .then(() => undefined, () => undefined);
         }
-        const { markAttributionConverted, createAutomaticCommission } = await import(
+        const { markAttributionConverted, createHierarchyCommissions } = await import(
           "./advanced/partner-commerce.server"
         );
         // Etapa 22 — a comissão nasce no pagamento (webhook) e é vinculada à empresa na ativação.
@@ -370,7 +391,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             offerRow?.commission_pct_override === null || offerRow?.commission_pct_override === undefined
               ? null
               : Number(offerRow.commission_pct_override);
-          await createAutomaticCommission(admin, {
+          await createHierarchyCommissions(admin, {
             partnerId: String(partnerRow.id),
             workspaceId: targetWorkspaceId,
             referenceType: "purchase",
