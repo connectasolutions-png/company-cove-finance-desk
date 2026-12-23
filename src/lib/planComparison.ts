@@ -17,6 +17,14 @@ export interface PlanFeatureMatrix {
   plans: Record<string, PlanFeatureMatrixEntry>;
 }
 
+/** Item do catálogo público devolvido por /api/public/cf-plans (somente recursos ativos). */
+export interface PublicCatalogEntry {
+  key: string;
+  label: string;
+  description: string;
+  special: boolean;
+}
+
 export const COMPARISON_CATEGORIES = [
   "Financeiro",
   "Clientes e cobranças",
@@ -108,6 +116,30 @@ export const COMPARISON_GROUPS: ComparisonGroup[] = COMPARISON_CATEGORIES.map((c
     special: f.special,
   })),
 })).filter((group) => group.features.length > 0);
+
+/**
+ * Etapa 32 — monta o quadro comparativo a partir do catálogo público vindo do servidor
+ * (cf_feature_catalog, somente recursos ativos). Rótulos e descrições editados pelo
+ * administrador geral passam a valer na página pública; recursos desativados somem.
+ */
+export function buildComparisonGroups(catalog: PublicCatalogEntry[] | null): ComparisonGroup[] {
+  if (!catalog || catalog.length === 0) return COMPARISON_GROUPS;
+  const byKey = new Map(catalog.map((item) => [item.key, item]));
+  return COMPARISON_CATEGORIES.map((category) => ({
+    category,
+    features: FEATURE_CATALOG.filter(
+      (f) => FEATURE_COMPARISON_CATEGORY[f.key] === category && byKey.has(f.key),
+    ).map((f) => {
+      const remote = byKey.get(f.key)!;
+      return {
+        key: f.key,
+        label: remote.label || f.label,
+        description: remote.description || f.description,
+        special: remote.special,
+      };
+    }),
+  })).filter((group) => group.features.length > 0);
+}
 
 const GRATUITO_INCLUDED = [
   "fin_dashboard", "fin_clients", "fin_charges", "fin_receipts", "col_manual_charges",

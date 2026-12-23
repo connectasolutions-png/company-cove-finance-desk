@@ -65,6 +65,7 @@ import { Route as ApiPublicCfAnalyticsRouteImport } from './routes/api.public.cf
 import { Route as ApiPublicCfBrandRouteImport } from './routes/api.public.cf-brand'
 import { Route as ApiPublicCfCronCollectionRouteImport } from './routes/api.public.cf-cron-collection'
 import { Route as ApiPublicCfPlanCheckoutRouteImport } from './routes/api.public.cf-plan-checkout'
+import { Route as ApiPublicCfPlansRouteImport } from './routes/api.public.cf-plans'
 import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
@@ -353,6 +354,11 @@ const ApiPublicCfPlanCheckoutRoute = ApiPublicCfPlanCheckoutRouteImport.update({
   path: '/api/public/cf-plan-checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCfPlansRoute = ApiPublicCfPlansRouteImport.update({
+  id: '/api/public/cf-plans',
+  path: '/api/public/cf-plans',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfPortalRoute = ApiPublicCfPortalRouteImport.update({
   id: '/api/public/cf-portal',
   path: '/api/public/cf-portal',
@@ -436,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cf-brand': typeof ApiPublicCfBrandRoute
   '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
   '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
+  '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
@@ -498,6 +505,7 @@ export interface FileRoutesByTo {
   '/api/public/cf-brand': typeof ApiPublicCfBrandRoute
   '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
   '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
+  '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
@@ -562,6 +570,7 @@ export interface FileRoutesById {
   '/api/public/cf-brand': typeof ApiPublicCfBrandRoute
   '/api/public/cf-cron-collection': typeof ApiPublicCfCronCollectionRoute
   '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
+  '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
@@ -627,6 +636,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-brand'
     | '/api/public/cf-cron-collection'
     | '/api/public/cf-plan-checkout'
+    | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
@@ -689,6 +699,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-brand'
     | '/api/public/cf-cron-collection'
     | '/api/public/cf-plan-checkout'
+    | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
@@ -752,6 +763,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-brand'
     | '/api/public/cf-cron-collection'
     | '/api/public/cf-plan-checkout'
+    | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
@@ -814,6 +826,7 @@ export interface RootRouteChildren {
   ApiPublicCfBrandRoute: typeof ApiPublicCfBrandRoute
   ApiPublicCfCronCollectionRoute: typeof ApiPublicCfCronCollectionRoute
   ApiPublicCfPlanCheckoutRoute: typeof ApiPublicCfPlanCheckoutRoute
+  ApiPublicCfPlansRoute: typeof ApiPublicCfPlansRoute
   ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
   ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
@@ -1215,6 +1228,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfPlanCheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cf-plans': {
+      id: '/api/public/cf-plans'
+      path: '/api/public/cf-plans'
+      fullPath: '/api/public/cf-plans'
+      preLoaderRoute: typeof ApiPublicCfPlansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-portal': {
       id: '/api/public/cf-portal'
       path: '/api/public/cf-portal'
@@ -1323,6 +1343,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCfBrandRoute: ApiPublicCfBrandRoute,
   ApiPublicCfCronCollectionRoute: ApiPublicCfCronCollectionRoute,
   ApiPublicCfPlanCheckoutRoute: ApiPublicCfPlanCheckoutRoute,
+  ApiPublicCfPlansRoute: ApiPublicCfPlansRoute,
   ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
   ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,

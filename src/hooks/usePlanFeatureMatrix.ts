@@ -3,6 +3,7 @@ import {
   DEFAULT_PLAN_FEATURE_MATRIX,
   type PlanFeatureMatrix,
   type PlanFeatureMatrixEntry,
+  type PublicCatalogEntry,
 } from "@/lib/planComparison";
 
 function isValidMatrix(value: unknown): value is PlanFeatureMatrix {
@@ -23,21 +24,37 @@ function isValidMatrix(value: unknown): value is PlanFeatureMatrix {
  * Enquanto a matriz administrativa não estiver disponível, usa o espelho da
  * matriz inicial da migração para não anunciar recursos inexistentes.
  */
-export function usePlanFeatureMatrix(): { matrix: PlanFeatureMatrix; loading: boolean } {
+export function usePlanFeatureMatrix(): {
+  matrix: PlanFeatureMatrix;
+  catalog: PublicCatalogEntry[] | null;
+  loading: boolean;
+} {
   const [matrix, setMatrix] = useState<PlanFeatureMatrix>(DEFAULT_PLAN_FEATURE_MATRIX);
+  const [catalog, setCatalog] = useState<PublicCatalogEntry[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
     fetch("/api/public/cf-plans", { headers: { Accept: "application/json" } })
       .then((r) => r.json())
-      .then((payload: { data?: { configured?: boolean; plans?: Record<string, PlanFeatureMatrixEntry> } | null }) => {
-        if (!alive) return;
-        const data = payload?.data;
-        if (data?.configured && isValidMatrix(data)) {
-          setMatrix({ configured: true, plans: data.plans ?? {} });
-        }
-      })
+      .then(
+        (payload: {
+          data?: {
+            configured?: boolean;
+            plans?: Record<string, PlanFeatureMatrixEntry>;
+            catalog?: PublicCatalogEntry[];
+          } | null;
+        }) => {
+          if (!alive) return;
+          const data = payload?.data;
+          if (data?.configured && isValidMatrix(data)) {
+            setMatrix({ configured: true, plans: data.plans ?? {} });
+            if (Array.isArray(data.catalog) && data.catalog.length > 0) {
+              setCatalog(data.catalog);
+            }
+          }
+        },
+      )
       .catch(() => undefined)
       .finally(() => {
         if (alive) setLoading(false);
@@ -47,5 +64,5 @@ export function usePlanFeatureMatrix(): { matrix: PlanFeatureMatrix; loading: bo
     };
   }, []);
 
-  return { matrix, loading };
+  return { matrix, catalog, loading };
 }

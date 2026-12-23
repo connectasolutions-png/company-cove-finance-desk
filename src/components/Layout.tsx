@@ -285,7 +285,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     clientes: "fin_clients",
     relacionamento: "fin_clients",
     contratos: "col_contracts",
-    mensagens: "col_dunning",
+    mensagens: "int_whatsapp",
     financeiro: "fin_receipts",
     conciliacao: "fin_reconciliation",
     acordos: "col_negotiations",

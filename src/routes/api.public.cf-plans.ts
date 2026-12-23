@@ -24,14 +24,27 @@ async function handle({ request }: { request: Request }) {
     const { createAdminClient } = await import("@/lib/cobra/supabase.server");
     const admin = await createAdminClient();
     const [catalogRes, matrixRes] = await Promise.all([
-      admin.from("cf_feature_catalog").select("feature_key, is_active"),
+      admin
+        .from("cf_feature_catalog")
+        .select("feature_key, label, description, is_active, is_special, sort_order")
+        .order("sort_order", { ascending: true }),
       admin.from("cf_plan_features").select("plan_slug, feature_key, state"),
     ]);
     const catalogRows = (catalogRes.data ?? []) as Array<Record<string, unknown>>;
     const matrixRows = (matrixRes.data ?? []) as Array<Record<string, unknown>>;
     const activeKeys = new Set<string>();
+    const catalog: Array<{ key: string; label: string; description: string; special: boolean }> = [];
     for (const row of catalogRows) {
-      if (row["is_active"] !== false) activeKeys.add(String(row["feature_key"]));
+      if (row["is_active"] === false) continue;
+      const key = String(row["feature_key"] ?? "");
+      if (!key) continue;
+      activeKeys.add(key);
+      catalog.push({
+        key,
+        label: String(row["label"] ?? ""),
+        description: String(row["description"] ?? ""),
+        special: row["is_special"] === true,
+      });
     }
     const plans: Record<string, { included: string[]; admin_only: string[] }> = {};
     for (const slug of PLAN_SLUGS) plans[slug] = { included: [], admin_only: [] };
@@ -44,7 +57,7 @@ async function handle({ request }: { request: Request }) {
       else if (state === "admin_only") plans[slug].admin_only.push(key);
     }
     const configured = activeKeys.size > 0 && matrixRows.length > 0;
-    return new Response(JSON.stringify({ data: { configured, plans }, error: null }), {
+    return new Response(JSON.stringify({ data: { configured, plans, catalog }, error: null }), {
       status: 200,
       headers,
     });

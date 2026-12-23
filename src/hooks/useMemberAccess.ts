@@ -19,10 +19,14 @@ const FULL_ACCESS: MemberAccess = {
 };
 
 let cached: MemberAccess | null = null;
+let cachedAt = 0;
 let inflight: Promise<MemberAccess | null> | null = null;
+// Etapa 32 — o cache do cliente expira para refletir liberações/bloqueios feitos pelo administrador.
+const MEMBER_ACCESS_TTL_MS = 60_000;
 
 export function invalidateMemberAccess() {
   cached = null;
+  cachedAt = 0;
   inflight = null;
 }
 
@@ -32,7 +36,8 @@ export function useMemberAccess() {
 
   useEffect(() => {
     let alive = true;
-    if (cached) {
+    const fresh = cached && Date.now() - cachedAt < MEMBER_ACCESS_TTL_MS;
+    if (fresh && cached) {
       setAccess(cached);
       setLoading(false);
       return;
@@ -43,12 +48,16 @@ export function useMemberAccess() {
         if (!alive) return;
         if (res) {
           cached = res;
+          cachedAt = Date.now();
           setAccess(res);
         }
         setLoading(false);
       })
       .catch(() => {
         if (alive) setLoading(false);
+      })
+      .finally(() => {
+        inflight = null;
       });
     return () => {
       alive = false;

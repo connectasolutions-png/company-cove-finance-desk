@@ -14,7 +14,7 @@ interface LandingPlansProps {
 const HIGHLIGHT_SLUG = "pro";
 
 export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
-  const { matrix } = usePlanFeatureMatrix();
+  const { matrix, catalog } = usePlanFeatureMatrix();
 
   const handlePurchase = (slug: string) => {
     trackEvent("checkout_started", { plan: slug, source: "landing" });
@@ -50,7 +50,7 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
           ))}
         </div>
 
-        <PlanComparisonTable matrix={matrix} />
+        <PlanComparisonTable matrix={matrix} catalog={catalog} />
 
         <div className="cf-plan-cta mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 sm:p-6">
           <div className="min-w-0">

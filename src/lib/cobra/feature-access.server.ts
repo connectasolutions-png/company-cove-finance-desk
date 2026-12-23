@@ -65,19 +65,70 @@ function normalizeSlug(value: unknown): string {
 async function loadPlanForWorkspace(
   admin: SupabaseClient,
   workspaceId: string,
-): Promise<{ slug: string; name: string; status: string }> {
+): Promise<{
+  slug: string;
+  name: string;
+  status: string;
+  billingType: string;
+  startsAt: string | null;
+  endsAt: string | null;
+}> {
   const { data: sub } = await admin
     .from("cf_workspace_subscriptions")
-    .select("status, plan_id, cf_platform_plans(name, slug)")
+    .select("status, starts_at, ends_at, plan_id, cf_platform_plans(name, slug, billing_type)")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
-  const plan = (sub?.cf_platform_plans ?? null) as { name?: string; slug?: string } | null;
+  const plan = (sub?.cf_platform_plans ?? null) as {
+    name?: string;
+    slug?: string;
+    billing_type?: string;
+  } | null;
   const slug = normalizeSlug(plan?.slug ?? "") || "gratuito";
   return {
     slug,
     name: String(plan?.name ?? "Gratuito"),
     status: String(sub?.status ?? "trial"),
+    billingType: String(plan?.billing_type ?? (slug === "vitalicio" ? "lifetime" : slug === "gratuito" ? "trial" : "monthly")),
+    startsAt: sub?.starts_at ? String(sub.starts_at) : null,
+    endsAt: sub?.ends_at ? String(sub.ends_at) : null,
   };
+}
+
+/**
+ * Etapa 32 — mesma regra de bloqueio de assinatura usada por assertWithinLimit
+ * (plan-limits.server.ts), agora aplicada também aos recursos: assinatura cancelada,
+ * pausada, trial expirado ou mensalidade vencida não mantêm recursos habilitados.
+ */
+function subscriptionBlockReason(plan: {
+  status: string;
+  billingType: string;
+  startsAt: string | null;
+  endsAt: string | null;
+}): string {
+  const now = Date.now();
+  if (plan.status === "cancelled" || plan.status === "paused") {
+    return "Assinatura inativa: escolha um plano para reativar os recursos.";
+  }
+  if (plan.status === "trial") {
+    const trialEnds = plan.endsAt
+      ? new Date(plan.endsAt).getTime()
+      : plan.startsAt
+        ? new Date(plan.startsAt).getTime() + 7 * 86400000
+        : null;
+    if (trialEnds !== null && trialEnds < now) {
+      return "Período de teste gratuito de 7 dias encerrado.";
+    }
+    return "";
+  }
+  if (
+    plan.status === "active" &&
+    plan.billingType === "monthly" &&
+    plan.endsAt &&
+    new Date(plan.endsAt).getTime() < now
+  ) {
+    return "Assinatura mensal vencida: renove o plano para reativar os recursos.";
+  }
+  return "";
 }
 
 export async function loadWorkspaceFeatureContext(
@@ -109,6 +160,8 @@ export async function loadWorkspaceFeatureContext(
   ]);
 
   const suspended = String(wsRes.data?.admin_status ?? "active") === "suspended";
+  // Etapa 32 — assinatura inativa/vencida também bloqueia recursos (mesma regra de assertWithinLimit).
+  const subBlock = subscriptionBlockReason(plan);
   // Degradação segura: se a matriz ainda não foi configurada no banco (migração pendente),
   // mantém o comportamento anterior (recursos liberados) em vez de bloquear toda a operação.
   const matrixConfigured =
@@ -145,16 +198,19 @@ export async function loadWorkspaceFeatureContext(
     let enabled = false;
     let reason = "";
     if (!matrixConfigured) {
-      enabled = !suspended;
+      enabled = !suspended && !subBlock;
       reason = suspended
         ? "Empresa suspensa: recursos ficam bloqueados até a reativação."
-        : "Matriz de recursos ainda não configurada pelo administrador da plataforma.";
+        : subBlock || "Matriz de recursos ainda não configurada pelo administrador da plataforma.";
     } else if (!globallyActive) {
       enabled = false;
       reason = "Recurso desativado globalmente pelo administrador da plataforma.";
     } else if (suspended) {
       enabled = false;
       reason = "Empresa suspensa: recursos ficam bloqueados até a reativação.";
+    } else if (subBlock) {
+      enabled = false;
+      reason = subBlock;
     } else if (override === "revoked") {
       enabled = false;
       reason = "Recurso bloqueado manualmente pelo administrador da plataforma.";

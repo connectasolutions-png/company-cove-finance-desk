@@ -2,13 +2,15 @@ import React, { useState } from "react";
 import { Check, ChevronDown, Minus, ShieldCheck } from "lucide-react";
 import { OFFICIAL_PLANS } from "@/lib/plans";
 import {
-  COMPARISON_GROUPS,
+  buildComparisonGroups,
   planFeatureState,
   type PlanFeatureMatrix,
+  type PublicCatalogEntry,
 } from "@/lib/planComparison";
 
 interface PlanComparisonTableProps {
   matrix: PlanFeatureMatrix;
+  catalog?: PublicCatalogEntry[] | null;
 }
 
 function StateCell({ state }: { state: "included" | "blocked" | "admin_only" }) {
@@ -36,8 +38,9 @@ function StateCell({ state }: { state: "included" | "blocked" | "admin_only" }) 
   );
 }
 
-export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix }) => {
+export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix, catalog }) => {
   const [open, setOpen] = useState(false);
+  const groups = buildComparisonGroups(catalog ?? null);
 
   return (
     <div className="mt-10">
@@ -92,7 +95,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
                 </tr>
               </thead>
               <tbody>
-                {COMPARISON_GROUPS.map((group) => (
+                {groups.map((group) => (
                   <React.Fragment key={group.category}>
                     <tr className="cf-plan-group-row">
                       <th colSpan={OFFICIAL_PLANS.length + 1} scope="colgroup">
@@ -127,7 +130,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
 
           {/* Mobile: um bloco por categoria, sem rolagem horizontal */}
           <div className="md:hidden space-y-4">
-            {COMPARISON_GROUPS.map((group) => (
+            {groups.map((group) => (
               <section key={group.category} className="cf-card p-4">
                 <h4 className="font-display font-semibold text-sm mb-3">{group.category}</h4>
                 <div className="space-y-3">
