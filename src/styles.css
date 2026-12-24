@@ -1302,3 +1302,36 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   ETAPA 46.5 — Navegação lateral reorganizada
+   ============================================================ */
+.cf-nav-active {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -6px rgba(238, 82, 48, 0.55);
+}
+.cf-nav-active:hover {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+/* Barra de rolagem discreta dentro da sidebar */
+aside[aria-label="Navegação principal"] nav::-webkit-scrollbar,
+[role="dialog"] nav::-webkit-scrollbar {
+  width: 6px;
+}
+aside[aria-label="Navegação principal"] nav::-webkit-scrollbar-thumb,
+[role="dialog"] nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+aside[aria-label="Navegação principal"] nav,
+[role="dialog"] nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+/* Evita rolagem horizontal causada pela sidebar fixa em telas pequenas */
+html,
+body {
+  overflow-x: hidden;
+}

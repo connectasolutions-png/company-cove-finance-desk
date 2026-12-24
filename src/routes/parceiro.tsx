@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/FeatureGate";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "@/lib/router-compat";
 import { PageHeader } from "@/components/advanced/PageHeader";
 import { PartnerPortfolioPanel } from "@/components/partner/PartnerPortfolioPanel";
 import { PartnerBrandingPanel } from "@/components/partner/PartnerBrandingPanel";
@@ -21,7 +22,25 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 function PartnerPage() {
-  const [tab, setTab] = useState<TabKey>("portfolio");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const initialTab: TabKey = TABS.some((t) => t.key === tabParam)
+    ? (tabParam as TabKey)
+    : "portfolio";
+  const [tab, setTab] = useState<TabKey>(initialTab);
+
+  // Etapa 46.5 — permite abrir uma aba específica pela navegação lateral (/parceiro?tab=wallet).
+  useEffect(() => {
+    if (tabParam && TABS.some((t) => t.key === tabParam) && tabParam !== tab) {
+      setTab(tabParam as TabKey);
+    }
+  }, [tabParam, tab]);
+
+  const selectTab = (next: TabKey) => {
+    setTab(next);
+    setSearchParams({ tab: next }, { replace: true });
+  };
+
   const q = useQuery({
     queryKey: ["partner", "overview"],
     queryFn: () => partnerApi.overview(),
@@ -60,7 +79,7 @@ function PartnerPage() {
           <button
             key={t.key}
             type="button"
-            onClick={() => setTab(t.key)}
+            onClick={() => selectTab(t.key)}
             className={tab === t.key ? "cf-btn-primary px-3 py-1.5 text-xs" : "cf-btn-secondary px-3 py-1.5 text-xs"}
           >
             {t.label}
