@@ -366,9 +366,14 @@ async function handleInner(req: Request): Promise<Response> {
     if (err instanceof ResponseError) {
       return jsonResponse(req, { data: null, error: err.message }, err.status);
     }
+    // Etapa 47 — auditoria: API pública nunca devolve detalhe técnico/segredo em erro 500.
+    const { sanitizeErrorText } = await import("./health-utils");
     return jsonResponse(
       req,
-      { data: null, error: err instanceof Error ? err.message : "Erro interno na API." },
+      {
+        data: null,
+        error: sanitizeErrorText(err instanceof Error ? err.message : "Erro interno na API."),
+      },
       500,
     );
   }

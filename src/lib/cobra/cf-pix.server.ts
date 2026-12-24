@@ -701,11 +701,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (err instanceof ResponseError) {
       return jsonResponse(req, { data: null, error: err.message }, err.status);
     }
+    // Etapa 47 — auditoria: erro interno sanitizado (sem tokens, chaves ou stack).
+    const { sanitizeErrorText } = await import("./advanced/health-utils");
     return jsonResponse(
       req,
       {
         data: null,
-        error: err instanceof Error ? err.message : "Erro ao processar pagamento PIX.",
+        error: sanitizeErrorText(
+          err instanceof Error ? err.message : "Erro ao processar pagamento PIX.",
+        ),
       },
       500,
     );

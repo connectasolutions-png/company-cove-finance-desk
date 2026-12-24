@@ -27,6 +27,20 @@ export async function recordInboundWebhook(
   try {
     const eventId = String(input.eventId ?? "").slice(0, 160);
     const nowIso = new Date().toISOString();
+    // Etapa 47 — auditoria: payload de webhook é gravado sem campos sensíveis.
+    const safePayload = (() => {
+      try {
+        const raw = JSON.stringify(input.payload ?? {});
+        return JSON.parse(
+          raw.replace(
+            /("(?:access_token|refresh_token|token|secret|webhook_secret|password|senha|api_key|apikey|authorization|x-signature|openai_key|client_secret)"\s*:\s*")[^"]*(")/gi,
+            "$1[oculto]$2",
+          ),
+        ) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    })();
     const base = {
       workspace_id: input.workspaceId ?? null,
       provider: input.provider,
@@ -35,7 +49,7 @@ export async function recordInboundWebhook(
       status: input.status,
       signature_valid: input.signatureValid ?? null,
       last_error: sanitizeErrorText(input.error ?? "", 300),
-      payload: input.payload ?? {},
+      payload: safePayload,
       updated_at: nowIso,
       ...(input.status === "processed" ? { processed_at: nowIso } : {}),
     };

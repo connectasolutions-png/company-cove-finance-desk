@@ -244,9 +244,14 @@ export async function handleRequest(req: Request): Promise<Response> {
     });
     return jsonResponse(req, { data: { processed: true }, error: null });
   } catch (err) {
+    // Etapa 47 — auditoria: webhook nunca expõe detalhe técnico/segredo na resposta.
+    const { sanitizeErrorText } = await import("./advanced/health-utils");
     return jsonResponse(
       req,
-      { data: null, error: err instanceof Error ? err.message : "Erro ao processar webhook." },
+      {
+        data: null,
+        error: sanitizeErrorText(err instanceof Error ? err.message : "Erro ao processar webhook."),
+      },
       500,
     );
   }
