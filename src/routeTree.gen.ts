@@ -69,6 +69,7 @@ import { Route as ApiPublicCfCronCollectionRouteImport } from './routes/api.publ
 import { Route as ApiPublicCfPlanCheckoutRouteImport } from './routes/api.public.cf-plan-checkout'
 import { Route as ApiPublicCfPlansRouteImport } from './routes/api.public.cf-plans'
 import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
+import { Route as ApiPublicCfPromoRouteImport } from './routes/api.public.cf-promo'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
@@ -376,6 +377,11 @@ const ApiPublicCfPortalRoute = ApiPublicCfPortalRouteImport.update({
   path: '/api/public/cf-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCfPromoRoute = ApiPublicCfPromoRouteImport.update({
+  id: '/api/public/cf-promo',
+  path: '/api/public/cf-promo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
   id: '/api/public/cf-webhook-evo',
   path: '/api/public/cf-webhook-evo',
@@ -458,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
+  '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -523,6 +530,7 @@ export interface FileRoutesByTo {
   '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
+  '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -590,6 +598,7 @@ export interface FileRoutesById {
   '/api/public/cf-plan-checkout': typeof ApiPublicCfPlanCheckoutRoute
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
+  '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -658,6 +667,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plan-checkout'
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
+    | '/api/public/cf-promo'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
     | '/api/v1/$'
@@ -723,6 +733,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plan-checkout'
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
+    | '/api/public/cf-promo'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
     | '/api/v1/$'
@@ -789,6 +800,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plan-checkout'
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
+    | '/api/public/cf-promo'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
     | '/api/v1/$'
@@ -854,6 +866,7 @@ export interface RootRouteChildren {
   ApiPublicCfPlanCheckoutRoute: typeof ApiPublicCfPlanCheckoutRoute
   ApiPublicCfPlansRoute: typeof ApiPublicCfPlansRoute
   ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
+  ApiPublicCfPromoRoute: typeof ApiPublicCfPromoRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
   ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
@@ -1282,6 +1295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfPortalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cf-promo': {
+      id: '/api/public/cf-promo'
+      path: '/api/public/cf-promo'
+      fullPath: '/api/public/cf-promo'
+      preLoaderRoute: typeof ApiPublicCfPromoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-webhook-evo': {
       id: '/api/public/cf-webhook-evo'
       path: '/api/public/cf-webhook-evo'
@@ -1387,6 +1407,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCfPlanCheckoutRoute: ApiPublicCfPlanCheckoutRoute,
   ApiPublicCfPlansRoute: ApiPublicCfPlansRoute,
   ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
+  ApiPublicCfPromoRoute: ApiPublicCfPromoRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
   ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,

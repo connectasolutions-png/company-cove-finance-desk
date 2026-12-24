@@ -199,14 +199,14 @@ BEGIN
 END $$;
 
 -- 10. Permissões administrativas na matriz central (somente Administrador Geral)
-INSERT INTO public.cf_feature_catalog (feature_key, label, description, is_active, is_special, sort_order)
+INSERT INTO public.cf_feature_catalog (feature_key, category, label, description, is_active, is_special, sort_order)
 VALUES
-  ('adm_campaigns', 'Administrar campanhas', 'Criar, editar, ativar, pausar e encerrar campanhas promocionais globais.', true, true, 900),
-  ('adm_referral_rules', 'Administrar regras de indicação', 'Configurar modelos de recompensa e regras do programa de indicação.', true, true, 901),
-  ('adm_campaign_reports', 'Relatórios de campanhas', 'Visualizar relatórios de campanhas, descontos e indicações.', true, true, 902),
-  ('adm_referral_view', 'Visualizar indicações', 'Consultar indicações, atribuições e situação de cada conversão.', true, true, 903),
-  ('adm_rewards_view', 'Consultar recompensas', 'Consultar recompensas acumuladas, liberadas e revertidas.', true, true, 904),
-  ('adm_promo_notices', 'Gerenciar avisos promocionais', 'Configurar banners e avisos promocionais públicos e autenticados.', true, true, 905)
+  ('adm_campaigns', 'Administração', 'Administrar campanhas', 'Criar, editar, ativar, pausar e encerrar campanhas promocionais globais.', true, true, 900),
+  ('adm_referral_rules', 'Administração', 'Administrar regras de indicação', 'Configurar modelos de recompensa e regras do programa de indicação.', true, true, 901),
+  ('adm_campaign_reports', 'Administração', 'Relatórios de campanhas', 'Visualizar relatórios de campanhas, descontos e indicações.', true, true, 902),
+  ('adm_referral_view', 'Administração', 'Visualizar indicações', 'Consultar indicações, atribuições e situação de cada conversão.', true, true, 903),
+  ('adm_rewards_view', 'Administração', 'Consultar recompensas', 'Consultar recompensas acumuladas, liberadas e revertidas.', true, true, 904),
+  ('adm_promo_notices', 'Administração', 'Gerenciar avisos promocionais', 'Configurar banners e avisos promocionais públicos e autenticados.', true, true, 905)
 ON CONFLICT (feature_key) DO NOTHING;
 
 INSERT INTO public.cf_plan_features (plan_slug, feature_key, state)
@@ -217,3 +217,5 @@ CROSS JOIN (VALUES
   ('adm_referral_view'),('adm_rewards_view'),('adm_promo_notices')
 ) AS f(feature_key)
 ON CONFLICT DO NOTHING;
+
+-- reexecutar (corrigida a coluna category obrigatória em cf_feature_catalog)
