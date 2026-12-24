@@ -49,7 +49,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }).catch(() => ({ handled: false as const }));
     if (subResult.handled) {
       // Etapa 32 — assinatura inválida nunca pode responder 200 como se tivesse sido processada.
-      if (subResult.reason === "invalid_signature") {
+      if (subResult.reason === "invalid_signature" || subResult.reason === "missing_webhook_secret") {
         await recordInboundWebhook(admin, {
           provider: "mercadopago",
           eventId: dataId,
@@ -79,7 +79,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       xRequestId: req.headers.get("x-request-id"),
     }).catch(() => ({ handled: false as const }));
     if (purchaseResult.handled) {
-      if (purchaseResult.reason === "invalid_signature") {
+      if (purchaseResult.reason === "invalid_signature" || purchaseResult.reason === "missing_webhook_secret") {
         await recordInboundWebhook(admin, {
           provider: "mercadopago",
           eventId: dataId,
@@ -168,13 +168,34 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     // Reconsulta oficial GET /v1/payments/{id} + validação financeira + RPC FOR UPDATE
-    const synced = await verifyAndSyncChargePayment({
-      admin,
-      workspaceId: String(charge.workspace_id),
-      charge,
-      accessToken: creds.accessToken,
-      source: "webhook",
-    });
+    let synced: Awaited<ReturnType<typeof verifyAndSyncChargePayment>>;
+    try {
+      synced = await verifyAndSyncChargePayment({
+        admin,
+        workspaceId: String(charge.workspace_id),
+        charge,
+        accessToken: creds.accessToken,
+        source: "webhook",
+      });
+    } catch (verifyErr) {
+      // Etapa 44 — divergência de valor/moeda/recebedor/referência nunca confirma o pagamento.
+      // Registra como rejeitado e responde 200 para evitar tempestade de retentativas do MP.
+      const message = verifyErr instanceof Error ? verifyErr.message : "Falha na validação do pagamento.";
+      await recordInboundWebhook(admin, {
+        workspaceId: String(charge.workspace_id),
+        provider: "mercadopago",
+        eventId: dataId,
+        eventType: mpEventType,
+        status: "rejected",
+        signatureValid: true,
+        error: message,
+      });
+      return jsonResponse(
+        req,
+        { data: { processed: false, reason: "validation_failed", detail: message }, error: null },
+        200,
+      );
+    }
 
     // Dispara comprovante automático no WhatsApp de forma atômica (no máximo 1 vez por cobrança)
     if (synced.transitionedToPaid) {

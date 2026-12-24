@@ -129,14 +129,19 @@ export async function verifyAndSyncChargePayment(params: {
   if (currency !== "BRL") {
     throw new Error("Moeda do pagamento divergente (esperado BRL).");
   }
-  const collectorId = String(mpData.collector_id ?? "");
-  if (collectorId) {
+  // Etapa 44 — identidade do recebedor: o pagamento precisa ter sido recebido pela conta
+  // Mercado Pago da empresa (collector_id obrigatório e igual ao mp_user_id salvo).
+  const collectorId = String(mpData.collector_id ?? "").trim();
+  if (!collectorId) {
+    throw new Error("Pagamento sem identificação de recebedor (collector_id) no Mercado Pago.");
+  }
+  {
     const { data: mpCred } = await params.admin
       .from("cf_mp_credentials")
       .select("mp_user_id")
       .eq("workspace_id", params.workspaceId)
       .maybeSingle();
-    const expectedCollector = String(mpCred?.mp_user_id ?? "");
+    const expectedCollector = String(mpCred?.mp_user_id ?? "").trim();
     if (expectedCollector && collectorId !== expectedCollector) {
       throw new Error("Recebedor do pagamento divergente da conta Mercado Pago da empresa.");
     }

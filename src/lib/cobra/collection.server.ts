@@ -217,6 +217,22 @@ export async function processDueScheduledMessages(params: {
       continue;
     }
 
+    // Etapa 44 — reivindicação atômica (lease otimista): só o worker que conseguir
+    // incrementar `attempts` a partir do valor lido processa a mensagem. Impede
+    // envio duplicado quando cron e processamento manual rodam ao mesmo tempo.
+    const { data: claimedRows } = await admin
+      .from("cf_scheduled_messages")
+      .update({ attempts: attempts + 1, updated_at: nowIso })
+      .eq("id", item.id)
+      .eq("workspace_id", workspaceId)
+      .eq("status", "pending")
+      .eq("attempts", attempts)
+      .select("id");
+    if (!claimedRows || claimedRows.length === 0) {
+      skipped += 1;
+      continue;
+    }
+
     const { data: charge } = await admin
       .from("cf_charges")
       .select("*, cf_clients(id, name, phone_sanitized, email, whatsapp_opt_out, contact_consent)")
@@ -249,6 +265,8 @@ export async function processDueScheduledMessages(params: {
           .from("cf_scheduled_messages")
           .update({
             scheduled_for: guard.nextAllowedAt,
+            // Reagendamento por janela de horário não consome tentativa.
+            attempts,
             last_error: guard.reasons.join(" ").slice(0, 300),
             updated_at: nowIso,
           })

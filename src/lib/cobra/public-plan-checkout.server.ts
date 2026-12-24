@@ -62,7 +62,9 @@ export async function processPublicPurchaseWebhook(params: {
   const creds = await loadPlatformMercadoPagoCredentials(admin);
   if (!creds) return { handled: true, reason: "missing_credentials" };
 
-  if (creds.webhookSecret && !params.skipSignatureCheck) {
+  // Etapa 44 — assinatura HMAC obrigatória (mesma regra do webhook de cobranças).
+  if (!params.skipSignatureCheck) {
+    if (!creds.webhookSecret) return { handled: true, reason: "missing_webhook_secret" };
     const valid = await verifyMercadoPagoSignature({
       xSignature: params.xSignature,
       xRequestId: params.xRequestId,
@@ -91,19 +93,23 @@ export async function processPublicPurchaseWebhook(params: {
   const collectorId = String(mpData.collector_id ?? "");
 
   if (currency !== "BRL") return { handled: true, reason: "invalid_currency" };
-  if (externalRef && externalRef !== String(purchase.mp_external_reference ?? "")) {
+  // Etapa 44 — referência externa obrigatória e idêntica à registrada na compra.
+  const expectedRef = String(purchase.mp_external_reference ?? "");
+  if (expectedRef && externalRef !== expectedRef) {
     return { handled: true, reason: "reference_mismatch" };
   }
   if (mpAmountCents !== Number(purchase.amount_cents ?? 0)) {
     return { handled: true, reason: "amount_mismatch" };
   }
-  if (creds.sourceWorkspaceId && collectorId) {
+  // Etapa 44 — identidade do recebedor obrigatória (collector_id presente).
+  if (!collectorId) return { handled: true, reason: "collector_missing" };
+  if (creds.sourceWorkspaceId) {
     const { data: mpCred } = await admin
       .from("cf_mp_credentials")
       .select("mp_user_id")
       .eq("workspace_id", creds.sourceWorkspaceId)
       .maybeSingle();
-    const expectedCollector = String(mpCred?.mp_user_id ?? "");
+    const expectedCollector = String(mpCred?.mp_user_id ?? "").trim();
     if (expectedCollector && collectorId !== expectedCollector) {
       return { handled: true, reason: "collector_mismatch" };
     }

@@ -213,6 +213,20 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
+    // Etapa 44 — a instância informada no webhook precisa ser a instância configurada da empresa.
+    const payloadInstance = String(payload.instance ?? "").trim();
+    if (payloadInstance) {
+      const { data: evoCfg } = await admin
+        .from("cf_evolution_config")
+        .select("selected_instance")
+        .eq("workspace_id", workspace.id)
+        .maybeSingle();
+      const expectedInstance = String(evoCfg?.selected_instance ?? "").trim();
+      if (expectedInstance && payloadInstance !== expectedInstance) {
+        return jsonResponse(req, { data: { ignored: "instance_mismatch" }, error: null }, 200);
+      }
+    }
+
     // Etapa 36 — monitoramento de webhooks recebidos (Central de Saúde).
     const { recordInboundWebhook } = await import("./advanced/webhook-inbound.server");
     const evoEventId = String(
@@ -220,6 +234,18 @@ export async function handleRequest(req: Request): Promise<Response> {
         payload.id ??
         "",
     ).slice(0, 160);
+    // Etapa 44 — idempotência: evento já processado não gera nova resposta automática.
+    if (evoEventId) {
+      const { data: already } = await admin
+        .from("cf_webhook_inbound_events")
+        .select("status")
+        .eq("provider", "evolution")
+        .eq("event_id", evoEventId)
+        .maybeSingle();
+      if (already && (already.status === "processed" || already.status === "duplicate")) {
+        return jsonResponse(req, { data: { ignored: "duplicate_event" }, error: null }, 200);
+      }
+    }
     await recordInboundWebhook(admin, {
       workspaceId: String(workspace.id),
       provider: "evolution",
@@ -291,7 +317,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       admin.from("cf_ai_agent_config").select("*").eq("workspace_id", workspace.id).maybeSingle(),
       admin
         .from("cf_clients")
-        .select("id, name")
+        .select("id, name, whatsapp_opt_out, contact_consent")
         .eq("workspace_id", workspace.id)
         .eq("phone_sanitized", phoneSanitized)
         .maybeSingle(),
@@ -317,6 +343,50 @@ export async function handleRequest(req: Request): Promise<Response> {
     };
 
     const agent = agentRes.data;
+
+    // Etapa 44 — opt-out e consentimento (LGPD): "PARAR", "SAIR", "CANCELAR" ou "NÃO QUERO"
+    // registram o descadastro do contato e encerram o atendimento automático.
+    const optOutMatch = /^\s*(parar|sair|cancelar|descadastrar|nao quero|não quero|stop)\b/i.test(
+      incomingText,
+    );
+    if (optOutMatch) {
+      if (clientRes.data?.id) {
+        await admin
+          .from("cf_clients")
+          .update({
+            whatsapp_opt_out: true,
+            contact_consent: false,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", clientRes.data.id)
+          .eq("workspace_id", workspace.id);
+      }
+      await admin.from("cf_audit_logs").insert({
+        workspace_id: workspace.id,
+        action: "whatsapp.opt_out",
+        entity_type: "client",
+        entity_id: String(clientRes.data?.id ?? phoneSanitized),
+        metadata: { phone_sanitized: phoneSanitized, source: "inbound_webhook" },
+      });
+      await dispatchEvolutionMessage({
+        admin,
+        workspaceId: workspace.id,
+        phoneRaw: phoneSanitized,
+        message:
+          "Pronto! Você não receberá mais mensagens automáticas de cobrança por aqui. Se precisar de atendimento, é só chamar.",
+        eventType: "manual",
+        clientId: clientRes.data?.id ?? null,
+        maxRetries: 1,
+        allowOptOut: true,
+      }).catch(() => null);
+      return jsonResponse(req, { data: { processed: true, opt_out: true }, error: null }, 200);
+    }
+
+    // Etapa 44 — contato sem consentimento ou com opt-out não recebe resposta automática.
+    if (clientRes.data && (clientRes.data.whatsapp_opt_out === true || clientRes.data.contact_consent === false)) {
+      return jsonResponse(req, { data: { logged: true, ai_skipped: true, reason: "opt_out" }, error: null }, 200);
+    }
+
     if (
       wfRes.data?.is_active === false ||
       !isNodeEnabled("trigger-webhook") ||

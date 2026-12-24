@@ -102,6 +102,13 @@ export async function verifyMercadoPagoSignature(params: {
   const v1 = parts["v1"];
   if (!ts || !v1) return false;
 
+  // Etapa 44 — proteção contra replay: rejeita assinaturas antigas (mais de 30 min)
+  // ou com timestamp no futuro (mais de 5 min de tolerância de relógio).
+  const tsNum = Number(ts);
+  if (!Number.isFinite(tsNum) || tsNum <= 0) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec - tsNum > 1800 || tsNum - nowSec > 300) return false;
+
   const manifest = `id:${params.dataId};request-id:${params.xRequestId ?? ""};ts:${ts};`;
   const hmacKey = await crypto.subtle.importKey(
     "raw",

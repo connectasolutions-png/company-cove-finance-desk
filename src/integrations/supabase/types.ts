@@ -762,6 +762,7 @@ export type Database = {
           created_at: string
           environment: string
           id: string
+          mp_user_id: string
           pix_enabled: boolean
           public_key: string
           updated_at: string
@@ -777,6 +778,7 @@ export type Database = {
           created_at?: string
           environment?: string
           id?: string
+          mp_user_id?: string
           pix_enabled?: boolean
           public_key?: string
           updated_at?: string
@@ -791,6 +793,7 @@ export type Database = {
           created_at?: string
           environment?: string
           id?: string
+          mp_user_id?: string
           pix_enabled?: boolean
           public_key?: string
           updated_at?: string

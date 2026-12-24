@@ -51,15 +51,29 @@ export async function mpSignatureSelfTest(): Promise<ControlledTestResult> {
     dataId,
     webhookSecret: secret,
   });
-  const ok = valid && !tampered;
+  // Etapa 44 — replay: assinatura válida com timestamp antigo (2h) deve ser rejeitada.
+  const oldTs = String(Math.floor(Date.now() / 1000) - 7200);
+  const oldManifest = `id:${dataId};request-id:${requestId};ts:${oldTs};`;
+  const oldSig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(oldManifest));
+  const replayRejected = !(await verifyMercadoPagoSignature({
+    xSignature: `ts=${oldTs},v1=${hex(new Uint8Array(oldSig))}`,
+    xRequestId: requestId,
+    dataId,
+    webhookSecret: secret,
+  }));
+  const ok = valid && !tampered && replayRejected;
   return {
     test_key: "mp_signature_selftest",
     area: "Mercado Pago",
     status: ok ? "approved" : "reproved",
     detail: ok
-      ? "HMAC-SHA256 aceita assinatura válida e rejeita assinatura adulterada (teste local, sem chamada externa)."
+      ? "HMAC-SHA256 aceita assinatura válida, rejeita assinatura adulterada e bloqueia replay com timestamp antigo (teste local, sem chamada externa)."
       : "Falha no autoteste de assinatura HMAC do Mercado Pago.",
-    evidence: { valid_accepted: valid, tampered_rejected: !tampered },
+    evidence: {
+      valid_accepted: valid,
+      tampered_rejected: !tampered,
+      replay_rejected: replayRejected,
+    },
   };
 }
 

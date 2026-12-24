@@ -157,6 +157,8 @@ export async function dispatchEvolutionMessage(params: {
   qrCodeBase64?: string | null;
   qrCaption?: string | null;
   followUpText?: string | null;
+  /** Etapa 44 — permite enviar apenas a confirmação de descadastro (opt-out). */
+  allowOptOut?: boolean;
 }): Promise<{
   ok: boolean;
   status: "sent" | "failed" | "skipped_antiban";
@@ -220,6 +222,60 @@ export async function dispatchEvolutionMessage(params: {
   }
 
   const isBulk = Boolean(params.isBulk || params.eventType === "bulk");
+
+  // Etapa 44 — consentimento e opt-out (LGPD) aplicados no ponto único de envio:
+  // nenhuma mensagem automática sai para contato descadastrado ou sem consentimento.
+  if (!params.allowOptOut) {
+    let clientRow: { whatsapp_opt_out?: boolean | null; contact_consent?: boolean | null } | null = null;
+    if (params.clientId) {
+      const { data } = await params.admin
+        .from("cf_clients")
+        .select("whatsapp_opt_out, contact_consent")
+        .eq("id", params.clientId)
+        .eq("workspace_id", params.workspaceId)
+        .maybeSingle();
+      clientRow = data;
+    } else {
+      const { data } = await params.admin
+        .from("cf_clients")
+        .select("whatsapp_opt_out, contact_consent")
+        .eq("workspace_id", params.workspaceId)
+        .eq("phone_sanitized", phoneCheck.sanitized)
+        .maybeSingle();
+      clientRow = data;
+    }
+    if (clientRow && (clientRow.whatsapp_opt_out === true || clientRow.contact_consent === false)) {
+      const { data: logged } = await params.admin
+        .from("cf_messages")
+        .insert({
+          workspace_id: params.workspaceId,
+          client_id: params.clientId ?? null,
+          charge_id: params.chargeId ?? null,
+          direction: "outbound",
+          event_type: params.eventType,
+          message: params.message,
+          media_sent: false,
+          phone_sanitized: phoneCheck.sanitized,
+          instance_name: creds.selectedInstance,
+          status: "skipped_antiban",
+          antiban_reason: "Contato com opt-out ou sem consentimento (LGPD).",
+          delay_applied_ms: 0,
+          attempts: 0,
+        })
+        .select("id")
+        .single();
+      return {
+        ok: false,
+        status: "skipped_antiban",
+        messageId: logged?.id ?? null,
+        phoneSanitized: phoneCheck.sanitized,
+        attempts: 0,
+        antibanReason: "Contato com opt-out ou sem consentimento (LGPD).",
+        error: "Contato com opt-out ou sem consentimento (LGPD).",
+      };
+    }
+  }
+
   const usage = await getEvolutionQuotaUsage(params.admin, params.workspaceId);
 
   let alreadySentRecently = false;

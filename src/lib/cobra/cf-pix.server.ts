@@ -113,6 +113,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           webhook_secret_last4: webhookLast4,
           environment,
           pix_enabled: body.pix_enabled !== false,
+          // Etapa 44 — token novo invalida o recebedor conhecido até nova validação.
+          ...(rawToken.length > 0 ? { mp_user_id: "" } : {}),
           updated_by: auth.userId,
           updated_at: new Date().toISOString(),
         },
@@ -178,6 +180,15 @@ export async function handleRequest(req: Request): Promise<Response> {
       const userData = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
       if (!resp.ok) {
         return jsonResponse(req, { data: null, error: extractMercadoPagoError(userData) }, 400);
+      }
+
+      // Etapa 44 — persiste o ID da conta recebedora para validar collector_id nos pagamentos.
+      const mpUserId = String(userData.id ?? "").trim();
+      if (mpUserId) {
+        await admin
+          .from("cf_mp_credentials")
+          .update({ mp_user_id: mpUserId, updated_at: new Date().toISOString() })
+          .eq("workspace_id", auth.workspaceId);
       }
 
       return jsonResponse(req, {
@@ -363,6 +374,16 @@ export async function handleRequest(req: Request): Promise<Response> {
         return jsonResponse(req, { data: null, error: extractMercadoPagoError(mpData) }, 400);
       }
 
+      // Etapa 44 — registra o recebedor (collector_id) quando ainda não conhecido.
+      const createdCollector = String(mpData.collector_id ?? "").trim();
+      if (createdCollector) {
+        await admin
+          .from("cf_mp_credentials")
+          .update({ mp_user_id: createdCollector })
+          .eq("workspace_id", auth.workspaceId)
+          .eq("mp_user_id", "");
+      }
+
       const txData = ((mpData.point_of_interaction as Record<string, unknown> | undefined)
         ?.transaction_data ?? {}) as Record<string, unknown>;
       const qrCode = String(txData.qr_code ?? "").trim();
@@ -536,6 +557,143 @@ export async function handleRequest(req: Request): Promise<Response> {
         );
       }
       return jsonResponse(req, { data: result, error: null });
+    }
+
+    // =========================================================================
+    // POST ?action=refund — estorno total/parcial no Mercado Pago (idempotente)
+    // =========================================================================
+    if (req.method === "POST" && action === "refund") {
+      assertAdminRole(auth);
+      {
+        const { assertCan, loadMemberAccess } = await import("./access.server");
+        assertCan(
+          await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role),
+          "charges",
+          "edit",
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const chargeId = String(body.charge_id ?? "").trim();
+      const { data: charge } = await admin
+        .from("cf_charges")
+        .select("*, cf_clients(id, name, phone_sanitized)")
+        .eq("id", chargeId)
+        .eq("workspace_id", auth.workspaceId)
+        .maybeSingle();
+      if (!charge) return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+      if (String(charge.status ?? "") !== "paid") {
+        return jsonResponse(
+          req,
+          { data: null, error: "Somente cobranças pagas podem ser estornadas." },
+          400,
+        );
+      }
+      const mpPaymentId = String(charge.mp_payment_id ?? "").trim();
+      if (!mpPaymentId) {
+        return jsonResponse(
+          req,
+          { data: null, error: "Cobrança sem pagamento Mercado Pago vinculado." },
+          400,
+        );
+      }
+      const creds = await loadMercadoPagoCredentials(admin, auth.workspaceId);
+      if (!creds) {
+        return jsonResponse(req, { data: null, error: "Credenciais Mercado Pago não configuradas." }, 400);
+      }
+      const paidCents = Number(charge.paid_amount_cents ?? charge.amount_cents ?? 0);
+      const requestedCents =
+        body.amount_cents !== undefined ? Math.round(Number(body.amount_cents)) : paidCents;
+      if (!Number.isFinite(requestedCents) || requestedCents <= 0 || requestedCents > paidCents) {
+        return jsonResponse(
+          req,
+          { data: null, error: "Valor de estorno inválido (deve ser maior que zero e até o valor pago)." },
+          400,
+        );
+      }
+      const idempotencyKey = `refund_${charge.id}_${requestedCents}`;
+      const { data: existingRefund } = await admin
+        .from("cf_mp_refunds")
+        .select("id, status, mp_refund_id")
+        .eq("workspace_id", auth.workspaceId)
+        .eq("idempotency_key", idempotencyKey)
+        .maybeSingle();
+      if (existingRefund && existingRefund.status === "approved") {
+        return jsonResponse(req, {
+          data: { refunded: true, idempotent: true, mp_refund_id: existingRefund.mp_refund_id },
+          error: null,
+        });
+      }
+      const { data: refundRow } = await admin
+        .from("cf_mp_refunds")
+        .insert({
+          workspace_id: auth.workspaceId,
+          charge_id: charge.id,
+          mp_payment_id: mpPaymentId,
+          amount_cents: requestedCents,
+          status: "pending",
+          idempotency_key: idempotencyKey,
+          requested_by: auth.userId,
+        })
+        .select("id")
+        .single();
+
+      const mpResp = await fetch(
+        `https://api.mercadopago.com/v1/payments/${encodeURIComponent(mpPaymentId)}/refunds`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${creds.accessToken}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify({ amount: Number((requestedCents / 100).toFixed(2)) }),
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      const mpData = (await mpResp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!mpResp.ok) {
+        const message = extractMercadoPagoError(mpData);
+        if (refundRow?.id) {
+          await admin
+            .from("cf_mp_refunds")
+            .update({ status: "rejected", error_detail: message.slice(0, 300), updated_at: new Date().toISOString() })
+            .eq("id", refundRow.id);
+        }
+        return jsonResponse(req, { data: null, error: message }, 400);
+      }
+      const mpRefundId = String(mpData.id ?? "");
+      if (refundRow?.id) {
+        await admin
+          .from("cf_mp_refunds")
+          .update({ status: "approved", mp_refund_id: mpRefundId, updated_at: new Date().toISOString() })
+          .eq("id", refundRow.id);
+      }
+      // Reconsulta oficial para sincronizar o status da cobrança (nunca confia só na resposta do estorno).
+      const synced = await verifyAndSyncChargePayment({
+        admin,
+        workspaceId: auth.workspaceId,
+        charge: charge as Record<string, unknown>,
+        accessToken: creds.accessToken,
+        source: "refund",
+      }).catch(() => null);
+      await admin.from("cf_audit_logs").insert({
+        workspace_id: auth.workspaceId,
+        actor_user_id: auth.userId,
+        action: "mercadopago.refund_requested",
+        entity_type: "charge",
+        entity_id: String(charge.id),
+        metadata: { amount_cents: requestedCents, mp_refund_id: mpRefundId },
+      });
+      return jsonResponse(req, {
+        data: {
+          refunded: true,
+          mp_refund_id: mpRefundId,
+          amount_cents: requestedCents,
+          charge_status: synced?.updatedCharge?.status ?? charge.status,
+        },
+        error: null,
+      });
     }
 
     return jsonResponse(req, { data: null, error: "Ação PIX inválida." }, 400);
