@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/public/PublicShell";
 import { BLOG_CATEGORIES, BLOG_POSTS, formatPostDate } from "@/lib/seo-blog";
-import { breadcrumbJsonLd, buildSeoHead, organizationJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, buildSeoHead, itemListJsonLd, organizationJsonLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/blog/")({
   head: () =>
@@ -17,6 +17,11 @@ export const Route = createFileRoute("/blog/")({
           { name: "Início", path: "/" },
           { name: "Blog", path: "/blog" },
         ]),
+        itemListJsonLd(
+          [...BLOG_POSTS]
+            .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+            .map((post) => ({ name: post.title, path: `/blog/${post.slug}` })),
+        ),
       ],
     }),
   component: BlogIndexPage,

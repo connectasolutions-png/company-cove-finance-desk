@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { X } from "lucide-react";
 import { isReducedMotion, MOTION_DURATION, MOTION_EASE, q } from "../utils/motionConfig";
@@ -32,7 +32,8 @@ export const Modal: React.FC<ModalProps> = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  useLayoutEffect(() => {
+  // Etapa 42 — useEffect (em vez de useLayoutEffect) evita aviso de SSR no servidor.
+  useEffect(() => {
     if (!open) return;
     if (isReducedMotion()) return;
     const ctx = gsap.context(() => {

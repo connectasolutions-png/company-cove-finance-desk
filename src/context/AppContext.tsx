@@ -54,15 +54,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    // Etapa 42 — SSR: não acessa localStorage durante a renderização no servidor.
+    if (typeof window === "undefined") return false;
     try {
-      return localStorage.getItem("cf_sidebar_collapsed") === "1";
+      return window.localStorage.getItem("cf_sidebar_collapsed") === "1";
     } catch {
       return false;
     }
   });
   const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === "undefined") return "light";
     try {
-      const saved = localStorage.getItem("cf_theme");
+      const saved = window.localStorage.getItem("cf_theme");
       if (saved === "dark" || saved === "light") return saved;
     } catch {
       // ignore
@@ -204,6 +207,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
+    // Etapa 42 — no servidor não há sessão nem storage: evita tocar no Supabase durante o SSR.
+    if (typeof window === "undefined") return;
     let mounted = true;
     (async () => {
       try {

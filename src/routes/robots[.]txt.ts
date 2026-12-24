@@ -34,6 +34,8 @@ const DISALLOW = [
   "/sugestoes",
   "/parceiro",
   "/convite-parceiro",
+  "/solicitacoes-portal",
+  "/atividades",
   "/api/",
 ];
 
@@ -48,6 +50,7 @@ function renderRobots(origin: string): string {
     "Allow: /blog",
     "Allow: /privacidade",
     "Allow: /termos",
+    "Allow: /contato",
     "Allow: /guia.html",
     "",
     "# Áreas privadas e autenticadas — nunca indexar",

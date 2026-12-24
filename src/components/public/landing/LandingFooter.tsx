@@ -113,9 +113,9 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
                 </Link>
               </li>
               <li>
-                <a href={`mailto:${SUPPORT_EMAIL}?subject=Suporte%20Connect%20Finance`} className="hover:underline">
+                <Link to="/contato" className="hover:underline">
                   Contato e suporte
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

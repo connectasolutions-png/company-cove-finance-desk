@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { SOLUTIONS } from "@/lib/seo-solutions";
-import { breadcrumbJsonLd, buildSeoHead, organizationJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, buildSeoHead, itemListJsonLd, organizationJsonLd } from "@/lib/seo";
 import { trackEvent } from "@/lib/analytics";
 
 export const Route = createFileRoute("/solucoes/")({
@@ -19,6 +19,12 @@ export const Route = createFileRoute("/solucoes/")({
           { name: "Início", path: "/" },
           { name: "Soluções", path: "/solucoes" },
         ]),
+        itemListJsonLd(
+          SOLUTIONS.map((solution) => ({
+            name: solution.name,
+            path: `/solucoes/${solution.slug}`,
+          })),
+        ),
       ],
     }),
   component: SolutionsIndexPage,

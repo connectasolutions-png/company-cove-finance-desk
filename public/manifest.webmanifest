@@ -1,14 +1,16 @@
 {
-  "name": "Connect Finance 2.0",
+  "name": "Connect Finance — Gestão financeira, cobranças PIX e automação",
   "short_name": "Connect Finance",
-  "description": "Gestão de cobranças PIX, clientes, financeiro, CRM, agenda e régua automática.",
+  "description": "Sistema de cobrança PIX, gestão financeira, automação no WhatsApp, portal do cliente, contratos recorrentes e inteligência financeira com IA.",
   "lang": "pt-BR",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0b0f14",
   "theme_color": "#0b0f14",
+  "categories": ["business", "finance", "productivity"],
   "icons": [
     {
       "src": "/favicon.svg",

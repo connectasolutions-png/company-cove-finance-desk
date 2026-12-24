@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { SECURITY_ITEMS } from "./landingData";
 
@@ -69,9 +70,16 @@ export const LandingTrust: React.FC = () => {
         </div>
 
         <p className="text-xs mt-4" style={{ color: "var(--ink-3)" }}>
-          Documentos legais: a Política de Privacidade e os Termos de Uso ainda não estão publicados
-          como páginas próprias nesta versão. Solicite os documentos atualizados pelo e-mail de
-          suporte antes de contratar.
+          Documentos legais publicados:{" "}
+          <Link to="/privacidade" className="font-semibold hover:underline" style={{ color: "var(--accent)" }}>
+            Política de Privacidade
+          </Link>{" "}
+          e{" "}
+          <Link to="/termos" className="font-semibold hover:underline" style={{ color: "var(--accent)" }}>
+            Termos de Uso
+          </Link>
+          . Os textos são modelos estruturais e devem ser revisados por profissional jurídico antes da
+          publicação definitiva.
         </p>
       </div>
     </section>

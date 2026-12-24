@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  ClientOnly,
   useLocation,
   Link,
   createRootRouteWithContext,
@@ -10,7 +9,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { AppProvider, useApp } from "@/context/AppContext";
 import { Layout } from "@/components/Layout";
@@ -19,7 +18,41 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { isPrivatePath } from "@/lib/seo";
 
+/** Etapa 42 — rotas de conteúdo público que devem ser renderizadas no servidor (SSR). */
+function isPublicContentPath(pathname: string): boolean {
+  return (
+    pathname === "/solucoes" ||
+    pathname.startsWith("/solucoes/") ||
+    pathname === "/blog" ||
+    pathname.startsWith("/blog/") ||
+    pathname === "/privacidade" ||
+    pathname === "/termos" ||
+    pathname === "/contato"
+  );
+}
+
+/** Etapa 42 — garante meta robots noindex em páginas que não devem ser indexadas. */
+function useNoIndexMeta(active: boolean) {
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const selector = 'meta[name="robots"][data-cf-private="true"]';
+    const existing = document.head.querySelector(selector);
+    if (active) {
+      if (!existing) {
+        const meta = document.createElement("meta");
+        meta.setAttribute("name", "robots");
+        meta.setAttribute("content", "noindex, nofollow");
+        meta.setAttribute("data-cf-private", "true");
+        document.head.appendChild(meta);
+      }
+    } else if (existing) {
+      existing.remove();
+    }
+  }, [active]);
+}
+
 function NotFoundComponent() {
+  useNoIndexMeta(true);
   return (
     <div
       className="flex min-h-screen items-center justify-center px-4"
@@ -130,6 +163,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/favicon.svg" },
+      { rel: "preconnect", href: "https://054b8bb7.sslip.io", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Urbanist:wght@400;500;600;700&display=swap",
@@ -172,17 +206,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <ClientOnly
-        fallback={
-          <div className="min-h-screen flex items-center justify-center">
-            Carregando Connect Finance 2.0...
-          </div>
-        }
-      >
-        <AppProvider>
-          <AccessGate />
-        </AppProvider>
-      </ClientOnly>
+      <AppProvider>
+        <AccessGate />
+      </AppProvider>
     </QueryClientProvider>
   );
 }
@@ -190,37 +216,49 @@ function RootComponent() {
 function AccessGate() {
   const { loadingAuth, authenticated } = useApp();
   const { pathname } = useLocation();
-  // Fase 13 — áreas privadas nunca devem ser indexadas por mecanismos de busca.
+  // Etapa 42 — detecta sessão salva no navegador para não exibir a página pública
+  // a usuários já autenticados enquanto a sessão é restaurada.
+  const [hasStoredSession, setHasStoredSession] = useState(false);
+
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    const selector = 'meta[name="robots"][data-cf-private="true"]';
-    const existing = document.head.querySelector(selector);
-    if (isPrivatePath(pathname)) {
-      if (!existing) {
-        const meta = document.createElement("meta");
-        meta.setAttribute("name", "robots");
-        meta.setAttribute("content", "noindex, nofollow");
-        meta.setAttribute("data-cf-private", "true");
-        document.head.appendChild(meta);
-      }
-    } else if (existing) {
-      existing.remove();
+    if (typeof window === "undefined") return;
+    try {
+      const keys = Object.keys(window.localStorage);
+      setHasStoredSession(keys.some((k) => k.startsWith("sb-") && k.endsWith("-auth-token")));
+    } catch {
+      setHasStoredSession(false);
     }
-  }, [pathname]);
+  }, []);
+
+  // Fase 13 — áreas privadas nunca devem ser indexadas por mecanismos de busca.
+  useNoIndexMeta(isPrivatePath(pathname));
+
   if (pathname === "/reset-password") return <Outlet />;
   if (pathname.startsWith("/portal/")) return <Outlet />;
   // Fase 13 — páginas públicas de SEO (soluções e blog) acessíveis sem login.
   // Etapa 30 — documentos jurídicos públicos (Política de Privacidade e Termos de Uso).
-  if (
-    pathname === "/solucoes" ||
-    pathname.startsWith("/solucoes/") ||
-    pathname === "/blog" ||
-    pathname.startsWith("/blog/") ||
-    pathname === "/privacidade" ||
-    pathname === "/termos"
-  ) {
-    return <Outlet />;
+  // Etapa 42 — renderizadas no servidor para indexação e compartilhamento.
+  if (isPublicContentPath(pathname)) return <Outlet />;
+
+  // Etapa 42 — página inicial pública: renderiza a landing no SSR (conteúdo indexável).
+  if (pathname === "/") {
+    if (loadingAuth && hasStoredSession) {
+      return (
+        <div className="min-h-screen flex items-center justify-center">
+          Carregando seu ambiente...
+        </div>
+      );
+    }
+    if (authenticated) {
+      return (
+        <Layout>
+          <Outlet />
+        </Layout>
+      );
+    }
+    return <LoginPage />;
   }
+
   if (loadingAuth)
     return (
       <div className="min-h-screen flex items-center justify-center">

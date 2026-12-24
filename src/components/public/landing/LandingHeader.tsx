@@ -20,6 +20,12 @@ const SECTION_LINKS = [
   { href: "#contato", label: "Contato" },
 ];
 
+/** Etapa 42 — links institucionais indexáveis no cabeçalho público. */
+const INSTITUTIONAL_LINKS = [
+  { to: "/solucoes", label: "Soluções" },
+  { to: "/blog", label: "Blog" },
+] as const;
+
 export const LandingHeader: React.FC<LandingHeaderProps> = ({
   brand,
   brandName,
@@ -75,9 +81,11 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
               {item.label}
             </a>
           ))}
-          <Link to="/solucoes" className="cf-landing-navlink">
-            Soluções
-          </Link>
+          {INSTITUTIONAL_LINKS.map((item) => (
+            <Link key={item.to} to={item.to} className="cf-landing-navlink">
+              {item.label}
+            </Link>
+          ))}
           {SECTION_LINKS.slice(2).map((item) => (
             <a key={item.href} href={item.href} className="cf-landing-navlink">
               {item.label}
@@ -126,9 +134,11 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
                 {item.label}
               </a>
             ))}
-            <Link to="/solucoes" onClick={closeMenu} className="cf-landing-mobile-link">
-              Soluções
-            </Link>
+            {INSTITUTIONAL_LINKS.map((item) => (
+              <Link key={item.to} to={item.to} onClick={closeMenu} className="cf-landing-mobile-link">
+                {item.label}
+              </Link>
+            ))}
             {SECTION_LINKS.slice(2).map((item) => (
               <a key={item.href} href={item.href} onClick={closeMenu} className="cf-landing-mobile-link">
                 {item.label}

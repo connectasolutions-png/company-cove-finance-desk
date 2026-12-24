@@ -15,6 +15,7 @@ import { LandingTrust } from "./LandingTrust";
 import { LandingFaq, LandingFinalCta } from "./LandingFaq";
 import { LandingFooter } from "./LandingFooter";
 import { LandingAuthCard, type AuthMode } from "./LandingAuthCard";
+import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
 
 export const LandingPage: React.FC = () => {
   const { enterDemoMode } = useApp();
@@ -124,6 +125,7 @@ export const LandingPage: React.FC = () => {
         onClose={() => setPurchasePlan(null)}
         onProceedToSignup={(pending) => handleProceedToSignup(pending)}
       />
+      <AnalyticsConsent />
     </div>
   );
 };

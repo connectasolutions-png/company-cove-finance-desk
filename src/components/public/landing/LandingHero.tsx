@@ -57,6 +57,18 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignup, onDemo }) =>
         </div>
 
         <div className="lg:col-span-6 min-w-0">
+          <figure className="mb-4">
+            <img
+              src="https://054b8bb7.sslip.io/uploads/og_brand_3a65be215f.png"
+              alt="Connect Finance — sistema de cobrança PIX, gestão financeira e automação"
+              width={1200}
+              height={630}
+              loading="eager"
+              decoding="async"
+              className="w-full h-auto rounded-2xl border"
+              style={{ borderColor: "var(--line-2)", boxShadow: "var(--shadow-md)" }}
+            />
+          </figure>
           <div className="cf-landing-mockup" role="img" aria-label="Ilustração do dashboard financeiro do Connect Finance com dados fictícios de demonstração">
             <div className="cf-public-screen-bar">
               <span />

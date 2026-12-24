@@ -11,18 +11,35 @@ export const SITE_DEFAULT_DESCRIPTION =
 export const SITE_LOCALE = "pt_BR";
 export const SITE_TWITTER = "@connectfinance";
 export const SITE_THEME_COLOR = "#0b0f14";
+export const SITE_CONTACT_EMAIL = "suporteconnectasolutions@gmail.com";
+
+/**
+ * Etapa 42 — domínio público oficial usado como fallback quando VITE_SITE_URL /
+ * PUBLIC_APP_URL não estão definidos, evitando canonical e Open Graph relativos.
+ */
+export const DEFAULT_SITE_URL = "https://connectafinance.sysconnecta.com.br";
+
+/** Etapa 42 — imagem institucional de compartilhamento (Open Graph / Twitter). */
+export const DEFAULT_OG_IMAGE = "https://054b8bb7.sslip.io/uploads/og_brand_3a65be215f.png";
 
 /**
  * URL pública canônica configurável por ambiente (sem credenciais fictícias).
  * Etapa 29 — ordem: VITE_SITE_URL (navegador e servidor) → PUBLIC_APP_URL (servidor) → SITE_URL.
+ * Etapa 42 — fallback para o domínio oficial publicado.
  */
 export function getSiteUrl(): string {
   const raw =
     (typeof import.meta !== "undefined" && (import.meta.env?.["VITE_SITE_URL"] as string | undefined)) ||
     (typeof process !== "undefined" ? process.env?.["PUBLIC_APP_URL"] : undefined) ||
     (typeof process !== "undefined" ? process.env?.["SITE_URL"] : undefined) ||
-    "";
+    DEFAULT_SITE_URL;
   return raw.replace(/\/+$/, "");
+}
+
+/** Resolve URLs absolutas (CDN) sem prefixar o domínio do site. */
+export function resolveAssetUrl(value: string, base?: string): string {
+  if (/^https?:\/\//i.test(value)) return value;
+  return absoluteUrl(value, base);
 }
 
 export function absoluteUrl(path: string, base?: string): string {
@@ -80,11 +97,15 @@ export function buildSeoHead(input: SeoInput): SeoHead {
     { name: "twitter:description", content: input.description },
   ];
   if (input.keywords?.length) meta.push({ name: "keywords", content: input.keywords.join(", ") });
-  if (input.image) {
-    meta.push({ property: "og:image", content: absoluteUrl(input.image) });
-    meta.push({ property: "og:image:alt", content: input.imageAlt ?? fullTitle });
-    meta.push({ name: "twitter:image", content: absoluteUrl(input.image) });
-  }
+  // Etapa 42 — toda página pública recebe imagem de compartilhamento (própria ou institucional).
+  const imageUrl = resolveAssetUrl(input.image ?? DEFAULT_OG_IMAGE);
+  const imageAlt = input.imageAlt ?? `${SITE_NAME} — ${SITE_TAGLINE}`;
+  meta.push({ property: "og:image", content: imageUrl });
+  meta.push({ property: "og:image:alt", content: imageAlt });
+  meta.push({ property: "og:image:width", content: "1200" });
+  meta.push({ property: "og:image:height", content: "630" });
+  meta.push({ name: "twitter:image", content: imageUrl });
+  meta.push({ name: "twitter:image:alt", content: imageAlt });
   if (input.type === "article") {
     if (input.publishedTime) meta.push({ property: "article:published_time", content: input.publishedTime });
     if (input.modifiedTime) meta.push({ property: "article:modified_time", content: input.modifiedTime });
@@ -111,7 +132,15 @@ export function organizationJsonLd(base?: string): Record<string, unknown> {
     name: SITE_NAME,
     url: root || "/",
     logo: absoluteUrl("/favicon.svg", base),
+    image: DEFAULT_OG_IMAGE,
     description: SITE_DEFAULT_DESCRIPTION,
+    email: SITE_CONTACT_EMAIL,
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: SITE_CONTACT_EMAIL,
+      availableLanguage: ["pt-BR"],
+    },
     sameAs: [] as string[],
   };
 }
@@ -124,11 +153,24 @@ export function websiteJsonLd(base?: string): Record<string, unknown> {
     name: SITE_NAME,
     url: root || "/",
     inLanguage: "pt-BR",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${root || ""}/blog?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
+    description: SITE_DEFAULT_DESCRIPTION,
+  };
+}
+
+/** Etapa 42 — lista estruturada de páginas públicas (soluções, artigos, categorias). */
+export function itemListJsonLd(
+  items: Array<{ name: string; path: string }>,
+  base?: string,
+): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      url: absoluteUrl(item.path, base),
+    })),
   };
 }
 
@@ -197,7 +239,12 @@ export function articleJsonLd(input: {
     datePublished: input.datePublished,
     dateModified: input.dateModified ?? input.datePublished,
     author: { "@type": "Person", name: input.author },
-    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: absoluteUrl("/favicon.svg", input.base) } },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      logo: { "@type": "ImageObject", url: absoluteUrl("/favicon.svg", input.base) },
+    },
+    image: [DEFAULT_OG_IMAGE],
     articleSection: input.section,
     inLanguage: "pt-BR",
     mainEntityOfPage: absoluteUrl(input.path, input.base),

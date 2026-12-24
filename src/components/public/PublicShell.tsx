@@ -6,6 +6,7 @@ import { SOLUTIONS } from "@/lib/seo-solutions";
 import { BLOG_CATEGORIES } from "@/lib/seo-blog";
 import { trackEvent } from "@/lib/analytics";
 import { usePublicBrand } from "@/hooks/usePublicBrand";
+import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
 
 interface PublicShellProps {
   children: React.ReactNode;
@@ -17,6 +18,7 @@ const NAV: Array<{ to: string; hash?: string; label: string }> = [
   { to: "/", label: "Início" },
   { to: "/solucoes", label: "Soluções" },
   { to: "/blog", label: "Blog" },
+  { to: "/contato", label: "Contato" },
   { to: "/", hash: "planos", label: "Planos" },
 ];
 
@@ -154,6 +156,11 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
                   Termos de Uso
                 </Link>
               </li>
+              <li>
+                <Link to="/contato" className="hover:underline">
+                  Contato
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
@@ -161,6 +168,7 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
           © {new Date().getFullYear()} {brandName}. Preços e limites dos planos podem ser consultados na página inicial.
         </p>
       </footer>
+      <AnalyticsConsent />
     </div>
   );
 };

@@ -52,10 +52,12 @@ import {
 import { formatCurrencyBRL, formatDateBR, formatDateTimeBR } from "../utils/validators";
 import {
   buildSeoHead,
+  faqJsonLd,
   organizationJsonLd,
   softwareApplicationJsonLd,
   websiteJsonLd,
 } from "@/lib/seo";
+import { FAQ_ITEMS } from "@/components/public/landing/landingData";
 
 const PERIOD_OPTIONS: Array<{ key: DashboardPeriod; label: string }> = [
   { key: "7d", label: "7 dias" },
@@ -697,7 +699,12 @@ export const Route = createFileRoute("/")({
         "controle de inadimplência",
         "portal do cliente",
       ],
-      jsonLd: [organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd()],
+      jsonLd: [
+        organizationJsonLd(),
+        websiteJsonLd(),
+        softwareApplicationJsonLd(),
+        faqJsonLd(FAQ_ITEMS),
+      ],
     }),
   component: DashboardPage,
 });

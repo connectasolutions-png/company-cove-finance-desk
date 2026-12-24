@@ -31,7 +31,37 @@ export interface AnalyticsEvent {
 
 const STORAGE_KEY = "cf_analytics_events_v1";
 const SESSION_KEY = "cf_analytics_session_v1";
+const CONSENT_KEY = "cf_analytics_consent_v1";
 const MAX_EVENTS = 300;
+
+/**
+ * Etapa 42 — consentimento de analytics.
+ * A medição local (sem dados pessoais) é sempre anônima; o envio para um endpoint
+ * externo (VITE_ANALYTICS_ENDPOINT) só acontece com consentimento explícito.
+ */
+export type AnalyticsConsent = "granted" | "denied" | "unknown";
+
+export function getAnalyticsConsent(): AnalyticsConsent {
+  const storage = safeStorage();
+  if (!storage) return "unknown";
+  try {
+    const value = storage.getItem(CONSENT_KEY);
+    if (value === "granted" || value === "denied") return value;
+  } catch {
+    // storage indisponível
+  }
+  return "unknown";
+}
+
+export function setAnalyticsConsent(value: "granted" | "denied"): void {
+  const storage = safeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(CONSENT_KEY, value);
+  } catch {
+    // storage indisponível
+  }
+}
 
 function safeStorage(): Storage | null {
   if (typeof window === "undefined") return null;
@@ -116,7 +146,8 @@ export function trackEvent(name: AnalyticsEventName, meta?: AnalyticsEvent["meta
 
   const endpoint =
     (import.meta.env?.["VITE_ANALYTICS_ENDPOINT"] as string | undefined) ?? "";
-  if (endpoint) {
+  // Etapa 42 — envio externo apenas com consentimento explícito do visitante.
+  if (endpoint && getAnalyticsConsent() === "granted") {
     try {
       const body = JSON.stringify(event);
       if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
