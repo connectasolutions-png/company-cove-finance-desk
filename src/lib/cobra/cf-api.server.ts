@@ -141,6 +141,29 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     // =========================================================================
+    // Etapa 46 — permissão individual de leitura (perfil do funcionário).
+    // O frontend não é autorização: toda leitura também passa por assertCan.
+    // =========================================================================
+    const RESOURCE_MODULES: Record<string, string> = {
+      dashboard: "dashboard",
+      clients: "clients",
+      charges: "charges",
+      transactions: "finance",
+      leads: "clients",
+      appointments: "clients",
+      messages: "ai",
+      knowledge: "ai",
+      "ai-config": "ai",
+      workflow: "ai",
+    };
+    const moduleKey = RESOURCE_MODULES[resource];
+    if (moduleKey && req.method === "GET") {
+      const { assertCan, loadMemberAccess } = await import("./access.server");
+      const access = await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role);
+      assertCan(access, moduleKey as Parameters<typeof assertCan>[1], "view");
+    }
+
+    // =========================================================================
     // DASHBOARD SUMMARY
     // =========================================================================
     if (resource === "dashboard" && req.method === "GET") {

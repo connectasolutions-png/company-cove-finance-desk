@@ -55,7 +55,7 @@ export async function requireAuthContext(req: Request): Promise<{
 
   const { data: membership, error } = await admin
     .from("cf_workspace_members")
-    .select("workspace_id, role, display_name, status")
+    .select("workspace_id, role, display_name, status, job_role")
     .eq("user_id", userId)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -113,13 +113,21 @@ export async function requireAuthContext(req: Request): Promise<{
     }
   }
 
+  // Etapa 46 — perfil funcional restrito (financeiro, cobrança, atendimento, leitura) nunca
+  // herda privilégio administrativo do papel legado: ações de administrador exigem
+  // job_role proprietário/administrador (ou papel legado owner/admin sem job_role definido).
+  const jobRole = String((membership as Record<string, unknown>)["job_role"] ?? "").trim();
+  const legacyRole = membership.role as "owner" | "admin" | "operator";
+  const restrictedJobRole =
+    jobRole.length > 0 && !["proprietario", "administrador"].includes(jobRole);
+
   return {
     admin,
     auth: {
       userId,
       email,
       workspaceId: membership.workspace_id,
-      role: membership.role as "owner" | "admin" | "operator",
+      role: restrictedJobRole ? "operator" : legacyRole,
       displayName: membership.display_name || email.split("@")[0] || "Usuário",
     },
   };

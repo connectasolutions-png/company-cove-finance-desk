@@ -442,6 +442,27 @@ export interface ValidationPayload {
   runs: Array<{ id: string; overall_status: ValidationStatus; executed_at: string }>;
 }
 
+// Etapa 46 — Testes funcionais completos
+export interface FunctionalTestItem {
+  module: string;
+  scenario: string;
+  expected: string;
+  found: string;
+  evidence: Record<string, unknown>;
+  status: ValidationStatus;
+  fix: string;
+}
+export interface FunctionalPayload {
+  generated_at: string;
+  run_id: string | null;
+  executed_at: string | null;
+  overall: ValidationStatus;
+  summary: { total: number; counts: Record<ValidationStatus, number> };
+  items: FunctionalTestItem[];
+  probe: Record<string, unknown>;
+  history: Array<{ id: string; overall_status: ValidationStatus; executed_at: string }>;
+}
+
 // Etapa 40 — Diagnóstico da versão publicada
 export type DiagnosticsCheckStatus = "ok" | "attention" | "blocked" | "external";
 export interface DiagnosticsCheck {
@@ -574,6 +595,11 @@ export const centralApi = {
   }) => adminRequest<ValidationPayload>("central-validation-recipient", { method: "POST", body }),
   sendControlledTest: (body: { workspace_id: string; phone: string }) =>
     adminRequest<ValidationPayload>("central-validation-send", { method: "POST", body }),
+
+  // Etapa 46 — Testes funcionais completos
+  functionalTests: () => adminRequest<FunctionalPayload>("central-functional"),
+  runFunctionalTests: () =>
+    adminRequest<FunctionalPayload>("central-functional-run", { method: "POST", body: {} }),
 
   // Etapa 40 — Diagnóstico da versão publicada (somente leitura)
   diagnostics: () => adminRequest<DiagnosticsPayload>("central-diagnostics"),

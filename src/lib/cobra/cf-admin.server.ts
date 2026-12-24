@@ -343,6 +343,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminSeo } = await import("./advanced/admin-seo.server");
       return await handleAdminSeo(admin, req);
     }
+    // Etapa 46 — Testes funcionais completos (somente administrador global).
+    if (action.startsWith("central-functional")) {
+      const { handleAdminFunctional } = await import("./advanced/functional-tests.server");
+      return await handleAdminFunctional(admin, req, url, userId);
+    }
     // Etapa 39 — Validação de produção e testes controlados.
     if (action.startsWith("central-validation")) {
       const { handleAdminValidation } = await import("./advanced/admin-validation.server");
