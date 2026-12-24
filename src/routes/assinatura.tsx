@@ -6,6 +6,7 @@ import { subscriptionApi } from "@/services/subscription";
 import { OFFICIAL_PLANS, formatPlanLimit, requestPlanCheckout } from "@/lib/plans";
 import { formatCurrencyBRL } from "@/utils/validators";
 import { useApp } from "@/context/AppContext";
+import { PromoNoticeBanner } from "@/components/engagement/PromoNoticeBanner";
 
 export const Route = createFileRoute("/assinatura")({
   head: () => ({
@@ -124,6 +125,9 @@ function SubscriptionPage() {
           </Link>
         </div>
       </div>
+
+      {/* Etapa 49 — aviso promocional configurado para a página de planos/assinatura */}
+      <PromoNoticeBanner page="plans" />
 
       {summary.isLoading && <p className="text-sm text-muted-foreground">Carregando assinatura...</p>}
       {summary.error && (

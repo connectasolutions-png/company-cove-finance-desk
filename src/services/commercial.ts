@@ -66,6 +66,54 @@ export interface ReferralRow {
   fraud_reason: string;
   converted_at: string | null;
   created_at: string;
+  lifecycle_status?: string;
+  referred_plan_slug?: string;
+  approved_at?: string | null;
+  reward_released_at?: string | null;
+}
+
+export interface ReferralProgramInfo {
+  enabled: boolean;
+  client_area_enabled: boolean;
+  reward_model: string;
+  reward_percent: number;
+  reward_fixed_cents: number;
+  reward_duration_days: number;
+  reward_validity_days: number;
+  reward_max_discount_pct: number;
+  progressive_tiers: Array<{ referrals: number; percent: number }>;
+  referred_discount_type: string;
+  referred_discount_value: number;
+  referred_plan_slugs: string[];
+  referred_valid_until: string | null;
+  referred_auto_apply: boolean;
+  referred_promo_code: string;
+}
+
+export interface ReferralRewardRow {
+  id: string;
+  referral_id: string | null;
+  kind: string;
+  percent: number;
+  amount_cents: number;
+  duration_days: number;
+  status: string;
+  note: string;
+  expires_at: string | null;
+  applied_at: string | null;
+  created_at: string;
+}
+
+export interface PromoNoticeRow {
+  id: string;
+  title: string;
+  body: string;
+  image_url: string;
+  accent_color: string;
+  button_label: string;
+  button_url: string;
+  pages: string[];
+  referral_program: boolean;
 }
 
 export interface ReferralBenefitRow {
@@ -141,6 +189,8 @@ export interface CommercialOverview {
   referral_active: boolean;
   referrals: ReferralRow[];
   referral_stats: { total: number; converted: number; conversion_pct: number; blocked: number };
+  program?: ReferralProgramInfo;
+  rewards?: ReferralRewardRow[];
   benefits: ReferralBenefitRow[];
   branding: BrandingRow | null;
   domains: DomainRow[];
@@ -152,6 +202,7 @@ export interface CommercialOverview {
 
 export const commercialApi = {
   overview: () => request<CommercialOverview>(),
+  promoNotices: () => request<{ notices: PromoNoticeRow[] }>({ query: { section: "promo-notices" } }),
   ensureReferralCode: (is_active?: boolean) =>
     request<{ code: string }>({
       method: "POST",

@@ -2,11 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useState } from "react";
 import { PageHeader } from "@/components/advanced/PageHeader";
 import { ReferralPanel } from "@/components/commercial/ReferralPanel";
+import { ReferralProgramPanel } from "@/components/commercial/ReferralProgramPanel";
 import { BrandingPanel } from "@/components/commercial/BrandingPanel";
 import { SubscriptionHistoryPanel } from "@/components/commercial/SubscriptionHistoryPanel";
 
 const TABS = [
-  { key: "referral", label: "Programa de indicação" },
+  { key: "referral", label: "Indique e Ganhe" },
+  { key: "referral-legacy", label: "Programa de indicação" },
   { key: "branding", label: "White label e domínio" },
   { key: "subscription", label: "Assinatura e compras" },
 ] as const;
@@ -37,7 +39,8 @@ function CommercialPage() {
         ))}
       </div>
 
-      {tab === "referral" ? <ReferralPanel /> : null}
+      {tab === "referral" ? <ReferralProgramPanel /> : null}
+      {tab === "referral-legacy" ? <ReferralPanel /> : null}
       {tab === "branding" ? <BrandingPanel /> : null}
       {tab === "subscription" ? <SubscriptionHistoryPanel /> : null}
     </div>

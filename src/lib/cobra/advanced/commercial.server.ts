@@ -3,6 +3,7 @@ import { assertCan } from "../access.server";
 import { loadWorkspacePlanLimits } from "../plan-limits.server";
 import { ResponseError } from "../supabase.server";
 import { loadCommercialSettings, logSubscriptionEvent, normalizeCode } from "../commercial.server";
+import { loadReferralSettings } from "./campaigns.server";
 import type { AdvCtx } from "./context";
 
 function randomCode(prefix: string): string {
@@ -98,13 +99,13 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
 
   if (req.method === "GET" && section === "overview") {
     assertCan(ctx.access, "finance", "view");
-    const [settings, codeRes, referralsRes, benefitsRes, brandingRes, domainsRes, eventsRes, purchasesRes, warnings] =
+    const [settings, codeRes, referralsRes, benefitsRes, brandingRes, domainsRes, eventsRes, purchasesRes, warnings, program, rewardsRes] =
       await Promise.all([
         loadCommercialSettings(admin),
         admin.from("cf_referral_codes").select("code, is_active, created_at").eq("workspace_id", workspaceId).maybeSingle(),
         admin
           .from("cf_referrals")
-          .select("id, referral_code, referred_email, status, fraud_flag, fraud_reason, converted_at, created_at")
+          .select("id, referral_code, referred_email, status, fraud_flag, fraud_reason, converted_at, created_at, lifecycle_status, referred_plan_slug, approved_at, reward_released_at")
           .eq("referrer_workspace_id", workspaceId)
           .order("created_at", { ascending: false })
           .limit(100),
@@ -133,6 +134,13 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
           .order("created_at", { ascending: false })
           .limit(60),
         loadUsageWarnings(admin, workspaceId),
+        loadReferralSettings(admin),
+        admin
+          .from("cf_referral_rewards")
+          .select("id, referral_id, kind, percent, amount_cents, duration_days, status, note, expires_at, applied_at, created_at")
+          .eq("workspace_id", workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(100),
       ]);
 
     const referrals = referralsRes.data ?? [];
@@ -152,6 +160,8 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
           conversion_pct: referrals.length ? Math.round((converted / referrals.length) * 100) : 0,
           blocked: referrals.filter((r) => r.fraud_flag).length,
         },
+        program,
+        rewards: rewardsRes.data ?? [],
         benefits: benefitsRes.data ?? [],
         branding: brandingRes.data ?? null,
         domains: domainsRes.data ?? [],
@@ -162,6 +172,26 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
       },
       error: null,
     });
+  }
+
+  // Etapa 49 — avisos promocionais exibidos na área autenticada (público autenticado/ambos).
+  if (req.method === "GET" && section === "promo-notices") {
+    const { data } = await admin
+      .from("cf_promo_notices")
+      .select("id, title, body, image_url, accent_color, button_label, button_url, audience, pages, campaign_id, referral_program, is_active, starts_at, ends_at")
+      .eq("is_active", true)
+      .in("audience", ["authenticated", "both"])
+      .order("created_at", { ascending: false })
+      .limit(20);
+    const nowMs = Date.now();
+    const notices = ((data ?? []) as Array<Record<string, unknown>>).filter((n) => {
+      const start = n["starts_at"] ? new Date(String(n["starts_at"])).getTime() : null;
+      const end = n["ends_at"] ? new Date(String(n["ends_at"])).getTime() : null;
+      if (start !== null && Number.isFinite(start) && nowMs < start) return false;
+      if (end !== null && Number.isFinite(end) && nowMs > end) return false;
+      return true;
+    });
+    return jsonResponse(req, { data: { notices }, error: null });
   }
 
   if (req.method === "POST" && section === "referral-code") {

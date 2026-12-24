@@ -16,10 +16,15 @@ import { LandingFaq, LandingFinalCta } from "./LandingFaq";
 import { LandingFooter } from "./LandingFooter";
 import { LandingAuthCard, type AuthMode } from "./LandingAuthCard";
 import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
+import { usePublicPromo } from "@/hooks/usePublicPromo";
+import { captureReferralCodeFromUrl } from "@/services/promo";
+import { PromoBanner } from "./PromoBanner";
+import { LandingReferralSection } from "./LandingReferralSection";
 
 export const LandingPage: React.FC = () => {
   const { enterDemoMode } = useApp();
   const brand = usePublicBrand();
+  const promo = usePublicPromo();
   const brandName = brand?.commercial_name || "Connect Finance";
   const brandInitials =
     brandName
@@ -35,6 +40,8 @@ export const LandingPage: React.FC = () => {
 
   useEffect(() => {
     trackEvent("page_view");
+    // Etapa 49 — preserva o código de indicação recebido pelo link (?ref=CODIGO).
+    captureReferralCodeFromUrl();
   }, []);
 
   const scrollToAccess = (mode: AuthMode) => {
@@ -75,11 +82,13 @@ export const LandingPage: React.FC = () => {
 
       <main>
         <LandingHero onSignup={() => scrollToAccess("signup")} onDemo={enterDemoMode} />
+        <PromoBanner banners={promo.banners} planPromos={promo.plan_promos} placement="home" />
         <LandingBenefits />
         <LandingFeatures />
         <LandingPortal />
         <LandingIntegrations />
         <LandingPartners />
+        <LandingReferralSection promo={promo} onSignup={() => scrollToAccess("signup")} />
         <LandingPlans onPurchase={(slug) => setPurchasePlan(slug)} />
         <LandingTrust />
         <LandingFaq />

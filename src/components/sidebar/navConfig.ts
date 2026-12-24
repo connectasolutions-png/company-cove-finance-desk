@@ -379,6 +379,13 @@ export const NAV_GROUPS: NavGroup[] = [
         adminSection: "partners",
       },
       {
+        id: "admin-campaigns",
+        label: "Campanhas e indicações",
+        to: "/administracao?section=campaigns",
+        icon: Gift,
+        adminSection: "campaigns",
+      },
+      {
         id: "admin-finance",
         label: "Financeiro da plataforma",
         to: "/administracao?section=finance",

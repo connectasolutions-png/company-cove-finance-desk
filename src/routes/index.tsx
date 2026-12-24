@@ -27,6 +27,7 @@ import { AnimatedCounter } from "../components/EditorialMotion";
 import { DonutChart, MiniBarChart, MiniLineChart, ProgressBar } from "../components/DashboardCharts";
 import { DashboardIntelStrip } from "../components/intelligence/DashboardIntelStrip";
 import { OnboardingChecklistCard } from "../components/engagement/OnboardingWizard";
+import { PromoNoticeBanner } from "../components/engagement/PromoNoticeBanner";
 import type { Charge, Client, FinancialTransaction, Lead, MessageLog } from "../types";
 import { isChargeOverdue } from "../utils/finance";
 import {
@@ -367,6 +368,9 @@ const DashboardPage: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* Etapa 49 — avisos promocionais configurados pelo Administrador Geral */}
+      <PromoNoticeBanner page="dashboard" />
 
       {/* Etapa 35 — Checklist de implantação (dados reais) + assistente de configuração */}
       <OnboardingChecklistCard />

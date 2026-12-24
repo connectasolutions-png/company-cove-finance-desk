@@ -74,7 +74,7 @@ export async function buildNotifications(
   const today = new Date().toISOString().slice(0, 10);
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
 
-  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes] =
+  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes, referralsRes, rewardsRes] =
     await Promise.all([
       admin
         .from("cf_charges")
@@ -126,6 +126,20 @@ export async function buildNotifications(
         .select("paused, reason, paused_at")
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
+      // Etapa 49 — indicações e recompensas do programa de indicação da empresa.
+      admin
+        .from("cf_referrals")
+        .select("id, referred_email, lifecycle_status, status, referred_plan_slug, created_at, approved_at, reward_released_at, review_note")
+        .eq("referrer_workspace_id", workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      admin
+        .from("cf_referral_rewards")
+        .select("id, kind, percent, amount_cents, status, expires_at, created_at")
+        .eq("workspace_id", workspaceId)
+        .in("status", ["pending", "available"])
+        .order("created_at", { ascending: false })
+        .limit(30),
     ]);
 
   const items: WorkspaceNotification[] = [];
@@ -235,6 +249,99 @@ export async function buildNotifications(
       entity_type: "automation",
       entity_id: workspaceId,
     });
+  }
+
+  // Etapa 49 — notificações do programa de indicação (nova indicação, aprovação, recusa, recompensa).
+  for (const raw of (referralsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const lc = String(raw["lifecycle_status"] ?? "");
+    const email = String(raw["referred_email"] ?? "");
+    const plan = String(raw["referred_plan_slug"] ?? "");
+    if (lc === "approved" || lc === "reward_released") {
+      items.push({
+        key: `referral-approved:${id}`,
+        category: "subscription",
+        title: "Indicação aprovada",
+        body: `A empresa indicada${email ? ` (${email})` : ""}${plan ? ` contratou o plano ${plan}` : ""} e o pagamento foi confirmado.`,
+        link: "/comercial",
+        created_at: String(raw["approved_at"] ?? raw["created_at"] ?? new Date().toISOString()),
+        severity: "good",
+        entity_type: "referral",
+        entity_id: id,
+      });
+    } else if (lc === "rejected" || lc === "cancelled" || lc === "refunded") {
+      items.push({
+        key: `referral-${lc}:${id}`,
+        category: "subscription",
+        title: lc === "refunded" ? "Indicação estornada" : lc === "cancelled" ? "Indicação cancelada" : "Indicação recusada",
+        body: `${email || "A indicação"} não gerou recompensa${raw["review_note"] ? `: ${String(raw["review_note"])}` : "."}`,
+        link: "/comercial",
+        created_at: String(raw["created_at"] ?? new Date().toISOString()),
+        severity: "warn",
+        entity_type: "referral",
+        entity_id: id,
+      });
+    } else if (lc === "purchase_pending" || lc === "awaiting_confirmation") {
+      items.push({
+        key: `referral-pending:${id}`,
+        category: "subscription",
+        title: "Indicação aguardando contratação",
+        body: `${email || "Um convidado"} iniciou o checkout${plan ? ` do plano ${plan}` : ""}. A recompensa será liberada após a confirmação do pagamento.`,
+        link: "/comercial",
+        created_at: String(raw["created_at"] ?? new Date().toISOString()),
+        severity: "info",
+        entity_type: "referral",
+        entity_id: id,
+      });
+    } else if (lc === "visitor_identified" || lc === "signup_started") {
+      items.push({
+        key: `referral-new:${id}`,
+        category: "subscription",
+        title: "Nova indicação registrada",
+        body: `${email || "Uma nova empresa"} acessou seu link de indicação.`,
+        link: "/comercial",
+        created_at: String(raw["created_at"] ?? new Date().toISOString()),
+        severity: "info",
+        entity_type: "referral",
+        entity_id: id,
+      });
+    }
+  }
+
+  for (const raw of (rewardsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const status = String(raw["status"] ?? "");
+    const expiresIn = daysUntil(raw["expires_at"] ? String(raw["expires_at"]) : null);
+    const valueLabel =
+      Number(raw["amount_cents"] ?? 0) > 0
+        ? brl(Number(raw["amount_cents"] ?? 0))
+        : `${Number(raw["percent"] ?? 0)}%`;
+    if (status === "available") {
+      items.push({
+        key: `reward-available:${id}`,
+        category: "subscription",
+        title: "Recompensa liberada",
+        body: `Você recebeu uma recompensa de ${valueLabel} por indicação aprovada.`,
+        link: "/comercial",
+        created_at: String(raw["created_at"] ?? new Date().toISOString()),
+        severity: "good",
+        entity_type: "referral_reward",
+        entity_id: id,
+      });
+    }
+    if (status === "available" && expiresIn !== null && expiresIn <= 7) {
+      items.push({
+        key: `reward-expiring:${id}:${String(raw["expires_at"] ?? "")}`,
+        category: "subscription",
+        title: expiresIn < 0 ? "Recompensa vencida" : `Recompensa vence em ${expiresIn} dia${expiresIn === 1 ? "" : "s"}`,
+        body: `Sua recompensa de ${valueLabel} por indicação está próxima do vencimento.`,
+        link: "/comercial",
+        created_at: new Date().toISOString(),
+        severity: expiresIn < 0 ? "bad" : "warn",
+        entity_type: "referral_reward",
+        entity_id: id,
+      });
+    }
   }
 
   const sub = asRecord(subRes.data);

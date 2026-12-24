@@ -34,6 +34,7 @@ import { AdminFunctionalTestsPanel } from "@/components/admin/AdminFunctionalTes
 import { AdminDiagnosticsPanel } from "@/components/admin/AdminDiagnosticsPanel";
 import { AdminBackupPanel } from "@/components/admin/AdminBackupPanel";
 import { AdminAiUsagePanel } from "@/components/admin/AdminAiUsagePanel";
+import { AdminCampaignsPanel } from "@/components/admin/AdminCampaignsPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -44,6 +45,7 @@ const sections = [
   ["payments", "Pagamentos das assinaturas", CreditCard],
   ["finance", "Financeiro da plataforma", Gauge],
   ["commercial", "Comercial, indicações e cupons", Gift],
+  ["campaigns", "Campanhas, Descontos e Indicações", Gift],
   ["partners", "Parceiros e revendedores", Building2],
   ["whitelabel", "White label e domínios", Building2],
   ["usage", "Utilização dos limites", Gauge],
@@ -161,6 +163,8 @@ function AdminPage() {
         <AdminSupportPanel />
       ) : current === "commercial" ? (
         <AdminCommercialPanel />
+      ) : current === "campaigns" ? (
+        <AdminCampaignsPanel />
       ) : current === "health" ? (
         <AdminHealthPanel />
       ) : current === "backup" ? (

@@ -18,6 +18,8 @@ import {
   type PlanFeatureMatrix,
   type PublicCatalogEntry,
 } from "@/lib/planComparison";
+import type { PublicPlanPromo } from "@/services/promo";
+import { formatCurrencyBRL } from "@/utils/validators";
 
 interface PlanCardProps {
   plan: OfficialPlan;
@@ -25,6 +27,7 @@ interface PlanCardProps {
   catalog?: PublicCatalogEntry[] | null;
   highlight: boolean;
   onPurchase: (slug: string) => void;
+  promo?: PublicPlanPromo | null;
 }
 
 function limitLabel(value: number | null): string {
@@ -37,6 +40,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({
   catalog,
   highlight,
   onPurchase,
+  promo = null,
 }) => {
   const { included, conditional } = planHighlightsFor(matrix, plan.slug);
   const blocked = planBlockedSummary(matrix, plan.slug, 4, catalog);
@@ -84,10 +88,36 @@ export const PlanCard: React.FC<PlanCardProps> = ({
       </div>
 
       <div className="mt-3">
-        <p className="text-3xl font-bold whitespace-nowrap font-mono-num leading-none">{plan.priceLabel}</p>
+        {promo && promo.discount_cents > 0 ? (
+          <>
+            <span
+              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full mb-1.5"
+              style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
+            >
+              <Sparkles className="size-3" /> Oferta especial · {promo.label}
+            </span>
+            <p className="text-xs line-through font-mono-num" style={{ color: "var(--ink-3)" }}>
+              {formatCurrencyBRL(promo.original_cents)}
+            </p>
+            <p className="text-3xl font-bold whitespace-nowrap font-mono-num leading-none">
+              {formatCurrencyBRL(promo.final_cents)}
+            </p>
+            <p className="text-xs mt-1" style={{ color: "var(--good)" }}>
+              Economia de {formatCurrencyBRL(promo.discount_cents)} ({promo.saved_pct}% OFF)
+            </p>
+          </>
+        ) : (
+          <p className="text-3xl font-bold whitespace-nowrap font-mono-num leading-none">{plan.priceLabel}</p>
+        )}
         <p className="text-sm mt-1.5" style={{ color: "var(--ink-2)" }}>
           {plan.periodLabel}
         </p>
+        {promo && promo.discount_cents > 0 ? (
+          <p className="text-[11px] mt-1" style={{ color: "var(--ink-3)" }}>
+            {promo.promo_text || `Campanha ${promo.campaign_name}`}
+            {promo.ends_at ? ` · válida até ${new Date(promo.ends_at).toLocaleDateString("pt-BR")}` : ""}
+          </p>
+        ) : null}
       </div>
 
       <p className="text-xs mt-3 leading-relaxed" style={{ color: "var(--ink-2)" }}>

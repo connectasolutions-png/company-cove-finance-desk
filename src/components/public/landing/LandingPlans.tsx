@@ -6,6 +6,8 @@ import { usePlanFeatureMatrix } from "@/hooks/usePlanFeatureMatrix";
 import { SUPPORT_EMAIL } from "./landingData";
 import { PlanCard } from "./PlanCard";
 import { PlanComparisonTable } from "./PlanComparisonTable";
+import { usePublicPromo } from "@/hooks/usePublicPromo";
+import { PromoBanner } from "./PromoBanner";
 
 interface LandingPlansProps {
   onPurchase: (slug: string) => void;
@@ -38,6 +40,8 @@ const TRANSPARENCY_ITEMS = [
 
 export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
   const { matrix, catalog } = usePlanFeatureMatrix();
+  const promo = usePublicPromo();
+  const promoByPlan = new Map(promo.plan_promos.map((p) => [p.plan_slug, p]));
 
   const handlePurchase = (slug: string) => {
     trackEvent("checkout_started", { plan: slug, source: "landing" });
@@ -61,6 +65,21 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
           </p>
         </div>
 
+        <PromoBanner banners={promo.banners} planPromos={promo.plan_promos} placement="plans" />
+
+        {promo.referral.enabled ? (
+          <div
+            className="mb-6 rounded-xl border px-4 py-3 text-sm flex flex-wrap items-center gap-2"
+            style={{ borderColor: "var(--line)", backgroundColor: "var(--accent-soft)" }}
+          >
+            <Sparkles className="size-4 shrink-0" style={{ color: "var(--accent)" }} />
+            <span>
+              Você foi indicado! Aproveite uma condição especial para começar a usar o Connect Finance
+              {promo.referral.discount_label ? ` — ${promo.referral.discount_label}` : ""}.
+            </span>
+          </div>
+        ) : null}
+
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 items-stretch">
           {OFFICIAL_PLANS.map((plan) => (
             <PlanCard
@@ -70,6 +89,7 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
               catalog={catalog}
               highlight={plan.slug === HIGHLIGHT_SLUG}
               onPurchase={handlePurchase}
+              promo={promoByPlan.get(plan.slug) ?? null}
             />
           ))}
         </div>

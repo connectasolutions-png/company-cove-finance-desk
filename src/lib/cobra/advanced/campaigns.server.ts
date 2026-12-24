@@ -295,6 +295,9 @@ export async function loadPublicPromo(
       const end = n["ends_at"] ? new Date(String(n["ends_at"])).getTime() : null;
       if (start !== null && Number.isFinite(start) && now.getTime() < start) return false;
       if (end !== null && Number.isFinite(end) && now.getTime() > end) return false;
+      // Avisos públicos nunca incluem conteúdo restrito à área autenticada.
+      const audience = String(n["audience"] ?? "public");
+      if (audience !== "public" && audience !== "both") return false;
       return true;
     })
     .map((n) => ({
@@ -532,6 +535,18 @@ export async function registerReferralAttribution(
     });
     return { ok: false, reason: fraud.reason };
   }
+  // Limite de indicações por campanha configurado pelo Administrador Geral.
+  const settings = await loadReferralSettings(admin);
+  if (settings.max_referrals_per_campaign > 0) {
+    const { count } = await admin
+      .from("cf_referrals")
+      .select("id", { count: "exact", head: true })
+      .eq("referrer_workspace_id", referrerWorkspaceId)
+      .in("lifecycle_status", ["approved", "reward_released", "purchase_pending", "awaiting_confirmation"]);
+    if ((count ?? 0) >= settings.max_referrals_per_campaign) {
+      return { ok: false, reason: "Limite de indicações por campanha atingido para este indicador." };
+    }
+  }
   const { data: inserted, error } = await admin
     .from("cf_referrals")
     .insert({
@@ -551,6 +566,17 @@ export async function registerReferralAttribution(
     .select("id")
     .single();
   if (error || !inserted) return { ok: false, reason: "Não foi possível registrar a indicação." };
+  // Contabiliza a utilização do benefício de indicação para o limite configurado.
+  if ((params.discountCents ?? 0) > 0) {
+    await admin
+      .from("cf_referral_program_settings")
+      .update({
+        referred_used_count: settings.referred_used_count + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", "default")
+      .then(() => null, () => null);
+  }
   return { ok: true, referralId: String(inserted.id) };
 }
 

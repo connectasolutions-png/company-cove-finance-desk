@@ -2,10 +2,11 @@ import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { CheckCircle2, Clock, Copy, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { Modal } from "./Modal";
-import { publicCheckoutApi, type PublicCheckoutResult } from "@/services/publicCheckout";
+import { publicCheckoutApi, type PublicCheckoutResult, type BenefitPreviewResult } from "@/services/publicCheckout";
 import { getOfficialPlan, formatPlanLimit } from "@/lib/plans";
 import { formatCurrencyBRL } from "@/utils/validators";
 import { trackEvent } from "@/lib/analytics";
+import { readStoredReferralCode } from "@/services/promo";
 
 export interface PendingPurchase {
   purchase_id: string;
@@ -84,6 +85,8 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
     discount_cents: number;
   } | null>(null);
   const [checkingPartner, setCheckingPartner] = useState(false);
+  const [benefit, setBenefit] = useState<BenefitPreviewResult | null>(null);
+  const [checkingBenefit, setCheckingBenefit] = useState(false);
   const [checkout, setCheckout] = useState<PublicCheckoutResult | null>(null);
   const [qrImage, setQrImage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -104,8 +107,39 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
       setOfferCode("");
       setPartnerInfo(null);
       setCheckingPartner(false);
+      setBenefit(null);
+      setCheckingBenefit(false);
     }
   }, [open]);
+
+  // Etapa 49 — pré-visualização do benefício (campanha, indicação ou cupom) sempre calculada no servidor.
+  useEffect(() => {
+    if (!open || !plan || plan.billingType === "trial") {
+      setBenefit(null);
+      return;
+    }
+    let cancelled = false;
+    setCheckingBenefit(true);
+    publicCheckoutApi
+      .benefitPreview({
+        planSlug: plan.slug,
+        referralCode: referralCode.trim() || undefined,
+        couponCode: couponInfo?.code,
+        email: email.trim() || undefined,
+      })
+      .then((res) => {
+        if (!cancelled) setBenefit(res);
+      })
+      .catch(() => {
+        if (!cancelled) setBenefit(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingBenefit(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, plan, referralCode, couponInfo?.code, email]);
 
   // Etapa 37 — valida no servidor a oferta/parceiro do link e exibe apenas o preço autorizado.
   useEffect(() => {
@@ -149,6 +183,10 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("ref") ?? params.get("indicacao") ?? "";
     if (ref) setReferralCode(ref.toUpperCase().slice(0, 32));
+    else {
+      const stored = readStoredReferralCode();
+      if (stored) setReferralCode(stored);
+    }
     // Etapa 19 — link de parceiro/oferta. Apenas captura o código; preço, parceiro e
     // comissão são sempre validados no servidor (nunca aceitos do navegador).
     const partner = params.get("parceiro") ?? params.get("partner") ?? "";
@@ -424,6 +462,37 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
               </p>
             )}
 
+            {checkingBenefit && (
+              <p className="text-xs flex items-center gap-1.5 text-muted-foreground">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculando o melhor benefício disponível...
+              </p>
+            )}
+            {!checkingBenefit && benefit && benefit.discount_cents > 0 && (
+              <div
+                className="rounded-lg border px-3 py-2 text-xs space-y-0.5"
+                style={{ borderColor: "var(--line)", backgroundColor: "var(--accent-soft)" }}
+              >
+                <p className="font-semibold">Benefício aplicado: {benefit.benefit_label}</p>
+                <p>
+                  Preço oficial {formatCurrencyBRL(benefit.original_amount_cents)} · desconto{" "}
+                  {formatCurrencyBRL(benefit.discount_cents)} · total{" "}
+                  <strong>{formatCurrencyBRL(benefit.final_amount_cents)}</strong>
+                </p>
+                {benefit.notes.length > 0 ? (
+                  <ul className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                    {benefit.notes.map((n, i) => (
+                      <li key={i}>• {n}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            )}
+            {!checkingBenefit && benefit && benefit.discount_cents === 0 && benefit.notes.length > 0 && (
+              <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                {benefit.notes.join(" ")}
+              </p>
+            )}
+
             <p className="text-xs flex items-center gap-1.5 text-muted-foreground">
               <ShieldCheck className="w-3.5 h-3.5" /> Pagamento processado pelo Mercado Pago. A conta
               da sua empresa é criada logo após a confirmação.
@@ -442,9 +511,11 @@ export const PublicPlanPurchaseModal: React.FC<Props> = ({
               <button type="submit" className="cf-btn-primary px-4 py-2 text-sm">
                 {plan.billingType === "trial"
                   ? "Iniciar teste gratuito"
-                  : couponInfo
-                    ? `Pagar ${formatCurrencyBRL(couponInfo.finalCents)} via PIX`
-                    : `Pagar ${plan.priceLabel} via PIX`}
+                  : benefit && benefit.discount_cents > 0
+                    ? `Pagar ${formatCurrencyBRL(benefit.final_amount_cents)} via PIX`
+                    : couponInfo
+                      ? `Pagar ${formatCurrencyBRL(couponInfo.finalCents)} via PIX`
+                      : `Pagar ${plan.priceLabel} via PIX`}
               </button>
             </div>
           </form>
