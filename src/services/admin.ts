@@ -144,6 +144,81 @@ export interface PlatformHealthPayload {
     overall: PlatformHealthStatus;
   }>;
 }
+// Etapa 45 — Backup, integridade e recuperação
+export interface BackupCheckRow {
+  kind: string;
+  label: string;
+  required: boolean;
+  status: string;
+  effective_status: string;
+  checked_at: string | null;
+  age_days: number | null;
+  has_evidence: boolean;
+  responsible: string;
+  frequency: string;
+  retention_days: number | null;
+  backup_source: string;
+  notes: string;
+}
+
+export interface BackupReadinessPayload {
+  generated_at: string;
+  overall: "ready" | "attention" | "blocked" | "unverified";
+  summary: { ok: number; pending: number; failed: number; total: number };
+  checks: BackupCheckRow[];
+  restore_test: Record<string, unknown> | null;
+  secrets: {
+    total: number;
+    verified: number;
+    pending: number;
+    items: Array<{
+      secret_name: string;
+      purpose: string;
+      storage_location: string;
+      recovery_procedure: string;
+      rotation_owner: string;
+      status: string;
+      last_verified_at: string | null;
+      notes: string;
+      updated_at: string | null;
+    }>;
+  };
+  integrity: Array<{ check_name: string; mismatch_count: number }>;
+  storage_references: Array<{ check_name: string; missing_count: number }>;
+  storage: Record<string, unknown>;
+  history: Array<{
+    id: string;
+    check_kind: string;
+    label: string;
+    status: string;
+    notes: string;
+    evidence: Record<string, unknown>;
+    responsible: string;
+    frequency: string;
+    retention_days: number | null;
+    backup_source: string;
+    checked_at: string | null;
+  }>;
+  restore_tests: Array<{
+    id: string;
+    environment: string;
+    destination_environment: string;
+    status: string;
+    restore_point_at: string | null;
+    rto_minutes: number | null;
+    rpo_minutes: number | null;
+    backup_source: string;
+    integrity_result: string;
+    problems: string;
+    notes: string;
+    evidence: Record<string, unknown>;
+    authorized_by: string;
+    restored_counts: Record<string, unknown>;
+    executed_at: string | null;
+  }>;
+  docs: string[];
+}
+
 export interface AdminList {
   items: AdminRow[];
   total: number;
@@ -431,6 +506,42 @@ export const centralApi = {
     adminRequest<{ delivery_id: string; retried: number; delivered: number; failed: number }>(
       "central-health-reprocess",
       { method: "POST", body: { delivery_id } },
+    ),
+  // Etapa 45 — Backup, integridade e recuperação
+  backup: () => adminRequest<BackupReadinessPayload>("central-backup"),
+  saveBackupCheck: (body: {
+    check_kind: string;
+    status: string;
+    notes?: string;
+    evidence?: Record<string, unknown>;
+    responsible?: string;
+    frequency?: string;
+    retention_days?: number | null;
+    backup_source?: string;
+  }) => adminRequest<BackupReadinessPayload>("central-backup-check", { method: "POST", body }),
+  saveRestoreTest: (body: {
+    environment: "separate";
+    status: string;
+    restore_point_at?: string | null;
+    rto_minutes?: number | null;
+    rpo_minutes?: number | null;
+    backup_source?: string;
+    destination_environment?: string;
+    integrity_result?: string;
+    problems?: string;
+    notes?: string;
+    evidence?: Record<string, unknown>;
+    authorized_by?: string;
+    restored_counts?: Record<string, unknown>;
+  }) => adminRequest<BackupReadinessPayload>("central-backup-restore-test", { method: "POST", body }),
+  verifyBackupSecret: (body: { secret_name: string; status: string; notes?: string }) =>
+    adminRequest<BackupReadinessPayload>("central-backup-secret-verify", { method: "POST", body }),
+  runBackupIntegrity: () =>
+    adminRequest<BackupReadinessPayload>("central-backup-integrity-run", { method: "POST", body: {} }),
+  runBackupInventory: () =>
+    adminRequest<{ storage: Record<string, unknown>; inventory: Record<string, unknown>; generated_at: string }>(
+      "central-backup-inventory",
+      { method: "POST", body: {} },
     ),
   accessLogs: () =>
     adminRequest<Array<Record<string, unknown>>>("central-access-logs"),

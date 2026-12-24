@@ -31,6 +31,7 @@ import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
 import { AdminHealthPanel } from "@/components/admin/AdminHealthPanel";
 import { AdminValidationPanel } from "@/components/admin/AdminValidationPanel";
 import { AdminDiagnosticsPanel } from "@/components/admin/AdminDiagnosticsPanel";
+import { AdminBackupPanel } from "@/components/admin/AdminBackupPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -46,6 +47,7 @@ const sections = [
   ["usage", "Utilização dos limites", Gauge],
   ["support", "Sugestões e atendimento", LifeBuoy],
   ["health", "Saúde das integrações", ShieldCheck],
+  ["backup", "Backup e recuperação", ShieldCheck],
   ["ops", "Observabilidade e alertas", Activity],
   ["opshub", "Operações e suporte", LifeBuoy],
   ["launch", "Prontidão para publicação", ShieldCheck],
@@ -153,6 +155,8 @@ function AdminPage() {
         <AdminCommercialPanel />
       ) : current === "health" ? (
         <AdminHealthPanel />
+      ) : current === "backup" ? (
+        <AdminBackupPanel />
       ) : current === "ops" ? (
         <AdminOpsPanel />
       ) : current === "seo" ? (

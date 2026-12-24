@@ -312,37 +312,87 @@ export async function buildValidationItems(admin: SupabaseClient): Promise<Valid
     evidence: { locks_rows: locksRes.count ?? 0 },
   });
 
-  // 5) Backup e recuperação
+  // 5) Backup e recuperação (Etapa 45) — usa a prontidão real: conferência só vale com evidência recente.
   const backups = (backupRes.data ?? []) as Array<Record<string, unknown>>;
   const kinds = new Map<string, string>();
   for (const b of backups) {
     const k = String(b["check_kind"] ?? "");
     if (k && !kinds.has(k)) kinds.set(k, String(b["status"] ?? ""));
   }
-  const backupOkKinds = ["database", "storage", "secrets", "retention"].filter((k) => kinds.get(k) === "ok");
+  const readinessRes = await admin.rpc("cf_backup_readiness");
+  const readiness = rec(readinessRes.data);
+  const readinessChecks = rec(readiness["checks"]);
+  const effectiveKind = (k: string) => String(rec(readinessChecks[k])["effective_status"] ?? "not_confirmed");
+  const requiredBackupKinds = ["database", "storage", "secrets", "retention", "frequency", "responsible"];
+  const backupOkKinds = requiredBackupKinds.filter((k) => effectiveKind(k) === "ok");
+  const backupFailedKinds = Object.keys(readinessChecks).filter((k) => effectiveKind(k) === "failed");
   push({
     key: "backup_confirmed_kinds",
     area: "Backup e recuperação",
-    label: "Backups de banco, Storage, segredos e retenção confirmados",
-    status: backupOkKinds.length === 4 ? "approved" : backupOkKinds.length > 0 ? "partial" : "external_pending",
+    label: "Backups de banco, Storage, segredos, retenção, frequência e responsável confirmados",
+    status: readinessRes.error
+      ? "reproved"
+      : backupFailedKinds.length > 0
+        ? "reproved"
+        : backupOkKinds.length === requiredBackupKinds.length
+          ? "approved"
+          : backupOkKinds.length > 0
+            ? "partial"
+            : "external_pending",
     blocking: false,
-    detail:
-      backupOkKinds.length === 4
-        ? "As quatro conferências (banco, Storage, segredos e retenção) estão registradas como OK."
-        : `Conferências OK: ${backupOkKinds.length ? backupOkKinds.join(", ") : "nenhuma"}. Registre as demais no painel do provedor.`,
-    evidence: { ok_kinds: backupOkKinds, pitr: kinds.get("pitr") ?? "não registrado" },
+    detail: readinessRes.error
+      ? `Não foi possível ler a prontidão de backup: ${sanitizeErrorText(readinessRes.error.message)}`
+      : backupOkKinds.length === requiredBackupKinds.length
+        ? "As seis conferências (banco, Storage, segredos, retenção, frequência e responsável) têm evidência recente registrada."
+        : `Conferências comprovadas: ${backupOkKinds.length ? backupOkKinds.join(", ") : "nenhuma"}. Registre as demais com evidência no painel do provedor.`,
+    evidence: {
+      ok_kinds: backupOkKinds,
+      failed_kinds: backupFailedKinds,
+      pitr: effectiveKind("pitr"),
+      storage_objects: effectiveKind("storage_objects"),
+      rpo_rto: effectiveKind("rpo_rto"),
+    },
   });
+  const restoreTest = rec(readiness["restore_test"]);
+  const restoreValid = restoreTest["valid"] === true;
   const restorePassed = ((restoreRes.data ?? []) as Array<Record<string, unknown>>)[0];
   push({
     key: "restore_test",
     area: "Backup e recuperação",
     label: "Restauração testada em ambiente separado",
-    status: restorePassed ? "approved" : "external_pending",
+    status: restoreValid ? "approved" : restorePassed ? "partial" : "external_pending",
     blocking: false,
-    detail: restorePassed
-      ? `Teste de restauração aprovado em ${String(restorePassed["executed_at"] ?? "")} (ambiente ${String(restorePassed["environment"] ?? "")}).`
-      : "Nenhum teste de restauração aprovado registrado em cf_backup_restore_tests.",
-    evidence: { restore_test: restorePassed ?? null },
+    detail: restoreValid
+      ? `Teste de restauração válido em ${String(restoreTest["executed_at"] ?? "")} (ambiente separado, evidência registrada).`
+      : restorePassed
+        ? "Há teste aprovado, mas sem evidência registrada ou com mais de 90 dias. Registre um novo teste com evidência."
+        : "Nenhum teste de restauração aprovado registrado em cf_backup_restore_tests.",
+    evidence: { restore_test: restoreTest["id"] ? restoreTest : (restorePassed ?? null) },
+  });
+  const integrityRows = Array.isArray(readiness["integrity"]) ? (readiness["integrity"] as Array<Record<string, unknown>>) : [];
+  const refRows = Array.isArray(readiness["storage_references"]) ? (readiness["storage_references"] as Array<Record<string, unknown>>) : [];
+  const integrityMismatches = integrityRows.reduce((acc, r) => acc + (Number(r["mismatch_count"] ?? 0) || 0), 0);
+  const missingObjects = refRows.reduce((acc, r) => acc + (Number(r["missing_count"] ?? 0) || 0), 0);
+  push({
+    key: "backup_storage_references",
+    area: "Backup e recuperação",
+    label: "Referências de arquivos do Storage íntegras (banco x cf-media)",
+    status: readinessRes.error
+      ? "reproved"
+      : refRows.length === 0
+        ? "not_tested"
+        : missingObjects === 0
+          ? "approved"
+          : "reproved",
+    blocking: false,
+    detail: readinessRes.error
+      ? `Não foi possível verificar as referências do Storage: ${sanitizeErrorText(readinessRes.error.message)}`
+      : refRows.length === 0
+        ? "Verificação de referências do Storage não executada."
+        : missingObjects === 0
+          ? `${refRows.length} verificação(ões) de referências sem arquivos ausentes no bucket cf-media.`
+          : `${missingObjects} arquivo(s) referenciado(s) no banco não foram encontrados no bucket cf-media.`,
+    evidence: { storage_references: refRows, integrity_mismatches: integrityMismatches },
   });
   push(
     fromTest(tests, "backup_integrity_check", {

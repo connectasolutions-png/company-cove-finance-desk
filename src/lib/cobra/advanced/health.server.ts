@@ -550,37 +550,70 @@ export async function buildWorkspaceHealth(
     });
   }
 
-  // 10) Backup
+  // 10) Backup (Etapa 45) — estado real: conferência só conta com evidência recente.
   const backups = (backupRes.data ?? []) as Array<Record<string, unknown>>;
   const lastBackupOk = backups.find((b) => b["status"] === "ok");
   const lastBackupFailed = backups.find((b) => b["status"] === "failed");
   const backupAgeDays = lastBackupOk ? Math.floor((now - Date.parse(String(lastBackupOk["checked_at"]))) / 86400_000) : null;
-  if (!lastBackupOk && !lastBackupFailed) {
+  const readinessRes = await admin.rpc("cf_backup_readiness");
+  const readiness = rec(readinessRes.data);
+  const readinessChecks = rec(readiness["checks"]);
+  const effectiveKind = (k: string) => String(rec(readinessChecks[k])["effective_status"] ?? "not_confirmed");
+  const requiredKinds = ["database", "storage", "secrets", "retention", "frequency", "responsible"];
+  const confirmedKinds = requiredKinds.filter((k) => effectiveKind(k) === "ok");
+  const failedKinds = Object.keys(readinessChecks).filter((k) => effectiveKind(k) === "failed");
+  const restoreTest = rec(readiness["restore_test"]);
+  const restoreValid = restoreTest["valid"] === true;
+  const secretsPending = Number(rec(readiness["secrets"])["pending"] ?? 0) || 0;
+  const integrityRows = Array.isArray(readiness["integrity"]) ? (readiness["integrity"] as Array<Record<string, unknown>>) : [];
+  const refRows = Array.isArray(readiness["storage_references"]) ? (readiness["storage_references"] as Array<Record<string, unknown>>) : [];
+  const integrityMismatches = integrityRows.reduce((acc, r) => acc + (Number(r["mismatch_count"] ?? 0) || 0), 0);
+  const missingObjects = refRows.reduce((acc, r) => acc + (Number(r["missing_count"] ?? 0) || 0), 0);
+  const readinessError = readinessRes.error ? sanitizeErrorText(readinessRes.error.message) : "";
+  if (readinessError) {
     push({
       key: "backup",
-      label: "Backup",
+      label: "Backup e recuperação",
       group: "Plataforma",
       status: "unverified",
-      detail: "Nenhuma conferência de backup registrada.",
+      detail: `Não foi possível ler a prontidão de backup: ${readinessError}`,
       evidence: {},
     });
-  } else if (lastBackupFailed && (!lastBackupOk || Date.parse(String(lastBackupFailed["checked_at"])) > Date.parse(String(lastBackupOk["checked_at"])))) {
+  } else if (failedKinds.length > 0 || integrityMismatches > 0 || missingObjects > 0) {
     push({
       key: "backup",
-      label: "Backup",
+      label: "Backup e recuperação",
       group: "Plataforma",
       status: "failure",
-      detail: "A última conferência de backup registrou falha.",
-      evidence: { checked_at: lastBackupFailed["checked_at"] },
+      detail: `Falha ou divergência: ${failedKinds.join(", ") || "integridade"} · divergências: ${integrityMismatches} · arquivos ausentes: ${missingObjects}.`,
+      evidence: { failed_kinds: failedKinds, integrity_mismatches: integrityMismatches, missing_storage_objects: missingObjects },
+    });
+  } else if (confirmedKinds.length === 0 && !restoreValid) {
+    push({
+      key: "backup",
+      label: "Backup e recuperação",
+      group: "Plataforma",
+      status: "unverified",
+      detail: "Nenhuma conferência de backup com evidência registrada.",
+      evidence: { last_check_at: lastBackupOk?.["checked_at"] ?? null },
+    });
+  } else if (confirmedKinds.length === requiredKinds.length && restoreValid && secretsPending === 0) {
+    push({
+      key: "backup",
+      label: "Backup e recuperação",
+      group: "Plataforma",
+      status: "operational",
+      detail: "Conferências de banco, Storage, segredos, retenção, frequência e responsável comprovadas, com teste de restauração válido.",
+      evidence: { confirmed_kinds: confirmedKinds, restore_test_valid: true, last_check_at: lastBackupOk?.["checked_at"] ?? null },
     });
   } else {
     push({
       key: "backup",
-      label: "Backup",
+      label: "Backup e recuperação",
       group: "Plataforma",
-      status: backupAgeDays !== null && backupAgeDays > 7 ? "attention" : "operational",
-      detail: `Última conferência de backup OK há ${backupAgeDays ?? 0} dia(s).`,
-      evidence: { checked_at: lastBackupOk?.["checked_at"] ?? null },
+      status: "attention",
+      detail: `Conferências comprovadas: ${confirmedKinds.length}/${requiredKinds.length} · teste de restauração ${restoreValid ? "válido" : "pendente"} · segredos pendentes: ${secretsPending}.`,
+      evidence: { confirmed_kinds: confirmedKinds, restore_test_valid: restoreValid, secrets_pending: secretsPending },
     });
   }
 

@@ -254,30 +254,57 @@ async function loadAutoItems(admin: SupabaseClient): Promise<LaunchItem[]> {
     owner: "titular",
   });
 
+  // Etapa 45 — Backup: só conta como OK a conferência com evidência recente (cf_backup_readiness).
+  const readinessRes = await admin.rpc("cf_backup_readiness");
+  const readiness = (readinessRes.data && typeof readinessRes.data === "object"
+    ? (readinessRes.data as Record<string, unknown>)
+    : {}) as Record<string, unknown>;
+  const readinessChecks = (readiness["checks"] && typeof readiness["checks"] === "object"
+    ? (readiness["checks"] as Record<string, unknown>)
+    : {}) as Record<string, unknown>;
+  const effectiveKind = (k: string) => {
+    const row = readinessChecks[k];
+    const r = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
+    return String(r["effective_status"] ?? "not_confirmed");
+  };
+  const requiredBackupKinds = ["database", "storage", "secrets", "retention", "frequency", "responsible"];
+  const confirmedBackupKinds = requiredBackupKinds.filter((k) => effectiveKind(k) === "ok");
   const backupOk = backupOkRes.count ?? 0;
   items.push({
     key: "backup_checks_ok",
     area: "Backup",
-    label: "Conferências de backup registradas como OK",
-    status: backupOk > 0 ? "ok" : "attention",
+    label: "Conferências de backup comprovadas (banco, Storage, segredos, retenção, frequência e responsável)",
+    status: readinessRes.error
+      ? "blocked"
+      : confirmedBackupKinds.length === requiredBackupKinds.length
+        ? "ok"
+        : confirmedBackupKinds.length > 0
+          ? "attention"
+          : "attention",
     blocking: false,
-    detail:
-      backupOk > 0
-        ? `${backupOk} conferência(s) registrada(s) em cf_backup_checks.`
-        : "Nenhuma conferência de backup registrada como OK no painel do provedor.",
+    detail: readinessRes.error
+      ? "Não foi possível ler a prontidão de backup (cf_backup_readiness)."
+      : confirmedBackupKinds.length === requiredBackupKinds.length
+        ? `As seis conferências têm evidência recente registrada (${backupOk} registro(s) OK no histórico).`
+        : `Comprovadas: ${confirmedBackupKinds.length ? confirmedBackupKinds.join(", ") : "nenhuma"}. Registre as demais com evidência no painel do provedor.`,
     owner: "titular",
   });
 
+  const restoreTest = (readiness["restore_test"] && typeof readiness["restore_test"] === "object"
+    ? (readiness["restore_test"] as Record<string, unknown>)
+    : {}) as Record<string, unknown>;
+  const restoreValid = restoreTest["valid"] === true;
   const restorePassed = restoreRes.count ?? 0;
   items.push({
     key: "restore_tests_passed",
     area: "Backup",
-    label: "Testes de restauração aprovados",
-    status: restorePassed > 0 ? "ok" : "attention",
+    label: "Teste de restauração válido em ambiente separado",
+    status: restoreValid ? "ok" : "attention",
     blocking: false,
-    detail:
-      restorePassed > 0
-        ? `${restorePassed} teste(s) de restauração aprovado(s).`
+    detail: restoreValid
+      ? `Teste válido registrado em ${String(restoreTest["executed_at"] ?? "")}, com evidência e ambiente separado.`
+      : restorePassed > 0
+        ? "Há teste aprovado, mas sem evidência registrada ou com mais de 90 dias. Registre um novo teste com evidência."
         : "Nenhum teste de restauração aprovado registrado em cf_backup_restore_tests.",
     owner: "titular",
   });

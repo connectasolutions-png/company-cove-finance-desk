@@ -345,27 +345,58 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
     evidence: { total: domains.length, active: domActive, pending: domPending, failed: domFailed },
   });
 
-  // Backup
+  // Backup (Etapa 45) — estado real: só é operacional com conferências de banco, Storage,
+  // segredos, retenção, frequência e responsável comprovadas por evidência recente.
   const backups = (backupRes.data ?? []) as Array<Record<string, unknown>>;
   const lastBackupOk = backups.find((b) => b["status"] === "ok");
   const lastBackupFailed = backups.find((b) => b["status"] === "failed");
   const backupAgeDays = lastBackupOk ? Math.floor((now - Date.parse(String(lastBackupOk["checked_at"]))) / 86400_000) : null;
+  const readinessRes = await admin.rpc("cf_backup_readiness");
+  const readiness = rec(readinessRes.data);
+  const readinessChecks = rec(readiness["checks"]);
+  const effective = (kind: string) => String(rec(readinessChecks[kind])["effective_status"] ?? "not_confirmed");
+  const requiredKinds = ["database", "storage", "secrets", "retention", "frequency", "responsible"];
+  const confirmedKinds = requiredKinds.filter((k) => effective(k) === "ok");
+  const failedKinds = Object.keys(readinessChecks).filter((k) => effective(k) === "failed");
+  const restoreTest = rec(readiness["restore_test"]);
+  const restoreValid = restoreTest["valid"] === true;
+  const secretsInfo = rec(readiness["secrets"]);
+  const secretsPending = num(secretsInfo["pending"]);
+  const integrityRows = Array.isArray(readiness["integrity"]) ? (readiness["integrity"] as Array<Record<string, unknown>>) : [];
+  const refRows = Array.isArray(readiness["storage_references"]) ? (readiness["storage_references"] as Array<Record<string, unknown>>) : [];
+  const integrityMismatches = integrityRows.reduce((acc, r) => acc + num(r["mismatch_count"]), 0);
+  const missingObjects = refRows.reduce((acc, r) => acc + num(r["missing_count"]), 0);
+  const readinessError = readinessRes.error ? sanitizeErrorText(readinessRes.error.message) : "";
+  const backupStatus: HealthStatus = readinessError
+    ? "unverified"
+    : failedKinds.length > 0 || integrityMismatches > 0 || missingObjects > 0
+      ? "failure"
+      : confirmedKinds.length === 0 && !restoreValid
+        ? "unverified"
+        : confirmedKinds.length === requiredKinds.length && restoreValid && secretsPending === 0
+          ? "operational"
+          : "attention";
   push({
     key: "backup",
-    label: "Backup",
+    label: "Backup e recuperação",
     group: "Plataforma",
-    status:
-      lastBackupFailed && (!lastBackupOk || Date.parse(String(lastBackupFailed["checked_at"])) > Date.parse(String(lastBackupOk["checked_at"])))
-        ? "failure"
-        : !lastBackupOk
-          ? "unverified"
-          : backupAgeDays !== null && backupAgeDays > 7
-            ? "attention"
-            : "operational",
-    detail: lastBackupOk
-      ? `Última conferência de backup OK há ${backupAgeDays ?? 0} dia(s).`
-      : "Nenhuma conferência de backup OK registrada.",
-    evidence: { checked_at: lastBackupOk?.["checked_at"] ?? null },
+    status: backupStatus,
+    detail: readinessError
+      ? `Não foi possível ler a prontidão de backup: ${readinessError}`
+      : backupStatus === "operational"
+        ? `Conferências comprovadas: ${confirmedKinds.length}/${requiredKinds.length} · teste de restauração válido · segredos verificados.`
+        : `Conferências comprovadas: ${confirmedKinds.length}/${requiredKinds.length} (${confirmedKinds.join(", ") || "nenhuma"}) · teste de restauração ${restoreValid ? "válido" : "pendente"} · segredos pendentes: ${secretsPending} · divergências de integridade: ${integrityMismatches} · arquivos ausentes: ${missingObjects}.`,
+    evidence: {
+      confirmed_kinds: confirmedKinds,
+      failed_kinds: failedKinds,
+      restore_test_valid: restoreValid,
+      secrets_pending: secretsPending,
+      integrity_mismatches: integrityMismatches,
+      missing_storage_objects: missingObjects,
+      last_check_at: lastBackupOk?.["checked_at"] ?? null,
+      last_check_age_days: backupAgeDays,
+      last_failed_at: lastBackupFailed?.["checked_at"] ?? null,
+    },
   });
 
   // Alertas derivados (idempotentes por dedupe_key diário)
@@ -380,7 +411,8 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
   add(byKey.get("webhooks")?.status === "failure", "health_webhooks", "error", "Webhooks com falhas repetidas", "Entregas com falha ou eventos de entrada rejeitados.");
   add(byKey.get("storage")?.status === "failure", "health_storage", "critical", "Storage indisponível", "Não foi possível consultar o Storage da plataforma.");
   add(byKey.get("domains_ssl")?.status === "failure", "health_ssl", "error", "Problema de SSL em domínio próprio", "Há domínio com falha de verificação ou certificado SSL.");
-  add(byKey.get("backup")?.status === "failure" || byKey.get("backup")?.status === "unverified", "health_backup", "warn", "Backup sem confirmação", "Nenhuma conferência de backup OK recente.");
+  add(byKey.get("backup")?.status === "failure", "health_backup_failure", "error", "Backup com divergência ou falha", "Há conferência de backup com falha, divergência de integridade ou arquivo do Storage ausente.");
+  add(byKey.get("backup")?.status === "unverified" || byKey.get("backup")?.status === "attention", "health_backup", "warn", "Backup sem confirmação completa", "Faltam conferências comprovadas de banco, Storage, segredos, retenção, frequência, responsável ou teste de restauração válido.");
   const subs = (subRes.data ?? []) as Array<Record<string, unknown>>;
   const dueSoon = subs.filter((s) => {
     const d = daysUntilIso(s["next_due_at"], now);
