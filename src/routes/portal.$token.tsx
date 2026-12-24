@@ -194,17 +194,29 @@ function PortalPage() {
   const brandAccent = branding?.accent_color || "";
   const brandPrimary = branding?.primary_color || "";
 
-  const portalFeatures = data.features ?? { contracts: true, receipts: true, payments: true, support: true };
+  const portalFeatures = data.features ?? {
+    charges: true,
+    contracts: true,
+    receipts: true,
+    payments: true,
+    support: true,
+  };
+  const showCharges = portalFeatures.charges !== false;
+  const showPayments = portalFeatures.payments !== false;
   const tabs: Array<{ key: TabKey; label: string; count?: number }> = [
     { key: "home", label: "Início" },
-    { key: "invoices", label: "Minhas faturas", count: charges.length },
+    ...(showCharges
+      ? [{ key: "invoices" as TabKey, label: "Minhas faturas", count: charges.length }]
+      : []),
     ...(portalFeatures.support
       ? [{ key: "requests" as TabKey, label: "Solicitações", count: pendingRequests.length }]
       : []),
     ...(portalFeatures.contracts
       ? [{ key: "contracts" as TabKey, label: "Contratos", count: data.contracts.length }]
       : []),
-    { key: "history", label: "Pagamentos", count: data.payments.length },
+    ...(showPayments
+      ? [{ key: "history" as TabKey, label: "Pagamentos", count: data.payments.length }]
+      : []),
     ...(portalFeatures.support ? [{ key: "support" as TabKey, label: "Atendimento" }] : []),
   ];
 
@@ -456,6 +468,7 @@ function PortalPage() {
               </section>
             )}
 
+            {showCharges && (
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display font-bold text-base">Próximos vencimentos</h2>
@@ -478,8 +491,9 @@ function PortalPage() {
                 upcoming.map(renderChargeCard)
               )}
             </section>
+            )}
 
-            {overdueCharges.length > 0 && (
+            {showCharges && overdueCharges.length > 0 && (
               <section className="space-y-3">
                 <h2 className="font-display font-bold text-base" style={{ color: "var(--bad)" }}>
                   Faturas vencidas
@@ -490,7 +504,7 @@ function PortalPage() {
           </div>
         )}
 
-        {tab === "invoices" && (
+        {tab === "invoices" && showCharges && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-1.5">
               {INVOICE_FILTERS.map((f) => (
@@ -632,7 +646,7 @@ function PortalPage() {
           </section>
         )}
 
-        {tab === "history" && (
+        {tab === "history" && showPayments && (
           <section className="cf-card p-4 overflow-x-auto">
             {data.payments.length === 0 ? (
               <p className="text-sm" style={{ color: "var(--ink-3)" }}>

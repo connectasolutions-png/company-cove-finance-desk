@@ -173,6 +173,13 @@ export function FeaturesCompaniesTab({ data }: { data: FeaturesOverview }) {
               Recursos efetivos habilitados: <strong>{d.effective.filter((f) => f.enabled).length}</strong> de{" "}
               {d.effective.length}
             </p>
+            {d.usage ? (
+              <p className="text-xs text-muted-foreground">
+                Uso atual: <strong>{d.usage.clients}</strong> clientes · <strong>{d.usage.members}</strong> usuários
+                ativos · <strong>{d.usage.charges_month}</strong> cobranças no mês ·{" "}
+                <strong>{d.usage.messages_month}</strong> mensagens no mês
+              </p>
+            ) : null}
           </section>
 
           <section className="cf-card p-4 space-y-2">

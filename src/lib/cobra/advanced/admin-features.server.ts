@@ -200,8 +200,38 @@ async function loadWorkspaceDetail(admin: SupabaseClient, workspaceId: string) {
   if (!wsRes.data) throw new ResponseError("Empresa não encontrada.", 404);
   const ctx = await loadWorkspaceFeatureContext(admin, workspaceId, undefined, { fresh: true });
   const plan = (subRes.data?.cf_platform_plans ?? null) as { name?: string; slug?: string } | null;
+  // Etapa 43 — recursos utilizados pela empresa (para o administrador geral acompanhar consumo).
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [clientsCount, chargesCount, membersCount, messagesCount] = await Promise.all([
+    admin.from("cf_clients").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    admin
+      .from("cf_charges")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .gte("created_at", monthStart.toISOString()),
+    admin
+      .from("cf_workspace_members")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("status", "active"),
+    admin
+      .from("cf_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("direction", "outbound")
+      .eq("status", "sent")
+      .gte("created_at", monthStart.toISOString()),
+  ]);
   return {
     workspace: wsRes.data,
+    usage: {
+      clients: clientsCount.count ?? 0,
+      charges_month: chargesCount.count ?? 0,
+      members: membersCount.count ?? 0,
+      messages_month: messagesCount.count ?? 0,
+    },
     subscription: subRes.data
       ? {
           status: subRes.data.status,

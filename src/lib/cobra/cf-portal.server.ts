@@ -103,17 +103,22 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
       const allowContracts = portalEnabled("portal_contracts");
       const allowReceipts = portalEnabled("portal_receipts");
+      // Etapa 43 — consulta de cobranças e pagamentos também respeita a matriz central.
+      const allowCharges = portalEnabled("portal_charges");
+      const allowPayments = portalEnabled("portal_payments");
 
       const [chargesRes, contractsRes, paymentsRes, brandingRes] = await Promise.all([
-        admin
-          .from("cf_charges")
-          .select(
-            "id, charge_code, title, description, amount_cents, paid_amount_cents, approved_discount_cents, portal_requests_enabled, portal_request_id, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at, fine_pct, interest_pct_month, discount_pct, discount_until",
-          )
-          .eq("workspace_id", portal.workspaceId)
-          .eq("client_id", portal.clientId)
-          .order("due_date", { ascending: false })
-          .limit(120),
+        allowCharges
+          ? admin
+              .from("cf_charges")
+              .select(
+                "id, charge_code, title, description, amount_cents, paid_amount_cents, approved_discount_cents, portal_requests_enabled, portal_request_id, due_date, status, payment_method, pix_qr_code, pix_qr_code_base64, pix_ticket_url, pix_expires_at, paid_at, receipt_path, receipt_url, created_at, fine_pct, interest_pct_month, discount_pct, discount_until",
+              )
+              .eq("workspace_id", portal.workspaceId)
+              .eq("client_id", portal.clientId)
+              .order("due_date", { ascending: false })
+              .limit(120)
+          : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         allowContracts
           ? admin
               .from("cf_contracts")
@@ -122,13 +127,15 @@ export async function handleRequest(req: Request): Promise<Response> {
               .eq("client_id", portal.clientId)
               .order("created_at", { ascending: false })
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-        admin
-          .from("cf_charge_payments")
-          .select("id, charge_id, amount_cents, paid_at, method, source, status, receipt_path, receipt_url, notes, created_at")
-          .eq("workspace_id", portal.workspaceId)
-          .eq("client_id", portal.clientId)
-          .order("created_at", { ascending: false })
-          .limit(120),
+        allowPayments
+          ? admin
+              .from("cf_charge_payments")
+              .select("id, charge_id, amount_cents, paid_at, method, source, status, receipt_path, receipt_url, notes, created_at")
+              .eq("workspace_id", portal.workspaceId)
+              .eq("client_id", portal.clientId)
+              .order("created_at", { ascending: false })
+              .limit(120)
+          : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         admin
           .from("cf_workspace_branding")
           .select("commercial_name, logo_url, primary_color, accent_color, surface_color, portal_title, portal_welcome, document_footer, receipt_header")
@@ -209,23 +216,31 @@ export async function handleRequest(req: Request): Promise<Response> {
       const { listPortalRequests, listPortalRequestHistory, loadPortalSettings } = await import(
         "./portal-requests.server"
       );
-      const portalRequests = await listPortalRequests(admin, portal).catch(() => []);
+      // Etapa 43 — solicitações e histórico só são expostos quando o atendimento está habilitado.
+      const allowSupport = portalEnabled("portal_support");
+      const portalRequests = allowSupport
+        ? await listPortalRequests(admin, portal).catch(() => [])
+        : [];
       const [portalRequestHistory, portalSettings] = await Promise.all([
-        listPortalRequestHistory(
-          admin,
-          portal,
-          portalRequests.map((r) => r.id),
-        ).catch(() => []),
+        allowSupport
+          ? listPortalRequestHistory(
+              admin,
+              portal,
+              portalRequests.map((r) => r.id),
+            ).catch(() => [])
+          : Promise.resolve([]),
         loadPortalSettings(admin, portal.workspaceId).catch(() => null),
       ]);
-      const { data: notificationsRes } = await admin
-        .from("cf_portal_request_notifications")
-        .select("id, request_id, event, channel, status, message, created_at")
-        .eq("workspace_id", portal.workspaceId)
-        .eq("client_id", portal.clientId)
-        .eq("channel", "portal")
-        .order("created_at", { ascending: false })
-        .limit(60);
+      const { data: notificationsRes } = allowSupport
+        ? await admin
+            .from("cf_portal_request_notifications")
+            .select("id, request_id, event, channel, status, message, created_at")
+            .eq("workspace_id", portal.workspaceId)
+            .eq("client_id", portal.clientId)
+            .eq("channel", "portal")
+            .order("created_at", { ascending: false })
+            .limit(60)
+        : { data: [] as Record<string, unknown>[] };
 
       // Etapa 21/22 — meios de pagamento realmente habilitados na conta Mercado Pago da empresa.
       // O portal gera apenas PIX no servidor; cartão e boleto não são gerados por este fluxo
@@ -273,11 +288,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           settings: portalSettings,
           payment_methods: paymentMethods,
           // Etapa 33 — recursos do portal habilitados no plano da empresa.
+          // Etapa 43 — inclui consulta de cobranças e pagamentos conforme a matriz central.
           features: {
+            charges: allowCharges,
             contracts: allowContracts,
             receipts: allowReceipts,
-            payments: portalEnabled("portal_payments"),
+            payments: allowPayments,
             support: portalEnabled("portal_support"),
+            discount_requests: portalEnabled("portal_discount_requests"),
+            due_date_requests: portalEnabled("portal_due_date_requests"),
+            installment_requests: portalEnabled("portal_installment_requests"),
           },
         },
         error: null,
@@ -309,6 +329,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
 
       // Etapa 33 — ações do portal também respeitam a matriz de planos da empresa.
+      // Etapa 43 — cada tipo de solicitação é validado pelo recurso específico da matriz
+      // (desconto, parcelamento, vencimento e acordo), e não apenas pelo atendimento genérico.
       {
         const { loadWorkspaceFeatureContext } = await import("./feature-access.server");
         const ctx = await loadWorkspaceFeatureContext(admin, portal.workspaceId);
@@ -318,7 +340,6 @@ export async function handleRequest(req: Request): Promise<Response> {
           "generate-pix": ["portal_payments"],
           "verify-pix": ["portal_payments"],
           "upload-request-attachment": ["portal_support"],
-          "create-request": ["portal_support"],
           "request-support": ["portal_support"],
         };
         const required = ACTION_FEATURES[action];
@@ -328,6 +349,30 @@ export async function handleRequest(req: Request): Promise<Response> {
             { data: null, error: "Esta ação não está disponível no plano atual desta empresa." },
             403,
           );
+        }
+        if (action === "create-request") {
+          const peek = (await req
+            .clone()
+            .json()
+            .catch(() => ({}))) as Record<string, unknown>;
+          const kind = String(peek["kind"] ?? "discount");
+          const KIND_FEATURES: Record<string, string[]> = {
+            discount: ["portal_discount_requests"],
+            installment: ["portal_installment_requests"],
+            due_date_change: ["portal_due_date_requests"],
+            agreement: ["portal_discount_requests", "portal_installment_requests"],
+          };
+          const kindRequired = KIND_FEATURES[kind] ?? ["portal_support"];
+          if (!kindRequired.some(enabled)) {
+            return jsonResponse(
+              req,
+              {
+                data: null,
+                error: "Este tipo de solicitação não está disponível no plano atual desta empresa.",
+              },
+              403,
+            );
+          }
         }
       }
 

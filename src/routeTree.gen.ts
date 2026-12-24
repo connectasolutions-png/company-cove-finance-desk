@@ -21,6 +21,7 @@ import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CobrancasRouteImport } from './routes/cobrancas'
 import { Route as ComercialRouteImport } from './routes/comercial'
 import { Route as ConciliacaoRouteImport } from './routes/conciliacao'
+import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as ContratosRouteImport } from './routes/contratos'
 import { Route as ConviteRouteImport } from './routes/convite'
 import { Route as ConviteParceiroRouteImport } from './routes/convite-parceiro'
@@ -131,6 +132,11 @@ const ComercialRoute = ComercialRouteImport.update({
 const ConciliacaoRoute = ConciliacaoRouteImport.update({
   id: '/conciliacao',
   path: '/conciliacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContatoRoute = ContatoRouteImport.update({
+  id: '/contato',
+  path: '/contato',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContratosRoute = ContratosRouteImport.update({
@@ -404,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/cobrancas': typeof CobrancasRoute
   '/comercial': typeof ComercialRoute
   '/conciliacao': typeof ConciliacaoRoute
+  '/contato': typeof ContatoRoute
   '/contratos': typeof ContratosRoute
   '/convite': typeof ConviteRoute
   '/convite-parceiro': typeof ConviteParceiroRoute
@@ -468,6 +475,7 @@ export interface FileRoutesByTo {
   '/cobrancas': typeof CobrancasRoute
   '/comercial': typeof ComercialRoute
   '/conciliacao': typeof ConciliacaoRoute
+  '/contato': typeof ContatoRoute
   '/contratos': typeof ContratosRoute
   '/convite': typeof ConviteRoute
   '/convite-parceiro': typeof ConviteParceiroRoute
@@ -534,6 +542,7 @@ export interface FileRoutesById {
   '/cobrancas': typeof CobrancasRoute
   '/comercial': typeof ComercialRoute
   '/conciliacao': typeof ConciliacaoRoute
+  '/contato': typeof ContatoRoute
   '/contratos': typeof ContratosRoute
   '/convite': typeof ConviteRoute
   '/convite-parceiro': typeof ConviteParceiroRoute
@@ -601,6 +610,7 @@ export interface FileRouteTypes {
     | '/cobrancas'
     | '/comercial'
     | '/conciliacao'
+    | '/contato'
     | '/contratos'
     | '/convite'
     | '/convite-parceiro'
@@ -665,6 +675,7 @@ export interface FileRouteTypes {
     | '/cobrancas'
     | '/comercial'
     | '/conciliacao'
+    | '/contato'
     | '/contratos'
     | '/convite'
     | '/convite-parceiro'
@@ -730,6 +741,7 @@ export interface FileRouteTypes {
     | '/cobrancas'
     | '/comercial'
     | '/conciliacao'
+    | '/contato'
     | '/contratos'
     | '/convite'
     | '/convite-parceiro'
@@ -796,6 +808,7 @@ export interface RootRouteChildren {
   CobrancasRoute: typeof CobrancasRoute
   ComercialRoute: typeof ComercialRoute
   ConciliacaoRoute: typeof ConciliacaoRoute
+  ContatoRoute: typeof ContatoRoute
   ContratosRoute: typeof ContratosRoute
   ConviteRoute: typeof ConviteRoute
   ConviteParceiroRoute: typeof ConviteParceiroRoute
@@ -931,6 +944,13 @@ declare module '@tanstack/react-router' {
       path: '/conciliacao'
       fullPath: '/conciliacao'
       preLoaderRoute: typeof ConciliacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contato': {
+      id: '/contato'
+      path: '/contato'
+      fullPath: '/contato'
+      preLoaderRoute: typeof ContatoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contratos': {
@@ -1321,6 +1341,7 @@ const rootRouteChildren: RootRouteChildren = {
   CobrancasRoute: CobrancasRoute,
   ComercialRoute: ComercialRoute,
   ConciliacaoRoute: ConciliacaoRoute,
+  ContatoRoute: ContatoRoute,
   ContratosRoute: ContratosRoute,
   ConviteRoute: ConviteRoute,
   ConviteParceiroRoute: ConviteParceiroRoute,

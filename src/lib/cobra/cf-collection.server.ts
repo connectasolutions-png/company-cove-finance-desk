@@ -182,6 +182,12 @@ export async function handleRequest(req: Request): Promise<Response> {
         service: ["portal_support"],
         ops: ["adm_audit"],
         privacy: ["adm_audit"],
+        // Etapa 43 — módulos que antes não tinham verificação explícita na matriz central.
+        commercial: ["adm_audit", "fin_dashboard"],
+        notifications: ["col_notifications", "adm_users"],
+        activity: ["adm_audit"],
+        onboarding: ["adm_users"],
+        health: ["adm_audit"],
       };
       const requiredFeatures = SUB_FEATURES[sub];
       if (requiredFeatures) {

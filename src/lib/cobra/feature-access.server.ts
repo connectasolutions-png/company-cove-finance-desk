@@ -38,6 +38,8 @@ export interface WorkspaceFeatureContext {
   planName: string;
   subscriptionStatus: string;
   suspended: boolean;
+  /** Etapa 43 — usuário sem vínculo ativo com a empresa (bloqueio de isolamento). */
+  memberBlocked: boolean;
   features: Record<string, EffectiveFeature>;
   enabledKeys: string[];
   loadedAt: number;
@@ -143,9 +145,18 @@ export async function loadWorkspaceFeatureContext(
   const cached = cache.get(cacheKey);
   if (!options.fresh && cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) return cached;
 
-  const [plan, wsRes, catalogRes, planFeaturesRes, overridesRes, userPermsRes] = await Promise.all([
+  const [plan, wsRes, memberRes, catalogRes, planFeaturesRes, overridesRes, userPermsRes] = await Promise.all([
     loadPlanForWorkspace(admin, workspaceId),
     admin.from("cf_workspaces").select("admin_status").eq("id", workspaceId).maybeSingle(),
+    // Etapa 43 — isolamento: usuário inativo/desativado ou que não pertence à empresa não recebe recursos.
+    userId
+      ? admin
+          .from("cf_workspace_members")
+          .select("status")
+          .eq("workspace_id", workspaceId)
+          .eq("user_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: null as Record<string, unknown> | null }),
     admin.from("cf_feature_catalog").select("feature_key, is_active, label, category, is_special"),
     admin.from("cf_plan_features").select("feature_key, state").eq("plan_slug", plan.slug),
     admin
@@ -164,6 +175,17 @@ export async function loadWorkspaceFeatureContext(
   const suspended = String(wsRes.data?.admin_status ?? "active") === "suspended";
   // Etapa 32 — assinatura inativa/vencida também bloqueia recursos (mesma regra de assertWithinLimit).
   const subBlock = subscriptionBlockReason(plan);
+  // Etapa 43 — isolamento entre empresas: quando um usuário é informado, ele precisa ser
+  // membro ATIVO da empresa. Vínculo inativo/desativado ou ausente não herda recursos.
+  let memberBlock = "";
+  if (userId) {
+    const memberRow = memberRes.data as Record<string, unknown> | null;
+    if (!memberRow) {
+      memberBlock = "Usuário não pertence a esta empresa.";
+    } else if (["inactive", "disabled"].includes(String(memberRow["status"] ?? "active"))) {
+      memberBlock = "Seu acesso a esta empresa está desativado.";
+    }
+  }
   // Degradação segura: se a matriz ainda não foi configurada no banco (migração pendente),
   // mantém o comportamento anterior (recursos liberados) em vez de bloquear toda a operação.
   const matrixConfigured =
@@ -209,7 +231,11 @@ export async function loadWorkspaceFeatureContext(
 
     let enabled = false;
     let reason = "";
-    if (!matrixConfigured) {
+    if (memberBlock) {
+      // Etapa 43 — vínculo inativo/ausente bloqueia todos os recursos, inclusive overrides.
+      enabled = false;
+      reason = memberBlock;
+    } else if (!matrixConfigured) {
       enabled = !suspended && !subBlock;
       reason = suspended
         ? "Empresa suspensa: recursos ficam bloqueados até a reativação."
@@ -286,6 +312,7 @@ export async function loadWorkspaceFeatureContext(
     planName: plan.name,
     subscriptionStatus: plan.status,
     suspended,
+    memberBlocked: Boolean(memberBlock),
     features,
     enabledKeys: FEATURE_KEYS.filter((k) => features[k]?.enabled),
     loadedAt: Date.now(),
@@ -311,7 +338,7 @@ export async function assertFeature(
     throw new ResponseError(`Recurso desconhecido: ${featureKey}.`, 400);
   }
   if (!feature.enabled) {
-    const status = ctx.suspended ? 403 : 402;
+    const status = ctx.suspended || ctx.memberBlocked ? 403 : 402;
     throw new ResponseError(
       `Recurso "${feature.label}" indisponível: ${feature.reason} Consulte os planos para liberar.`,
       status,
@@ -335,7 +362,7 @@ export async function assertAnyFeature(
   const first = ctx.features[featureKeys[0] ?? ""];
   throw new ResponseError(
     `Recurso "${first?.label ?? featureKeys[0] ?? "solicitado"}" indisponível: ${first?.reason ?? "não incluído no plano."} Consulte os planos para liberar.`,
-    ctx.suspended ? 403 : 402,
+    ctx.suspended || ctx.memberBlocked ? 403 : 402,
   );
 }
 

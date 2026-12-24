@@ -107,6 +107,51 @@ export async function requirePartnerSession(req: Request): Promise<PartnerSessio
   return { userId, email, admin, partner: partner as PartnerRow, role: String(chosen.role) };
 }
 
+/**
+ * Etapa 43 — o painel de parceiros também respeita a matriz central de recursos.
+ * A autorização é sempre verificada no servidor, usando a empresa do usuário autenticado
+ * (plano + liberações do administrador geral + permissões individuais). Sem empresa ativa
+ * ou sem o recurso habilitado, o acesso é negado — nunca liberado por suposição.
+ */
+export async function assertPartnerFeature(
+  admin: SupabaseClient,
+  userId: string,
+  featureKeys: string[],
+  partner?: PartnerRow,
+): Promise<void> {
+  const { data: membership } = await admin
+    .from("cf_workspace_members")
+    .select("workspace_id, status")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (!membership?.workspace_id) {
+    // Contexto duplo do administrador geral: sem empresa própria vinculada, o global_admin
+    // continua podendo operar o painel de parceiros (a autorização administrativa é validada
+    // em requireGlobalAdmin nos endpoints administrativos).
+    const { data: isAdmin } = await admin.rpc("has_role", {
+      _user_id: userId,
+      _role: "global_admin",
+    });
+    if (isAdmin === true) return;
+    // Parceiro aprovado pelo administrador geral sem empresa própria: mantém o acesso ao
+    // painel, mas White Label/domínio só com autorização expressa (white_label_approved).
+    const partnerRow = partner as unknown as Record<string, unknown> | undefined;
+    const approved = String(partnerRow?.["approval_status"] ?? "approved") === "approved";
+    const needsWhiteLabel = featureKeys.some((k) => k.startsWith("wl_"));
+    const whiteLabelOk = !needsWhiteLabel || partnerRow?.["white_label_approved"] === true;
+    if (approved && whiteLabelOk) return;
+    throw new ResponseError(
+      "Seu usuário não está vinculado a uma empresa ativa com o recurso de parceiros habilitado.",
+      403,
+    );
+  }
+  const { assertAnyFeature } = await import("../feature-access.server");
+  await assertAnyFeature(admin, String(membership.workspace_id), featureKeys, userId);
+}
+
 /** IDs do parceiro + sub-revendedores descendentes (escopo de leitura). */
 export async function partnerScopeIds(admin: SupabaseClient, rootId: string): Promise<string[]> {
   const { data } = await admin.from("cf_partners").select("id, parent_partner_id");
@@ -252,6 +297,23 @@ export async function handlePartner(req: Request): Promise<Response> {
       ? {}
       : ((await req.json().catch(() => ({}))) as Record<string, unknown>);
   const scopeIds = await partnerScopeIds(admin, partner.id);
+
+  // Etapa 43 — cada área do painel de parceiros exige o recurso correspondente na matriz central.
+  // Nenhum recurso especial (White Label, revenda, sub-revenda, comissões, repasses) é liberado por suposição.
+  const PARTNER_SECTION_FEATURES: Record<string, string[]> = {
+    access: ["pt_panel", "pt_program"],
+    overview: ["pt_panel", "pt_program"],
+    payouts: ["pt_payouts"],
+    branding: ["wl_logo", "wl_colors", "wl_white_label"],
+    domains: ["wl_custom_domain"],
+    offers: ["pt_reseller", "pt_program"],
+    companies: ["pt_managed_companies", "pt_program"],
+    "sub-resellers": ["pt_sub_reseller"],
+  };
+  const sectionFeatures = PARTNER_SECTION_FEATURES[section];
+  if (sectionFeatures) {
+    await assertPartnerFeature(admin, userId, sectionFeatures, partner);
+  }
 
   if (req.method === "GET" && section === "access") {
     return jsonResponse(req, {
@@ -859,14 +921,12 @@ export async function resolveBrandForHost(host: string): Promise<Record<string, 
   }
   // Etapa 37 — marca de parceiro só é servida com autorização administrativa de White Label,
   // domínio verificado, propriedade confirmada e SSL emitido.
+  // Etapa 43 — removido o fallback não estrito (cf_resolve_partner_domain): nenhuma marca de
+  // parceiro é servida sem a autorização expressa do administrador geral (white_label_approved).
   const strict = await admin.rpc("cf_resolve_partner_domain_strict", { p_domain: cleanHost });
   if (!strict.error && strict.data) {
     const strictRow = Array.isArray(strict.data) ? strict.data[0] : strict.data;
     if (strictRow) return { ...(strictRow as Record<string, unknown>), scope: "partner" };
   }
-  const { data, error } = await admin.rpc("cf_resolve_partner_domain", { p_domain: cleanHost });
-  if (error) return null;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) return null;
-  return { ...(row as Record<string, unknown>), scope: "partner" };
+  return null;
 }

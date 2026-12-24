@@ -630,6 +630,13 @@ export interface FeatureWorkspaceDetail {
     plan_name: string;
     plan_slug: string;
   } | null;
+  /** Etapa 43 — recursos utilizados pela empresa (consumo atual). */
+  usage?: {
+    clients: number;
+    charges_month: number;
+    members: number;
+    messages_month: number;
+  };
   members: Array<{
     id: string;
     user_id: string;
