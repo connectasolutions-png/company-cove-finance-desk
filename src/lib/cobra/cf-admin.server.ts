@@ -329,6 +329,15 @@ export async function handleRequest(req: Request) {
       const { handleAdminOps } = await import("./advanced/admin-ops.server");
       return await handleAdminOps(admin, req, url, userId);
     }
+    // Etapa 49 — Central de campanhas, descontos e programa de indicação (somente administrador global).
+    if (
+      action.startsWith("campaigns-") ||
+      action.startsWith("referral-") ||
+      action.startsWith("promo-notices-")
+    ) {
+      const { handleAdminCampaigns } = await import("./advanced/admin-campaigns.server");
+      return await handleAdminCampaigns(admin, req, url, userId);
+    }
     // Etapa 41 — Consumo centralizado de Inteligência Artificial (somente administrador global).
     if (action.startsWith("central-ai-usage")) {
       const { handleAdminAi } = await import("./advanced/admin-ai.server");

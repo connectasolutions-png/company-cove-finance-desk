@@ -143,6 +143,31 @@ export async function processPublicPurchaseWebhook(params: {
       workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
       amountCents: Number(purchase.amount_cents ?? 0),
     }).catch(() => null);
+    // Etapa 49 — aprova a indicação e libera a recompensa somente após pagamento confirmado.
+    const { approveReferralOnPayment } = await import("./advanced/campaigns.server");
+    await approveReferralOnPayment(admin, {
+      purchaseId: String(purchase.id),
+      workspaceId: purchase.workspace_id ? String(purchase.workspace_id) : null,
+      amountCents: Number(purchase.amount_cents ?? 0),
+      planSlug: String(purchase.plan_slug ?? ""),
+    }).catch(() => null);
+    // Etapa 49 — confirma o benefício promocional utilizado e contabiliza o uso da campanha.
+    await admin
+      .from("cf_promo_benefit_uses")
+      .update({ status: "applied", updated_at: new Date().toISOString() })
+      .eq("purchase_id", String(purchase.id))
+      .eq("status", "reserved");
+    if (purchase.campaign_id) {
+      const { data: camp } = await admin
+        .from("cf_promo_campaigns")
+        .select("used_count")
+        .eq("id", String(purchase.campaign_id))
+        .maybeSingle();
+      await admin
+        .from("cf_promo_campaigns")
+        .update({ used_count: Number(camp?.used_count ?? 0) + 1, updated_at: new Date().toISOString() })
+        .eq("id", String(purchase.campaign_id));
+    }
 
     // Etapa 19/37 — comissão automática somente sobre pagamento efetivamente aprovado,
     // incluindo a comissão hierárquica do parceiro ascendente quando houver sub-revenda.
@@ -189,6 +214,18 @@ export async function processPublicPurchaseWebhook(params: {
   } else if (nextStatus === "rejected" || nextStatus === "cancelled") {
     const { cancelCouponRedemption } = await import("./commercial.server");
     await cancelCouponRedemption(admin, { purchaseId: String(purchase.id) }).catch(() => null);
+    // Etapa 49 — cancela o benefício promocional e a indicação vinculada à compra.
+    await admin
+      .from("cf_promo_benefit_uses")
+      .update({ status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("purchase_id", String(purchase.id))
+      .eq("status", "reserved");
+    const { reverseReferralOnPayment } = await import("./advanced/campaigns.server");
+    await reverseReferralOnPayment(admin, {
+      purchaseId: String(purchase.id),
+      reason: `Compra cancelada (${mpStatusDetail || mpStatus})`,
+      refunded: false,
+    }).catch(() => null);
     // Etapa 37 — cancelamento de compra com parceiro também estorna a comissão (nunca apaga o histórico).
     if (purchase.partner_id) {
       const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
@@ -200,6 +237,18 @@ export async function processPublicPurchaseWebhook(params: {
       }).catch(() => null);
     }
   } else if (nextStatus === "refunded") {
+    // Etapa 49 — estorno reverte o benefício promocional e a recompensa de indicação, preservando o histórico.
+    await admin
+      .from("cf_promo_benefit_uses")
+      .update({ status: "refunded", updated_at: new Date().toISOString() })
+      .eq("purchase_id", String(purchase.id))
+      .in("status", ["reserved", "applied"]);
+    const { reverseReferralOnPayment } = await import("./advanced/campaigns.server");
+    await reverseReferralOnPayment(admin, {
+      purchaseId: String(purchase.id),
+      reason: `Pagamento estornado no Mercado Pago (${mpStatusDetail || mpStatus})`,
+      refunded: true,
+    }).catch(() => null);
     // Etapa 19/37 — estorno/chargeback/reembolso reverte a comissão sem apagar o histórico.
     const { reverseCommissionForReference } = await import("./advanced/partner-commerce.server");
     const kind = /chargeback/i.test(mpStatusDetail) ? "chargeback" : "refund";
@@ -323,6 +372,15 @@ export async function handleRequest(req: Request): Promise<Response> {
             email,
             purchaseId,
           }).catch(() => null);
+          // Etapa 49 — registra a atribuição do trial sem conceder recompensa financeira automática.
+          const { registerReferralAttribution } = await import("./advanced/campaigns.server");
+          await registerReferralAttribution(admin, {
+            code: referralCodeInput,
+            email,
+            document: cpf,
+            purchaseId,
+            planSlug: slug,
+          }).catch(() => null);
         }
         return jsonResponse(req, {
           data: {
@@ -392,12 +450,25 @@ export async function handleRequest(req: Request): Promise<Response> {
         );
       }
 
-      // Cupom de desconto (opcional): validado no servidor; nunca altera o preço oficial do plano.
-      // Etapa 19 — quando há oferta de parceiro válida, o preço-base é o preço da oferta (já validado no piso).
-      let finalCents = attributedPriceCents;
-      let discountCents = 0;
+      // Etapa 49 — benefícios promocionais (campanha, indicação e cupom) resolvidos e validados
+      // exclusivamente no servidor, com prioridade configurável e sem acúmulo indevido.
+      // Nunca altera o preço oficial do plano: apenas aplica o desconto sobre o preço-base vigente.
+      const { resolveCheckoutBenefit, registerReferralAttribution } = await import(
+        "./advanced/campaigns.server"
+      );
+      const benefit = await resolveCheckoutBenefit(admin, {
+        planSlug: slug,
+        billingType,
+        originalCents: attributedPriceCents,
+        referralCode: referralCodeInput,
+        couponCode: couponCodeInput,
+        email,
+        document: cpf,
+      });
+      const finalCents = benefit.selection.finalCents;
+      const discountCents = benefit.selection.discountCents;
       let appliedCoupon: import("./commercial.server").CouponRow | undefined;
-      if (couponCodeInput) {
+      if (benefit.benefitType === "manual_coupon" && couponCodeInput) {
         const { validateCoupon } = await import("./commercial.server");
         const check = await validateCoupon(admin, {
           code: couponCodeInput,
@@ -406,11 +477,10 @@ export async function handleRequest(req: Request): Promise<Response> {
           amountCents: attributedPriceCents,
           email,
         });
-        if (!check.ok) throw new ResponseError(check.error ?? "Cupom inválido.", 400);
-        finalCents = check.finalCents;
-        discountCents = check.discountCents;
-        appliedCoupon = check.coupon;
+        if (check.ok) appliedCoupon = check.coupon;
       }
+      const effectiveReferralCode =
+        benefit.benefitType === "referral_new_customer" ? benefit.referralCode : "";
 
       const externalReference = `pub_${purchaseId}`;
       const { error: insertError } = await admin.from("cf_plan_purchases").insert({
@@ -420,6 +490,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         plan_name: planName,
         billing_type: billingType,
         amount_cents: finalCents,
+        original_amount_cents: attributedPriceCents,
         status: "pending",
         mp_external_reference: externalReference,
         payer_name: name,
@@ -429,7 +500,10 @@ export async function handleRequest(req: Request): Promise<Response> {
         coupon_id: appliedCoupon?.id ?? null,
         coupon_code: appliedCoupon?.code ?? "",
         discount_cents: discountCents,
-        referral_code: referralCodeInput,
+        referral_code: effectiveReferralCode,
+        campaign_id: benefit.campaignId,
+        benefit_type: benefit.benefitType,
+        benefit_label: benefit.benefitLabel,
         partner_id: attribution.partner?.id ?? null,
         partner_offer_id: attribution.offer?.id ?? null,
         partner_code: attribution.code,
@@ -454,6 +528,28 @@ export async function handleRequest(req: Request): Promise<Response> {
         });
       }
 
+      // Registro idempotente do benefício utilizado (um único registro por compra).
+      await admin
+        .from("cf_promo_benefit_uses")
+        .upsert(
+          {
+            workspace_id: null,
+            purchase_id: purchaseId,
+            campaign_id: benefit.campaignId,
+            referral_id: null,
+            benefit_type: benefit.benefitType,
+            benefit_label: benefit.benefitLabel,
+            plan_slug: slug,
+            original_amount_cents: attributedPriceCents,
+            discount_cents: discountCents,
+            final_amount_cents: finalCents,
+            status: "reserved",
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "purchase_id" },
+        )
+        .then(() => null, () => null);
+
       if (appliedCoupon) {
         const { reserveCouponRedemption } = await import("./commercial.server");
         await reserveCouponRedemption(admin, {
@@ -464,13 +560,24 @@ export async function handleRequest(req: Request): Promise<Response> {
           discountCents,
         }).catch(() => null);
       }
-      if (referralCodeInput) {
-        const { registerReferral } = await import("./commercial.server");
-        await registerReferral(admin, {
-          code: referralCodeInput,
+      if (effectiveReferralCode) {
+        const attributionResult = await registerReferralAttribution(admin, {
+          code: effectiveReferralCode,
           email,
+          document: cpf,
           purchaseId,
-        }).catch(() => null);
+          planSlug: slug,
+          campaignId: benefit.campaignId,
+          discountType: benefit.referralDiscountType,
+          discountValue: benefit.referralDiscountValue,
+          discountCents: benefit.referralDiscountCents,
+        }).catch(() => ({ ok: false as const }));
+        if (attributionResult.ok && attributionResult.referralId) {
+          await admin
+            .from("cf_promo_benefit_uses")
+            .update({ referral_id: attributionResult.referralId })
+            .eq("purchase_id", purchaseId);
+        }
       }
 
       const pix = await createSubscriptionPixPayment({
@@ -509,6 +616,11 @@ export async function handleRequest(req: Request): Promise<Response> {
           original_amount_cents: attributedPriceCents,
           discount_cents: discountCents,
           coupon_code: appliedCoupon?.code ?? "",
+          benefit_type: benefit.benefitType,
+          benefit_label: benefit.benefitLabel,
+          campaign_id: benefit.campaignId ?? "",
+          referral_code: effectiveReferralCode,
+          benefit_notes: benefit.notes,
           partner_code: attribution.partner ? attribution.code : "",
           pix_qr_code: pix.qrCode,
           pix_qr_code_base64: pix.qrCodeBase64,
@@ -575,6 +687,40 @@ export async function handleRequest(req: Request): Promise<Response> {
           discount_cents: attribution.partner
             ? Math.max(0, officialPriceCents - attribution.priceCents)
             : 0,
+        },
+        error: null,
+      });
+    }
+
+    // GET ?action=benefit-preview&plan_slug=...&referral_code=...&coupon_code=...
+    // Etapa 49 — pré-visualização do benefício aplicável (campanha, indicação ou cupom),
+    // sempre calculada no servidor. O navegador nunca define o valor final.
+    if (req.method === "GET" && action === "benefit-preview") {
+      const slug = normalizeSlug(url.searchParams.get("plan_slug") ?? "");
+      const plan = await loadPlanBySlug(admin, slug);
+      if (!plan) throw new ResponseError("Plano não encontrado ou inativo.", 404);
+      const officialPriceCents = Number(plan.monthly_price_cents ?? 0);
+      const { resolveCheckoutBenefit } = await import("./advanced/campaigns.server");
+      const benefit = await resolveCheckoutBenefit(admin, {
+        planSlug: slug,
+        billingType: String(plan.billing_type ?? "monthly"),
+        originalCents: officialPriceCents,
+        referralCode: url.searchParams.get("referral_code") ?? "",
+        couponCode: url.searchParams.get("coupon_code") ?? "",
+        email: url.searchParams.get("email") ?? "",
+      });
+      return jsonResponse(req, {
+        data: {
+          plan_slug: slug,
+          original_amount_cents: officialPriceCents,
+          discount_cents: benefit.selection.discountCents,
+          final_amount_cents: benefit.selection.finalCents,
+          benefit_type: benefit.benefitType,
+          benefit_label: benefit.benefitLabel,
+          campaign_id: benefit.campaignId,
+          referral_code: benefit.referralCode,
+          notes: benefit.notes,
+          rejected: benefit.selection.rejected,
         },
         error: null,
       });

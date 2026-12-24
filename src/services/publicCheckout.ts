@@ -10,11 +10,29 @@ export interface PublicCheckoutResult {
   discount_cents?: number;
   coupon_code?: string;
   partner_code?: string;
+  benefit_type?: string;
+  benefit_label?: string;
+  campaign_id?: string;
+  referral_code?: string;
+  benefit_notes?: string[];
   pix_qr_code?: string;
   pix_qr_code_base64?: string;
   pix_ticket_url?: string;
   pix_expires_at?: string;
   reused?: boolean;
+}
+
+export interface BenefitPreviewResult {
+  plan_slug: string;
+  original_amount_cents: number;
+  discount_cents: number;
+  final_amount_cents: number;
+  benefit_type: string;
+  benefit_label: string;
+  campaign_id: string | null;
+  referral_code: string;
+  notes: string[];
+  rejected: Array<{ type: string; label: string; reason: string }>;
 }
 
 export interface CouponCheckResult {
@@ -100,6 +118,20 @@ export const publicCheckoutApi = {
         plan_slug: input.planSlug,
         partner_code: input.partnerCode,
         offer_code: input.offerCode,
+      },
+    }),
+  benefitPreview: (input: {
+    planSlug: string;
+    referralCode?: string;
+    couponCode?: string;
+    email?: string;
+  }) =>
+    request<BenefitPreviewResult>("benefit-preview", {
+      params: {
+        plan_slug: input.planSlug,
+        referral_code: input.referralCode,
+        coupon_code: input.couponCode,
+        email: input.email,
       },
     }),
 };
