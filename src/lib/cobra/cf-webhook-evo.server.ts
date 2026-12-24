@@ -1,5 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
-import { decryptSecret } from "./crypto.server";
 import { dispatchEvolutionMessage } from "./evolution.server";
 import { createAdminClient, requireAuthContext, ResponseError } from "./supabase.server";
 import { formatCurrencyBRL, formatDateBR, sanitizePhoneNumber } from "./validators.server";
@@ -46,34 +46,49 @@ function buildDynamicBillingPrompt(params: {
 }
 
 async function runOpenAiTurn(params: {
-  apiKey: string;
-  model: string;
+  admin: SupabaseClient;
+  workspaceId: string;
+  userId: string | null;
+  feature: "whatsapp_agent";
   temperature: number;
   systemPrompt: string;
   history: ChatTurn[];
-}): Promise<{ reply: string; extractedLead: Record<string, unknown> | null }> {
-  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${params.apiKey}`,
+}): Promise<{
+  ok: boolean;
+  reply: string;
+  extractedLead: Record<string, unknown> | null;
+  reason: string;
+  code: string;
+}> {
+  // Etapa 41 — o agente de WhatsApp passa pelo serviço central de IA:
+  // plano, consentimento, limite mensal global e por funcionalidade, cache, timeout,
+  // trava de concorrência, custo estimado e registro de uso.
+  const { runCentralAiCall } = await import("./advanced/intelligence/ai-gateway.server");
+  const history = params.history.slice(-12);
+  const lastUser = [...history].reverse().find((m) => m.role === "user");
+  const previous = history.filter((m) => m !== lastUser);
+  const result = await runCentralAiCall(params.admin, {
+    workspaceId: params.workspaceId,
+    userId: params.userId,
+    feature: params.feature,
+    featureKey: "int_ai",
+    systemPrompt: params.systemPrompt,
+    userContent: lastUser?.content ?? "",
+    history: previous,
+    temperature: Number.isFinite(params.temperature) ? params.temperature : 0.35,
+    maxTokens: 500,
+    timeoutMs: 25_000,
+    dataSentSummary: {
+      channel: "whatsapp",
+      history_turns: previous.length,
+      personal_data_sent: "contact_name_and_open_charges_only",
     },
-    body: JSON.stringify({
-      model: params.model || "gpt-4o-mini",
-      temperature: Number.isFinite(params.temperature) ? params.temperature : 0.35,
-      messages: [{ role: "system", content: params.systemPrompt }, ...params.history.slice(-12)],
-    }),
-    signal: AbortSignal.timeout(25_000),
   });
-
-  if (!resp.ok) {
-    const errTxt = await resp.text().catch(() => "");
-    throw new Error(`OpenAI HTTP ${resp.status}: ${errTxt.slice(0, 120)}`);
+  if (!result.ok) {
+    return { ok: false, reply: "", extractedLead: null, reason: result.reason, code: result.code };
   }
 
-  const data = await resp.json();
-  const rawReply = String(data?.choices?.[0]?.message?.content ?? "").trim();
-
+  const rawReply = result.text.trim();
   let extractedLead: Record<string, unknown> | null = null;
   let cleanReply = rawReply;
   const match = rawReply.match(/<LEAD_JSON>([\s\S]*?)<\/LEAD_JSON>/);
@@ -87,8 +102,11 @@ async function runOpenAiTurn(params: {
   }
 
   return {
+    ok: true,
     reply: cleanReply || "Olá! Como posso ajudar com sua cobrança ou atendimento?",
     extractedLead,
+    reason: result.reason,
+    code: result.code,
   };
 }
 
@@ -140,15 +158,6 @@ export async function handleRequest(req: Request): Promise<Response> {
       ]);
 
       const agent = agentRes.data;
-      if (!agent?.openai_key_ciphertext) {
-        return jsonResponse(
-          req,
-          { data: null, error: "Configure sua OpenAI API Key na aba Agente IA antes de simular." },
-          400,
-        );
-      }
-
-      const apiKey = await decryptSecret(String(agent.openai_key_ciphertext), "openai");
       const history: ChatTurn[] = Array.isArray(body.history)
         ? (body.history as ChatTurn[]).slice(-10)
         : [];
@@ -156,7 +165,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
       const systemPrompt = buildDynamicBillingPrompt({
         workspace: (wsRes.data ?? {}) as Record<string, unknown>,
-        agent: agent as Record<string, unknown>,
+        agent: (agent ?? {}) as Record<string, unknown>,
         pendingCharges: (chargesRes.data ?? []) as Array<Record<string, unknown>>,
         knowledge: (kbRes.data ?? []) as Array<{
           title: string;
@@ -165,13 +174,19 @@ export async function handleRequest(req: Request): Promise<Response> {
         }>,
       });
 
+      // Etapa 41 — simulação também passa pelo serviço central de IA (limite, consentimento, registro).
       const aiResult = await runOpenAiTurn({
-        apiKey,
-        model: String(agent.model || "gpt-4o-mini"),
-        temperature: Number(agent.temperature ?? 0.35),
+        admin,
+        workspaceId: auth.workspaceId,
+        userId: auth.userId,
+        feature: "whatsapp_agent",
+        temperature: Number(agent?.temperature ?? 0.35),
         systemPrompt,
         history,
       });
+      if (!aiResult.ok) {
+        return jsonResponse(req, { data: null, error: aiResult.reason }, 429);
+      }
 
       return jsonResponse(req, {
         data: {
@@ -391,8 +406,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       wfRes.data?.is_active === false ||
       !isNodeEnabled("trigger-webhook") ||
       !isNodeEnabled("ai-agent") ||
-      !agent?.enabled ||
-      !agent?.openai_key_ciphertext ||
+      !agent ||
+      !agent.enabled ||
       sessionRes.data?.handoff_to_human === true
     ) {
       return jsonResponse(req, { data: { logged: true, ai_skipped: true }, error: null }, 200);
@@ -410,8 +425,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       pendingCharges = (ch ?? []) as Array<Record<string, unknown>>;
     }
 
-    // 03. AI — Executa turno OpenAI
-    const apiKey = await decryptSecret(String(agent.openai_key_ciphertext), "openai");
+    // 03. AI — Executa turno pelo serviço central de IA (Etapa 41)
     const prevHistory: ChatTurn[] = Array.isArray(sessionRes.data?.messages)
       ? (sessionRes.data.messages as ChatTurn[])
       : [];
@@ -430,12 +444,34 @@ export async function handleRequest(req: Request): Promise<Response> {
     });
 
     const aiResult = await runOpenAiTurn({
-      apiKey,
-      model: String(agent.model || "gpt-4o-mini"),
+      admin,
+      workspaceId: String(workspace.id),
+      userId: null,
+      feature: "whatsapp_agent",
       temperature: Number(agent.temperature ?? 0.35),
       systemPrompt,
       history: nextHistory,
     });
+
+    // Etapa 41 — fallback: provedor indisponível, IA desativada, sem consentimento ou limite atingido.
+    // Não envia resposta automática e não registra a solicitação como concluída.
+    if (!aiResult.ok) {
+      // Etapa 41 — falha/bloqueio não é registrado como concluído: fica como "failed" com o motivo.
+      await recordInboundWebhook(admin, {
+        workspaceId: String(workspace.id),
+        provider: "evolution",
+        eventId: evoEventId,
+        eventType: String(payload.event ?? "messages.upsert"),
+        status: "failed",
+        signatureValid: true,
+        error: `IA não respondeu (${aiResult.code}): ${aiResult.reason}`,
+      });
+      return jsonResponse(
+        req,
+        { data: { logged: true, ai_skipped: true, reason: aiResult.code }, error: null },
+        200,
+      );
+    }
 
     // Salva memória da conversa
     await admin.from("cf_conversation_sessions").upsert(

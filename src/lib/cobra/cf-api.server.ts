@@ -1588,6 +1588,42 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         if (error)
           return jsonResponse(req, { data: null, error: "Erro ao salvar agente IA." }, 500);
+
+        // Etapa 41 — o agente de WhatsApp passa pelo serviço central de IA.
+        // Ao salvar uma chave neste painel, ela é sincronizada (criptografada) para a configuração
+        // central, com o agente de WhatsApp habilitado e o consentimento registrado pelo administrador.
+        if (rawKey.length > 0) {
+          const { encryptSecret: encryptCentral } = await import("./crypto.server");
+          const centralCipher = await encryptCentral(rawKey, "cf_ai_provider");
+          const nowIso = new Date().toISOString();
+          const { data: existingCentral } = await admin
+            .from("cf_ai_provider_config")
+            .select("workspace_id, provider, model")
+            .eq("workspace_id", auth.workspaceId)
+            .maybeSingle();
+          const centralPatch: Record<string, unknown> = {
+            workspace_id: auth.workspaceId,
+            enabled: true,
+            api_key_ciphertext: centralCipher,
+            api_key_last4: rawKey.slice(-4),
+            whatsapp_agent_enabled: true,
+            consent_granted: true,
+            consent_granted_at: nowIso,
+            consent_granted_by: auth.userId,
+            consent_version: "1.0",
+            updated_by: auth.userId,
+            updated_at: nowIso,
+          };
+          // Preserva provedor/modelo já escolhidos na configuração central; só define OpenAI se ainda não houver.
+          if (!existingCentral) {
+            centralPatch.provider = "openai";
+            centralPatch.model = model;
+          }
+          await admin
+            .from("cf_ai_provider_config")
+            .upsert(centralPatch, { onConflict: "workspace_id" });
+        }
+
         return jsonResponse(req, {
           data: {
             saved: true,

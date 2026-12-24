@@ -885,7 +885,7 @@ export const advancedApi = {
       request<IntelReport>("intelligence", { query: { section: "reports", kind, from, to } }),
     patterns: () => request<IntelPatterns>("intelligence", { query: { section: "patterns" } }),
     provider: () =>
-      request<{ config: IntelProviderConfig; monthly_used: number }>("intelligence", {
+      request<{ config: IntelProviderConfig; monthly_used: number; consent: IntelConsentSummary }>("intelligence", {
         query: { section: "provider" },
       }),
     saveProvider: (payload: Record<string, unknown>) =>
@@ -2036,9 +2036,25 @@ export interface IntelProviderConfig {
   cache_ttl_minutes: number;
   has_key: boolean;
   generative_assistant_enabled: boolean;
+  whatsapp_agent_enabled: boolean;
+  consent_granted: boolean;
+  consent_granted_at: string | null;
+  consent_version: string;
+  feature_limits: Record<string, number>;
+  input_cost_per_1m_cents: number;
+  output_cost_per_1m_cents: number;
   last_verified_at: string | null;
   last_verified_status: string;
   last_verified_message: string;
+}
+
+export interface IntelConsentSummary {
+  version: string;
+  granted: boolean;
+  granted_at: string | null;
+  provider: string;
+  data_sent: string[];
+  data_not_sent: string[];
 }
 
 // ── Tipos da Fase 7 (Planejamento e Gestão Financeira Avançada) ──────────────

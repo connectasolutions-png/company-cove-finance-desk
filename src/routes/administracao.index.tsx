@@ -33,6 +33,7 @@ import { AdminValidationPanel } from "@/components/admin/AdminValidationPanel";
 import { AdminFunctionalTestsPanel } from "@/components/admin/AdminFunctionalTestsPanel";
 import { AdminDiagnosticsPanel } from "@/components/admin/AdminDiagnosticsPanel";
 import { AdminBackupPanel } from "@/components/admin/AdminBackupPanel";
+import { AdminAiUsagePanel } from "@/components/admin/AdminAiUsagePanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -46,6 +47,7 @@ const sections = [
   ["partners", "Parceiros e revendedores", Building2],
   ["whitelabel", "White label e domínios", Building2],
   ["usage", "Utilização dos limites", Gauge],
+  ["ai", "Consumo de IA", Activity],
   ["support", "Sugestões e atendimento", LifeBuoy],
   ["health", "Saúde das integrações", ShieldCheck],
   ["backup", "Backup e recuperação", ShieldCheck],
@@ -153,6 +155,8 @@ function AdminPage() {
         <SettingsForm />
       ) : current === "usage" ? (
         <Usage />
+      ) : current === "ai" ? (
+        <AdminAiUsagePanel />
       ) : current === "support" ? (
         <AdminSupportPanel />
       ) : current === "commercial" ? (

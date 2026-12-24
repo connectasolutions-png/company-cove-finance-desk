@@ -17,7 +17,6 @@ import {
   loadProviderConfig,
   logUsage,
   monthlyUsageCount,
-  resolveApiKey,
   saveProviderConfig,
 } from "./provider.server";
 
@@ -89,7 +88,11 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     if (req.method === "GET") {
       const config = await loadProviderConfig(ctx);
       const used = await monthlyUsageCount(ctx);
-      return jsonResponse(req, { data: { config, monthly_used: used }, error: null });
+      const { consentSummary } = await import("./ai-gateway.server");
+      return jsonResponse(req, {
+        data: { config, monthly_used: used, consent: consentSummary(config) },
+        error: null,
+      });
     }
     if (req.method === "POST" || req.method === "PATCH") {
       const config = await saveProviderConfig(ctx, body);
@@ -102,38 +105,33 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     assertCan(ctx.access, "ai", "edit");
     if (req.method !== "POST") throw new ResponseError("Método não permitido.", 405);
     const config = await loadProviderConfig(ctx);
-    const apiKey = await resolveApiKey(ctx);
     const now = new Date().toISOString();
     let status = "not_configured";
     let message = "Configure a chave do provedor antes de testar.";
-    if (config.has_key && apiKey) {
-      const used = await monthlyUsageCount(ctx);
-      if (config.monthly_request_limit > 0 && used >= config.monthly_request_limit) {
+    if (config.has_key) {
+      // Etapa 41 — o teste de conexão também passa pelo serviço central (limite, trava e registro).
+      const { runCentralAiCall } = await import("./ai-gateway.server");
+      const probe = await runCentralAiCall(admin, {
+        workspaceId: auth.workspaceId,
+        userId: auth.userId,
+        feature: "provider_test",
+        featureKey: "int_ai",
+        systemPrompt: "Você é um verificador de conexão. Responda apenas: OK",
+        userContent: "Teste de conexão do provedor de IA. Nenhum dado financeiro é enviado.",
+        temperature: 0,
+        maxTokens: 16,
+        timeoutMs: 15_000,
+        dataSentSummary: { connection_test: true, personal_data_sent: false },
+      });
+      if (probe.ok) {
+        status = "ok";
+        message = `Conexão validada com ${probe.provider}/${probe.model}.`;
+      } else if (probe.code === "limit_reached" || probe.code === "feature_limit_reached") {
         status = "blocked";
-        message = "Limite mensal de requisições atingido; teste não executado.";
+        message = `${probe.reason} Teste não executado.`;
       } else {
-        try {
-          const { tryGenerativeAnswer: probe } = await import("./generative.server");
-          const probeRes = await probe(
-            ctx,
-            { ...config, enabled: true, generative_assistant_enabled: true },
-            {
-              question: "Teste de conexão. Responda apenas: OK",
-              facts: "Teste de conexão do provedor de IA. Nenhum dado financeiro é enviado.",
-              period: { from: todayIso(), to: todayIso() },
-            },
-          );
-          if (probeRes.used) {
-            status = "ok";
-            message = `Conexão validada com ${config.provider}/${config.model}.`;
-          } else {
-            status = "error";
-            message = probeRes.reason.slice(0, 200);
-          }
-        } catch (err) {
-          status = "error";
-          message = err instanceof Error ? err.message.slice(0, 200) : "Falha no teste de conexão.";
-        }
+        status = "error";
+        message = probe.reason.slice(0, 200);
       }
     }
     await admin
@@ -148,7 +146,7 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
     assertCan(ctx.access, "ai", "view");
     const { data } = await admin
       .from("cf_ai_usage_logs")
-      .select("id, feature, provider, model, status, prompt_tokens, completion_tokens, latency_ms, error_message, cache_key, data_sent_summary, created_at")
+      .select("id, feature, provider, model, status, prompt_tokens, completion_tokens, total_tokens, estimated_cost_cents, latency_ms, error_message, cache_key, consent_version, data_sent_summary, created_at")
       .eq("workspace_id", auth.workspaceId)
       .order("created_at", { ascending: false })
       .limit(60);
@@ -313,11 +311,18 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
         return jsonResponse(req, { data: cached.content, error: null });
       }
     }
-    // Etapa 32/38 — limite mensal de requisições: bloqueia apenas o uso generativo pago.
-    // Respostas determinísticas (sem custo e sem envio a provedores) continuam disponíveis.
+    // Etapa 32/38/41 — limite mensal de requisições: bloqueia apenas o uso generativo pago.
+    // Respostas determinísticas (sem custo e sem envio a provedores) continuam disponíveis (fallback).
     const used = await monthlyUsageCount(ctx);
-    const generativeActive = config.enabled && config.has_key && config.generative_assistant_enabled;
+    const generativeActive =
+      config.enabled &&
+      config.has_key &&
+      config.consent_granted &&
+      config.generative_assistant_enabled;
+    let generativeBlockedReason = "";
     if (generativeActive && config.monthly_request_limit > 0 && used >= config.monthly_request_limit) {
+      generativeBlockedReason =
+        "Limite mensal de requisições de IA atingido. A resposta determinística foi utilizada; ajuste o limite nas configurações ou aguarde o próximo mês.";
       await logUsage(ctx, {
         feature: "assistant",
         provider: config.provider,
@@ -325,19 +330,45 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
         status: "blocked",
         error_message: "Limite mensal de requisições de IA atingido.",
       });
-      throw new ResponseError(
-        "Limite mensal de requisições de IA atingido. Ajuste o limite nas configurações, desative o uso generativo ou aguarde o próximo mês.",
-        429,
-      );
+    }
+    const assistantFeatureLimit = config.feature_limits["assistant"];
+    if (
+      !generativeBlockedReason &&
+      generativeActive &&
+      typeof assistantFeatureLimit === "number" &&
+      assistantFeatureLimit > 0
+    ) {
+      const { monthlyUsageCountForWorkspace } = await import("./provider.server");
+      const usedAssistant = await monthlyUsageCountForWorkspace(admin, auth.workspaceId, "assistant");
+      if (usedAssistant >= assistantFeatureLimit) {
+        generativeBlockedReason =
+          "Limite mensal de requisições do assistente financeiro atingido. A resposta determinística foi utilizada.";
+        await logUsage(ctx, {
+          feature: "assistant",
+          provider: config.provider,
+          model: config.model,
+          status: "blocked",
+          error_message: "Limite mensal de requisições do assistente atingido.",
+        });
+      }
     }
     const answer = answerQuestion(data, question, today);
-    // Etapa 38 — camada generativa OPCIONAL: só roda com provedor ativo + uso generativo habilitado.
+    // Etapa 38/41 — camada generativa OPCIONAL: só roda com provedor ativo + uso generativo habilitado.
     // Envia apenas números agregados (sem dados pessoais) e cai para a resposta determinística em falha.
-    const gen = await tryGenerativeAnswer(ctx, config, {
-      question,
-      facts: `${answer.answer} Critério: ${answer.criteria}`,
-      period: answer.period,
-    });
+    const gen = generativeBlockedReason
+      ? {
+          used: false,
+          text: "",
+          model: "deterministic",
+          provider: "deterministic",
+          reason: generativeBlockedReason,
+          data_sent: { aggregated_numbers_only: true, personal_data_sent: false },
+        }
+      : await tryGenerativeAnswer(ctx, config, {
+          question,
+          facts: `${answer.answer} Critério: ${answer.criteria}`,
+          period: answer.period,
+        });
     const finalAnswer = {
       ...answer,
       answer: gen.used ? gen.text : answer.answer,
@@ -349,7 +380,7 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
         data_sent: gen.data_sent,
       },
     };
-    if (!gen.used) {
+    if (!gen.used && !generativeBlockedReason) {
       await logUsage(ctx, {
         feature: "assistant",
         provider: "deterministic",

@@ -347,6 +347,77 @@ export interface CentralOpsHub {
   active_webhooks: number;
 }
 
+export interface CentralAiUsageWorkspace {
+  workspace_id: string;
+  workspace_name: string;
+  requests: number;
+  cached: number;
+  errors: number;
+  blocked: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated_cost_cents: number;
+  month_requests: number;
+  monthly_limit: number;
+  provider: string;
+  model: string;
+  enabled: boolean;
+  consent_granted: boolean;
+  last_activity_at: string;
+}
+
+export interface CentralAiUsage {
+  generated_at: string;
+  window_days: number;
+  totals: {
+    requests: number;
+    cached: number;
+    errors: number;
+    blocked: number;
+    total_tokens: number;
+    estimated_cost_cents: number;
+    companies_with_ai: number;
+    companies_enabled: number;
+    companies_with_consent: number;
+  };
+  workspaces: CentralAiUsageWorkspace[];
+  by_feature: Array<{
+    feature: string;
+    requests: number;
+    errors: number;
+    total_tokens: number;
+    estimated_cost_cents: number;
+  }>;
+  by_provider: Array<{
+    provider: string;
+    requests: number;
+    total_tokens: number;
+    estimated_cost_cents: number;
+  }>;
+  by_status: Record<string, number>;
+}
+
+export interface CentralAiUsageDetail {
+  workspace: { id: string; name: string } | null;
+  config: Record<string, unknown> | null;
+  history: Array<{
+    id: string;
+    feature: string;
+    provider: string;
+    model: string;
+    status: string;
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    estimated_cost_cents: number;
+    latency_ms: number;
+    error_message: string;
+    consent_version: string;
+    created_at: string;
+  }>;
+}
+
 // Etapa 31 — Prontidão para publicação (go-live)
 export interface LaunchAutoItem {
   key: string;
@@ -519,6 +590,13 @@ export const centralApi = {
   setWorkspaceDomainSsl: (body: { domain_id: string; ssl_status: string }) =>
     adminRequest<Record<string, unknown>>("central-workspace-domain-ssl", { method: "POST", body }),
   opsHub: () => adminRequest<CentralOpsHub>("central-ops-hub"),
+  // Etapa 41 — Consumo centralizado de Inteligência Artificial
+  aiUsage: (days = 30) =>
+    adminRequest<CentralAiUsage>("central-ai-usage", { query: { days: String(days) } }),
+  aiUsageDetail: (workspaceId: string) =>
+    adminRequest<CentralAiUsageDetail>("central-ai-usage-detail", {
+      query: { workspace_id: workspaceId },
+    }),
   // Etapa 36 — Central de saúde das integrações (visão global da plataforma)
   health: () => adminRequest<PlatformHealthPayload>("central-health"),
   healthCheck: () =>

@@ -1,11 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { advancedApi, type IntelProviderConfig } from "@/services/advanced";
+import {
+  advancedApi,
+  type IntelConsentSummary,
+  type IntelProviderConfig,
+} from "@/services/advanced";
+
+const FEATURE_LABELS: Array<{ key: string; label: string }> = [
+  { key: "assistant", label: "Assistente financeiro" },
+  { key: "narrative", label: "Relatórios inteligentes" },
+  { key: "whatsapp_agent", label: "Agente de WhatsApp" },
+];
 
 export const ProviderPanel: React.FC = () => {
   const { notify } = useApp();
   const [config, setConfig] = useState<IntelProviderConfig | null>(null);
+  const [consent, setConsent] = useState<IntelConsentSummary | null>(null);
   const [used, setUsed] = useState(0);
   const [apiKey, setApiKey] = useState("");
   const [loading, setLoading] = useState(true);
@@ -17,6 +28,7 @@ export const ProviderPanel: React.FC = () => {
     try {
       const res = await advancedApi.intelligence.provider();
       setConfig(res.config);
+      setConsent(res.consent ?? null);
       setUsed(res.monthly_used);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao carregar configuração de IA.", "bad");
@@ -36,6 +48,7 @@ export const ProviderPanel: React.FC = () => {
       setConfig(res.config);
       setApiKey("");
       notify("Configuração de IA salva.", "good");
+      void load();
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao salvar configuração.", "bad");
     } finally {
@@ -56,8 +69,20 @@ export const ProviderPanel: React.FC = () => {
     }
   }
 
+  function setFeatureLimit(key: string, value: number) {
+    if (!config) return;
+    const next = { ...config.feature_limits };
+    if (!Number.isFinite(value) || value <= 0) delete next[key];
+    else next[key] = Math.round(value);
+    setConfig({ ...config, feature_limits: next });
+  }
+
   if (loading || !config) {
-    return <div className="cf-card p-6 text-sm" style={{ color: "var(--ink-3)" }}>Carregando configuração de IA...</div>;
+    return (
+      <div className="cf-card p-6 text-sm" style={{ color: "var(--ink-3)" }}>
+        Carregando configuração de IA...
+      </div>
+    );
   }
 
   return (
@@ -76,7 +101,9 @@ export const ProviderPanel: React.FC = () => {
             <span style={{ color: "var(--ink-2)" }}>Provedor</span>
             <select
               value={config.provider}
-              onChange={(e) => setConfig({ ...config, provider: e.target.value as IntelProviderConfig["provider"] })}
+              onChange={(e) =>
+                setConfig({ ...config, provider: e.target.value as IntelProviderConfig["provider"] })
+              }
               className="cf-input px-2 py-1.5 block w-full"
             >
               <option value="openai">OpenAI</option>
@@ -86,34 +113,176 @@ export const ProviderPanel: React.FC = () => {
           </label>
           <label className="space-y-1">
             <span style={{ color: "var(--ink-2)" }}>Modelo</span>
-            <input value={config.model} onChange={(e) => setConfig({ ...config, model: e.target.value })} className="cf-input px-2 py-1.5 block w-full" />
+            <input
+              value={config.model}
+              onChange={(e) => setConfig({ ...config, model: e.target.value })}
+              className="cf-input px-2 py-1.5 block w-full"
+            />
           </label>
           <label className="space-y-1">
-            <span style={{ color: "var(--ink-2)" }}>Chave de API {config.has_key ? `(salva ••••${config.api_key_last4})` : "(não configurada)"}</span>
-            <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Informe para substituir a chave" className="cf-input px-2 py-1.5 block w-full" />
+            <span style={{ color: "var(--ink-2)" }}>
+              Chave de API {config.has_key ? `(salva ••••${config.api_key_last4})` : "(não configurada)"}
+            </span>
+            <input
+              type="password"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="Informe para substituir a chave"
+              className="cf-input px-2 py-1.5 block w-full"
+            />
           </label>
           <label className="space-y-1">
             <span style={{ color: "var(--ink-2)" }}>Limite mensal de requisições</span>
-            <input type="number" min={0} max={100000} value={config.monthly_request_limit} onChange={(e) => setConfig({ ...config, monthly_request_limit: Number(e.target.value) })} className="cf-input px-2 py-1.5 block w-full" />
+            <input
+              type="number"
+              min={0}
+              max={100000}
+              value={config.monthly_request_limit}
+              onChange={(e) =>
+                setConfig({ ...config, monthly_request_limit: Number(e.target.value) })
+              }
+              className="cf-input px-2 py-1.5 block w-full"
+            />
           </label>
           <label className="space-y-1">
             <span style={{ color: "var(--ink-2)" }}>Cache de respostas (minutos)</span>
-            <input type="number" min={0} max={1440} value={config.cache_ttl_minutes} onChange={(e) => setConfig({ ...config, cache_ttl_minutes: Number(e.target.value) })} className="cf-input px-2 py-1.5 block w-full" />
+            <input
+              type="number"
+              min={0}
+              max={1440}
+              value={config.cache_ttl_minutes}
+              onChange={(e) => setConfig({ ...config, cache_ttl_minutes: Number(e.target.value) })}
+              className="cf-input px-2 py-1.5 block w-full"
+            />
+          </label>
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Custo por 1M tokens de entrada (centavos)</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={config.input_cost_per_1m_cents}
+              onChange={(e) =>
+                setConfig({ ...config, input_cost_per_1m_cents: Number(e.target.value) })
+              }
+              className="cf-input px-2 py-1.5 block w-full"
+            />
+          </label>
+          <label className="space-y-1">
+            <span style={{ color: "var(--ink-2)" }}>Custo por 1M tokens de saída (centavos)</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={config.output_cost_per_1m_cents}
+              onChange={(e) =>
+                setConfig({ ...config, output_cost_per_1m_cents: Number(e.target.value) })
+              }
+              className="cf-input px-2 py-1.5 block w-full"
+            />
           </label>
         </div>
-        <label className="flex items-start gap-2 p-3 rounded-xl border" style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          {FEATURE_LABELS.map((f) => (
+            <label key={f.key} className="space-y-1">
+              <span style={{ color: "var(--ink-2)" }}>Limite mensal · {f.label}</span>
+              <input
+                type="number"
+                min={0}
+                max={100000}
+                value={config.feature_limits[f.key] ?? 0}
+                onChange={(e) => setFeatureLimit(f.key, Number(e.target.value))}
+                className="cf-input px-2 py-1.5 block w-full"
+                placeholder="0 = usa o limite geral"
+              />
+            </label>
+          ))}
+        </div>
+
+        <label
+          className="flex items-start gap-2 p-3 rounded-xl border"
+          style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}
+        >
           <input
             type="checkbox"
             checked={config.generative_assistant_enabled}
-            onChange={(e) => setConfig({ ...config, generative_assistant_enabled: e.target.checked })}
+            onChange={(e) =>
+              setConfig({ ...config, generative_assistant_enabled: e.target.checked })
+            }
             className="mt-0.5"
           />
           <span style={{ color: "var(--ink-2)" }}>
-            <strong>Usar IA generativa no assistente financeiro.</strong> Quando desmarcado, o assistente responde
-            apenas por regras determinísticas (sem custo e sem envio a provedores externos). Quando marcado, a
-            pergunta do gestor e os números agregados da resposta são enviados ao provedor escolhido.
+            <strong>Usar IA generativa no assistente financeiro e nos relatórios.</strong> Quando
+            desmarcado, o assistente responde apenas por regras determinísticas (sem custo e sem envio a
+            provedores externos). Quando marcado, a pergunta do gestor e os números agregados são enviados
+            ao provedor escolhido.
           </span>
         </label>
+
+        <label
+          className="flex items-start gap-2 p-3 rounded-xl border"
+          style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}
+        >
+          <input
+            type="checkbox"
+            checked={config.whatsapp_agent_enabled}
+            onChange={(e) => setConfig({ ...config, whatsapp_agent_enabled: e.target.checked })}
+            className="mt-0.5"
+          />
+          <span style={{ color: "var(--ink-2)" }}>
+            <strong>Usar IA no agente de WhatsApp.</strong> O agente passa pelo controle central (limite
+            mensal, consentimento, cache e registro de uso). Envia ao provedor a mensagem recebida, o nome
+            do contato, as cobranças em aberto e a base de conhecimento da empresa. CPF, e-mail e
+            documentos não são enviados.
+          </span>
+        </label>
+
+        <label
+          className="flex items-start gap-2 p-3 rounded-xl border"
+          style={{ borderColor: "var(--line)", backgroundColor: "var(--card-2)" }}
+        >
+          <input
+            type="checkbox"
+            checked={config.consent_granted}
+            onChange={(e) => setConfig({ ...config, consent_granted: e.target.checked })}
+            className="mt-0.5"
+          />
+          <span style={{ color: "var(--ink-2)" }}>
+            <strong>Consentimento de envio de dados ao provedor externo.</strong> Sem este consentimento
+            registrado, nenhuma chamada é feita ao provedor. Provedor selecionado:{" "}
+            <strong>{config.provider}</strong>
+            {config.consent_granted_at
+              ? ` · registrado em ${new Date(config.consent_granted_at).toLocaleString("pt-BR")}`
+              : ""}
+            {config.consent_version ? ` · versão ${config.consent_version}` : ""}.
+          </span>
+        </label>
+
+        {consent ? (
+          <div
+            className="rounded-xl border p-3 space-y-1 text-[11px]"
+            style={{ borderColor: "var(--line)", color: "var(--ink-2)" }}
+          >
+            <p className="font-semibold" style={{ color: "var(--ink)" }}>
+              Dados que podem ser enviados ao provedor ({consent.provider})
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {consent.data_sent.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+            <p className="font-semibold pt-1" style={{ color: "var(--ink)" }}>
+              Dados que nunca são enviados
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {consent.data_not_sent.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -152,12 +321,22 @@ export const ProviderPanel: React.FC = () => {
         </div>
         <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
           Status: <strong>{config.enabled ? "IA ativada" : "IA desativada"}</strong> · Uso generativo:{" "}
-          <strong>{config.generative_assistant_enabled ? "habilitado" : "desabilitado (determinístico)"}</strong> · Uso no
+          <strong>
+            {config.generative_assistant_enabled ? "habilitado" : "desabilitado (determinístico)"}
+          </strong>{" "}
+          · Agente WhatsApp: <strong>{config.whatsapp_agent_enabled ? "habilitado" : "desabilitado"}</strong>{" "}
+          · Consentimento: <strong>{config.consent_granted ? "registrado" : "pendente"}</strong> · Uso no
           mês: {used} de {config.monthly_request_limit} requisições.
         </p>
         {config.last_verified_at ? (
-          <p className="text-[11px]" style={{ color: config.last_verified_status === "ok" ? "var(--good)" : "var(--warn)" }}>
-            Último teste em {new Date(config.last_verified_at).toLocaleString("pt-BR")}: {config.last_verified_message}
+          <p
+            className="text-[11px]"
+            style={{
+              color: config.last_verified_status === "ok" ? "var(--good)" : "var(--warn)",
+            }}
+          >
+            Último teste em {new Date(config.last_verified_at).toLocaleString("pt-BR")}:{" "}
+            {config.last_verified_message}
           </p>
         ) : (
           <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
@@ -165,10 +344,9 @@ export const ProviderPanel: React.FC = () => {
           </p>
         )}
         <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
-          Ao ativar a IA, a empresa autoriza o envio ao provedor escolhido apenas de números agregados
-          (totais, contagens e período) e da pergunta digitada pelo gestor. Nomes, telefones, CPF e
-          dados de clientes não são enviados. O limite mensal e o cache de respostas são aplicados no
-          servidor; ao atingir o limite, novas consultas são bloqueadas até o próximo mês.
+          O limite mensal geral, os limites por funcionalidade, o cache por empresa e a trava contra
+          requisições simultâneas são aplicados no servidor. Ao atingir o limite, novas consultas são
+          bloqueadas até o próximo mês e o assistente continua respondendo de forma determinística.
         </p>
       </section>
 

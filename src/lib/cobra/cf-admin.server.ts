@@ -329,6 +329,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminOps } = await import("./advanced/admin-ops.server");
       return await handleAdminOps(admin, req, url, userId);
     }
+    // Etapa 41 — Consumo centralizado de Inteligência Artificial (somente administrador global).
+    if (action.startsWith("central-ai-usage")) {
+      const { handleAdminAi } = await import("./advanced/admin-ai.server");
+      return await handleAdminAi(admin, req, url, userId);
+    }
     // Etapa 45 — Backup, integridade e recuperação (somente administrador global).
     if (action.startsWith("central-backup")) {
       const { handleAdminBackup } = await import("./advanced/backup-recovery.server");

@@ -1,6 +1,5 @@
 import { jsonResponse } from "../cors.server";
 import { assertCan } from "../access.server";
-import { decryptSecret } from "../crypto.server";
 import { ResponseError } from "../supabase.server";
 import { formatCurrencyBRL } from "../validators.server";
 import { addDaysIso, isIsoDate, lastMonths, monthKey, monthLabel, todayIso, type AdvCtx } from "./context";
@@ -338,7 +337,7 @@ export async function handleAiInsights(ctx: AdvCtx): Promise<Response> {
     const to = isIsoDate(body.to) ? String(body.to) : todayIso();
     const from = isIsoDate(body.from) ? String(body.from) : addDaysIso(to, -89);
 
-    const [chargesRes, txRes, aiCfgRes] = await Promise.all([
+    const [chargesRes, txRes] = await Promise.all([
       admin
         .from("cf_charges")
         .select("status, amount_cents, paid_amount_cents, due_date, paid_at")
@@ -350,11 +349,6 @@ export async function handleAiInsights(ctx: AdvCtx): Promise<Response> {
         .eq("workspace_id", auth.workspaceId)
         .neq("status", "cancelled")
         .limit(2000),
-      admin
-        .from("cf_ai_agent_config")
-        .select("openai_key_ciphertext, model")
-        .eq("workspace_id", auth.workspaceId)
-        .maybeSingle(),
     ]);
     const charges = (chargesRes.data ?? []) as Array<Record<string, unknown>>;
     const tx = (txRes.data ?? []) as Array<Record<string, unknown>>;
@@ -387,66 +381,31 @@ export async function handleAiInsights(ctx: AdvCtx): Promise<Response> {
     } Nenhuma ação financeira é executada automaticamente.`;
     let model = "deterministic";
 
-    // Etapa 32 — limite mensal de requisições de IA aplicado também ao relatório narrativo.
-    const { loadProviderConfig, monthlyUsageCount, logUsage } = await import(
-      "./intelligence/provider.server"
-    );
-    const providerCfg = await loadProviderConfig(ctx);
-    const usedThisMonth = await monthlyUsageCount(ctx);
-    const limitReached =
-      providerCfg.monthly_request_limit > 0 && usedThisMonth >= providerCfg.monthly_request_limit;
-
-    const keyCipher = String(aiCfgRes.data?.openai_key_ciphertext ?? "");
-    if (keyCipher && limitReached) {
-      await logUsage(ctx, {
-        feature: "narrative",
-        provider: providerCfg.provider,
-        model: providerCfg.model,
-        status: "blocked",
-        error_message: "Limite mensal de requisições de IA atingido.",
-      });
-    } else if (keyCipher) {
-      try {
-        const apiKey = await decryptSecret(keyCipher, "openai");
-        if (apiKey) {
-          const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-            body: JSON.stringify({
-              model: String(aiCfgRes.data?.model ?? "gpt-4o-mini"),
-              temperature: 0.2,
-              messages: [
-                {
-                  role: "system",
-                  content:
-                    "Você é um analista financeiro consultivo. Responda em português do Brasil, em no máximo 6 frases, usando SOMENTE os números fornecidos. Nunca invente valores. Nunca proponha executar pagamentos, descontos ou envios automaticamente; apenas recomende ações para o usuário decidir.",
-                },
-                { role: "user", content: `${facts}\n\nPergunta do gestor: ${prompt}` },
-              ],
-            }),
-            signal: AbortSignal.timeout(20_000),
-          });
-          if (resp.ok) {
-            const json = (await resp.json()) as {
-              choices?: Array<{ message?: { content?: string } }>;
-            };
-            const text = json.choices?.[0]?.message?.content?.trim();
-            if (text) {
-              answer = text;
-              model = String(aiCfgRes.data?.model ?? "gpt-4o-mini");
-            }
-          }
-        }
-      } catch {
-        // mantém resposta determinística
-      }
-      await logUsage(ctx, {
-        feature: "narrative",
-        provider: providerCfg.provider,
-        model: model === "deterministic" ? "deterministic" : model,
-        status: model === "deterministic" ? "error" : "ok",
-        error_message: model === "deterministic" ? "Falha na chamada ao provedor de IA." : "",
-      });
+    // Etapa 41 — o relatório narrativo passa pelo serviço central de IA
+    // (plano, consentimento, limite mensal global e por funcionalidade, cache, custo e registro).
+    const { runCentralAiCall } = await import("./intelligence/ai-gateway.server");
+    const narrative = await runCentralAiCall(admin, {
+      workspaceId: auth.workspaceId,
+      userId: auth.userId,
+      feature: "narrative",
+      featureKey: "int_ai_reports",
+      systemPrompt:
+        "Você é um analista financeiro consultivo. Responda em português do Brasil, em no máximo 6 frases, usando SOMENTE os números fornecidos. Nunca invente valores. Nunca proponha executar pagamentos, descontos ou envios automaticamente; apenas recomende ações para o usuário decidir.",
+      userContent: `${facts}\n\nPergunta do gestor: ${prompt}`,
+      temperature: 0.2,
+      maxTokens: 400,
+      timeoutMs: 20_000,
+      cacheKey: `${from}:${to}:${prompt}`,
+      dataSentSummary: {
+        period: { from, to },
+        aggregated_numbers_only: true,
+        personal_data_sent: false,
+        prompt_chars: prompt.length,
+      },
+    });
+    if (narrative.ok && narrative.text) {
+      answer = narrative.text;
+      model = narrative.model;
     }
 
     const { data: saved } = await admin
