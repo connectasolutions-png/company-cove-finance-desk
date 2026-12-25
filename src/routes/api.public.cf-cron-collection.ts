@@ -23,6 +23,14 @@ async function handle({ request }: { request: Request }) {
     const origin = new URL(request.url).origin;
     const runOwner = `cron:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
     const results: Array<Record<string, unknown>> = [];
+    // Etapa 50 — manutenção promocional global: expira recompensas vencidas, devolve recompensas
+    // de checkouts abandonados e encerra campanhas expiradas.
+    const { runPromoMaintenance } = await import("@/lib/cobra/advanced/reward-apply.server");
+    const promoMaintenance = await runPromoMaintenance(admin).catch(() => ({
+      rewards_expired: 0,
+      rewards_released: 0,
+      campaigns_closed: 0,
+    }));
     for (const ws of workspaces ?? []) {
       const workspaceId = String(ws.id);
       const startedAt = Date.now();
@@ -144,6 +152,7 @@ async function handle({ request }: { request: Request }) {
         data: {
           processed_workspaces: results.length,
           executed_at: new Date().toISOString(),
+          promo_maintenance: promoMaintenance,
           results,
         },
         error: null,

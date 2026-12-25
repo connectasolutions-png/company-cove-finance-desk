@@ -17,7 +17,7 @@ import { LandingFooter } from "./LandingFooter";
 import { LandingAuthCard, type AuthMode } from "./LandingAuthCard";
 import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
 import { usePublicPromo } from "@/hooks/usePublicPromo";
-import { captureReferralCodeFromUrl } from "@/services/promo";
+import { captureReferralCodeFromUrl, registerReferralVisitor } from "@/services/promo";
 import { PromoBanner } from "./PromoBanner";
 import { LandingReferralSection } from "./LandingReferralSection";
 
@@ -40,8 +40,10 @@ export const LandingPage: React.FC = () => {
 
   useEffect(() => {
     trackEvent("page_view");
-    // Etapa 49 — preserva o código de indicação recebido pelo link (?ref=CODIGO).
-    captureReferralCodeFromUrl();
+    // Etapa 49/50 — preserva o código de indicação recebido pelo link (?ref=CODIGO)
+    // e registra o visitante identificado no servidor (sem liberar recompensa).
+    const code = captureReferralCodeFromUrl();
+    if (code) void registerReferralVisitor(code);
   }, []);
 
   const scrollToAccess = (mode: AuthMode) => {

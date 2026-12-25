@@ -5,6 +5,7 @@ import { Modal } from "./Modal";
 import { subscriptionApi, type CheckoutResult } from "@/services/subscription";
 import { getOfficialPlan, formatPlanLimit } from "@/lib/plans";
 import { formatCurrencyBRL } from "@/utils/validators";
+import { readStoredReferralCode } from "@/services/promo";
 
 interface Props {
   open: boolean;
@@ -69,7 +70,12 @@ export const PlanCheckoutModal: React.FC<Props> = ({ open, planSlug, onClose, on
     setError(null);
     setPhase("creating");
     try {
-      const res = await subscriptionApi.checkout(plan.slug, undefined, couponCode.trim().toUpperCase() || undefined);
+      const res = await subscriptionApi.checkout(
+        plan.slug,
+        undefined,
+        couponCode.trim().toUpperCase() || undefined,
+        readStoredReferralCode() || undefined,
+      );
       if (res.mode === "trial") {
         setPhase("approved");
         onActivated();
@@ -150,6 +156,21 @@ export const PlanCheckoutModal: React.FC<Props> = ({ open, planSlug, onClose, on
             <p className="text-sm text-muted-foreground">
               Escaneie o QR Code ou use o PIX copia e cola. A confirmação é feita pelo Mercado Pago.
             </p>
+            {Number(checkout.discount_cents ?? 0) > 0 ? (
+              <div
+                className="rounded-lg px-3 py-2 text-xs"
+                style={{ backgroundColor: "color-mix(in srgb, var(--good) 12%, transparent)" }}
+              >
+                <p className="font-semibold">
+                  Benefício aplicado: {checkout.benefit_label || "desconto promocional"}
+                </p>
+                <p className="mt-0.5">
+                  De {formatCurrencyBRL(Number(checkout.original_amount_cents ?? 0))} por{" "}
+                  <strong>{formatCurrencyBRL(Number(checkout.amount_cents ?? 0))}</strong> — economia de{" "}
+                  {formatCurrencyBRL(Number(checkout.discount_cents ?? 0))}.
+                </p>
+              </div>
+            ) : null}
             {qrImage && (
               <img
                 src={qrImage}

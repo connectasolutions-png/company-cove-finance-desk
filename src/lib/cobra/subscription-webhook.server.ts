@@ -109,10 +109,32 @@ export async function processSubscriptionWebhook(params: {
         reason: `Pagamento de assinatura estornado no Mercado Pago (${mpStatusDetail || mpStatus})`,
         kind,
       }).catch(() => null);
+      // Etapa 50 — estorno reverte a recompensa de indicação aplicada e a indicação originada.
+      const { reverseRewardForPayment } = await import("./advanced/reward-apply.server");
+      await reverseRewardForPayment(
+        admin,
+        String(payment.id),
+        `Pagamento de assinatura estornado (${mpStatusDetail || mpStatus})`,
+      ).catch(() => null);
+      const { reverseReferralOnSubscriptionPayment } = await import("./advanced/campaigns.server");
+      await reverseReferralOnSubscriptionPayment(admin, {
+        paymentId: String(payment.id),
+        reason: `Pagamento de assinatura estornado (${mpStatusDetail || mpStatus})`,
+        refunded: true,
+      }).catch(() => null);
     }
     if (nextStatus === "rejected" || nextStatus === "cancelled") {
       const { cancelCouponRedemption, logSubscriptionEvent } = await import("./commercial.server");
       await cancelCouponRedemption(admin, { paymentId: String(payment.id) }).catch(() => null);
+      // Etapa 50 — pagamento não concluído devolve a recompensa reservada e cancela a indicação pendente.
+      const { releaseRewardForPayment } = await import("./advanced/reward-apply.server");
+      await releaseRewardForPayment(admin, String(payment.id)).catch(() => null);
+      const { reverseReferralOnSubscriptionPayment } = await import("./advanced/campaigns.server");
+      await reverseReferralOnSubscriptionPayment(admin, {
+        paymentId: String(payment.id),
+        reason: `Pagamento de assinatura não concluído (${mpStatusDetail || mpStatus})`,
+        refunded: false,
+      }).catch(() => null);
       await logSubscriptionEvent(admin, {
         workspaceId: String(payment.workspace_id),
         eventType: "payment_failed",
@@ -215,6 +237,16 @@ export async function processSubscriptionWebhook(params: {
 
   const { confirmCouponRedemption } = await import("./commercial.server");
   await confirmCouponRedemption(admin, { paymentId: String(payment.id) }).catch(() => null);
+  // Etapa 50 — confirma o consumo da recompensa de indicação aplicada e aprova a indicação originada.
+  const { consumeRewardForPayment } = await import("./advanced/reward-apply.server");
+  await consumeRewardForPayment(admin, String(payment.id)).catch(() => null);
+  const { approveReferralOnSubscriptionPayment } = await import("./advanced/campaigns.server");
+  await approveReferralOnSubscriptionPayment(admin, {
+    paymentId: String(payment.id),
+    workspaceId: String(fresh.workspace_id),
+    amountCents: Number(fresh.amount_cents ?? 0),
+    planSlug: String(fresh.plan_slug ?? ""),
+  }).catch(() => null);
   const fromRank = planRank(currentSlug);
   const toRank = planRank(String(fresh.plan_slug ?? ""));
   const eventType =

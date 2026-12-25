@@ -88,7 +88,7 @@ export const ReferralProgramPanel: React.FC = () => {
 
   const link = useMemo(() => {
     if (!data?.referral_code || typeof window === "undefined") return "";
-    return `${window.location.origin}/?ref=${data.referral_code}`;
+    return `${window.location.origin}/cadastro?ref=${data.referral_code}`;
   }, [data?.referral_code]);
 
   function copyLink() {

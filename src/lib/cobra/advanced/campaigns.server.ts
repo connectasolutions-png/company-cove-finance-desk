@@ -535,14 +535,41 @@ export async function registerReferralAttribution(
     });
     return { ok: false, reason: fraud.reason };
   }
-  // Limite de indicações por campanha configurado pelo Administrador Geral.
+  // Etapa 50 — antifraude: documento do indicado não pode pertencer a empresa já cadastrada.
+  const referredDoc = normalizeDocument(params.document ?? "");
+  if (referredDoc) {
+    const { data: docMatch } = await admin
+      .from("cf_workspaces")
+      .select("id")
+      .eq("document_cnpj", referredDoc)
+      .neq("id", referrerWorkspaceId)
+      .limit(1)
+      .maybeSingle();
+    if (docMatch) {
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: null,
+        action: "referral.fraud_blocked",
+        details: {
+          reason: "Documento do indicado já pertence a uma empresa cadastrada.",
+          purchase_id: params.purchaseId,
+          code,
+        },
+      });
+      return { ok: false, reason: "Documento do indicado já pertence a uma empresa cadastrada." };
+    }
+  }
+  // Limite de indicações por campanha configurado pelo Administrador Geral (Etapa 50: por campanha).
   const settings = await loadReferralSettings(admin);
   if (settings.max_referrals_per_campaign > 0) {
-    const { count } = await admin
+    let countQuery = admin
       .from("cf_referrals")
       .select("id", { count: "exact", head: true })
       .eq("referrer_workspace_id", referrerWorkspaceId)
       .in("lifecycle_status", ["approved", "reward_released", "purchase_pending", "awaiting_confirmation"]);
+    countQuery = params.campaignId
+      ? countQuery.eq("campaign_id", params.campaignId)
+      : countQuery.is("campaign_id", null);
+    const { count } = await countQuery;
     if ((count ?? 0) >= settings.max_referrals_per_campaign) {
       return { ok: false, reason: "Limite de indicações por campanha atingido para este indicador." };
     }
@@ -566,17 +593,18 @@ export async function registerReferralAttribution(
     .select("id")
     .single();
   if (error || !inserted) return { ok: false, reason: "Não foi possível registrar a indicação." };
-  // Contabiliza a utilização do benefício de indicação para o limite configurado.
-  if ((params.discountCents ?? 0) > 0) {
-    await admin
-      .from("cf_referral_program_settings")
-      .update({
-        referred_used_count: settings.referred_used_count + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", "default")
-      .then(() => null, () => null);
-  }
+  // Etapa 50 — o limite de utilizações do benefício do indicado só é consumido na confirmação
+  // do pagamento (approveReferralOnPayment), evitando esgotamento por checkouts abandonados.
+  await admin
+    .from("cf_referral_events")
+    .insert({
+      referral_id: inserted.id,
+      referral_code: code,
+      event: "purchase_pending",
+      detail: "Checkout iniciado com código de indicação.",
+      metadata: { purchase_id: params.purchaseId, plan_slug: params.planSlug },
+    })
+    .then(() => null, () => null);
   return { ok: true, referralId: String(inserted.id) };
 }
 
@@ -587,7 +615,7 @@ export async function approveReferralOnPayment(
 ): Promise<void> {
   const { data: referral } = await admin
     .from("cf_referrals")
-    .select("id, referrer_workspace_id, status, lifecycle_status, fraud_flag, campaign_id")
+    .select("id, referrer_workspace_id, status, lifecycle_status, fraud_flag, campaign_id, referred_discount_cents")
     .eq("referred_purchase_id", params.purchaseId)
     .maybeSingle();
   if (!referral) return;
@@ -612,6 +640,27 @@ export async function approveReferralOnPayment(
       updated_at: nowIso,
     })
     .eq("id", referral.id);
+
+  // Etapa 50 — consome o limite de utilizações do benefício do indicado somente na aprovação.
+  if (Number(referral.referred_discount_cents ?? 0) > 0) {
+    await admin
+      .from("cf_referral_program_settings")
+      .update({
+        referred_used_count: settings.referred_used_count + 1,
+        updated_at: nowIso,
+      })
+      .eq("id", "default")
+      .then(() => null, () => null);
+  }
+  await admin
+    .from("cf_referral_events")
+    .insert({
+      referral_id: referral.id,
+      event: "approved",
+      detail: "Pagamento confirmado e indicação aprovada.",
+      metadata: { purchase_id: params.purchaseId, plan_slug: params.planSlug ?? "" },
+    })
+    .then(() => null, () => null);
 
   if (!settings.enabled) return;
   if (isTrial && !settings.reward_on_trial) return;
@@ -689,6 +738,259 @@ export async function reverseReferralOnPayment(
       })
       .eq("id", reward.id);
   }
+  await admin
+    .from("cf_referral_events")
+    .insert({
+      referral_id: referral.id,
+      event: next,
+      detail: params.reason.slice(0, 500),
+      metadata: { purchase_id: params.purchaseId },
+    })
+    .then(() => null, () => null);
+}
+
+/**
+ * Etapa 50 — registra o visitante que chegou pelo link de indicação (?ref=CODIGO).
+ * Cria o registro no início do funil (visitor_identified) sem liberar qualquer recompensa.
+ */
+export async function recordReferralVisitor(
+  admin: SupabaseClient,
+  params: { code: string; visitorToken: string },
+): Promise<{ ok: boolean; valid: boolean; reason?: string }> {
+  const code = normalizeReferralCode(params.code);
+  const token = String(params.visitorToken ?? "").trim().slice(0, 64);
+  if (!code) return { ok: false, valid: false, reason: "Código vazio." };
+  const { data: codeRow } = await admin
+    .from("cf_referral_codes")
+    .select("workspace_id, is_active")
+    .eq("code", code)
+    .maybeSingle();
+  if (!codeRow || !codeRow.is_active) return { ok: false, valid: false, reason: "Código inválido." };
+  if (token) {
+    const { data: existing } = await admin
+      .from("cf_referrals")
+      .select("id")
+      .eq("visitor_token", token)
+      .eq("referral_code", code)
+      .limit(1)
+      .maybeSingle();
+    if (existing) return { ok: true, valid: true };
+  }
+  const nowIso = new Date().toISOString();
+  const { data: inserted } = await admin
+    .from("cf_referrals")
+    .insert({
+      referrer_workspace_id: String(codeRow.workspace_id),
+      referral_code: code,
+      referred_email: "",
+      status: "registered",
+      lifecycle_status: "visitor_identified",
+      visitor_token: token,
+      visitor_identified_at: nowIso,
+    })
+    .select("id")
+    .single();
+  if (inserted) {
+    await admin
+      .from("cf_referral_events")
+      .insert({
+        referral_id: inserted.id,
+        referral_code: code,
+        event: "visitor_identified",
+        detail: "Visitante chegou pelo link de indicação.",
+      })
+      .then(() => null, () => null);
+  }
+  return { ok: Boolean(inserted), valid: true };
+}
+
+/** Etapa 50 — marca o início do cadastro para o visitante identificado pelo código. */
+export async function markReferralSignupStarted(
+  admin: SupabaseClient,
+  params: { code: string; email: string; visitorToken?: string },
+): Promise<void> {
+  const code = normalizeReferralCode(params.code);
+  const email = params.email.trim().toLowerCase();
+  if (!code || !email) return;
+  const nowIso = new Date().toISOString();
+  let query = admin
+    .from("cf_referrals")
+    .select("id, lifecycle_status")
+    .eq("referral_code", code)
+    .eq("lifecycle_status", "visitor_identified")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (params.visitorToken) query = query.eq("visitor_token", params.visitorToken);
+  const { data: row } = await query.maybeSingle();
+  if (!row) return;
+  await admin
+    .from("cf_referrals")
+    .update({
+      referred_email: email,
+      lifecycle_status: "signup_started",
+      signup_started_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq("id", row.id);
+  await admin
+    .from("cf_referral_events")
+    .insert({
+      referral_id: row.id,
+      referral_code: code,
+      event: "signup_started",
+      detail: "Cadastro iniciado pelo visitante indicado.",
+    })
+    .then(() => null, () => null);
+}
+
+/**
+ * Etapa 50 — aprova a indicação originada por pagamento de ASSINATURA (painel /assinatura),
+ * registrando a recompensa do indicador e o vínculo com o pagamento.
+ */
+export async function approveReferralOnSubscriptionPayment(
+  admin: SupabaseClient,
+  params: { paymentId: string; workspaceId: string; amountCents: number; planSlug: string },
+): Promise<void> {
+  const { data: referral } = await admin
+    .from("cf_referrals")
+    .select("id, referrer_workspace_id, lifecycle_status, fraud_flag, campaign_id, referred_discount_cents")
+    .eq("referred_subscription_payment_id", params.paymentId)
+    .maybeSingle();
+  if (!referral) return;
+  if (referral.fraud_flag) return;
+  if (referral.lifecycle_status === "approved" || referral.lifecycle_status === "reward_released") return;
+  const referrerWorkspaceId = String(referral.referrer_workspace_id);
+  if (params.workspaceId === referrerWorkspaceId) return;
+
+  const settings = await loadReferralSettings(admin);
+  const isTrial = params.amountCents <= 0;
+  const nowIso = new Date().toISOString();
+
+  await admin
+    .from("cf_referrals")
+    .update({
+      status: "converted",
+      lifecycle_status: "approved",
+      converted_at: nowIso,
+      approved_at: nowIso,
+      referred_workspace_id: params.workspaceId,
+      referred_plan_slug: params.planSlug,
+      updated_at: nowIso,
+    })
+    .eq("id", referral.id);
+
+  if (Number(referral.referred_discount_cents ?? 0) > 0) {
+    await admin
+      .from("cf_referral_program_settings")
+      .update({
+        referred_used_count: settings.referred_used_count + 1,
+        updated_at: nowIso,
+      })
+      .eq("id", "default")
+      .then(() => null, () => null);
+  }
+  await admin
+    .from("cf_referral_events")
+    .insert({
+      referral_id: referral.id,
+      event: "approved",
+      detail: "Pagamento de assinatura confirmado e indicação aprovada.",
+      metadata: { payment_id: params.paymentId, plan_slug: params.planSlug },
+    })
+    .then(() => null, () => null);
+
+  if (!settings.enabled) return;
+  if (isTrial && !settings.reward_on_trial) return;
+
+  const { count } = await admin
+    .from("cf_referrals")
+    .select("id", { count: "exact", head: true })
+    .eq("referrer_workspace_id", referrerWorkspaceId)
+    .in("lifecycle_status", ["approved", "reward_released"]);
+  const approvedCount = Math.max(1, count ?? 1);
+  const reward = computeReferralReward(settings, approvedCount);
+  if (!reward) return;
+  const expiresAt =
+    settings.reward_validity_days > 0
+      ? new Date(Date.now() + settings.reward_validity_days * 86400000).toISOString()
+      : null;
+  const { error } = await admin.from("cf_referral_rewards").insert({
+    workspace_id: referrerWorkspaceId,
+    referral_id: referral.id,
+    campaign_id: referral.campaign_id ?? null,
+    kind: reward.kind,
+    percent: reward.percent,
+    amount_cents: reward.amountCents,
+    duration_days: reward.durationDays,
+    status: "available",
+    note: reward.note,
+    expires_at: expiresAt,
+  });
+  if (!error) {
+    await admin
+      .from("cf_referrals")
+      .update({ lifecycle_status: "reward_released", reward_released_at: nowIso, updated_at: nowIso })
+      .eq("id", referral.id);
+    await admin
+      .from("cf_referral_events")
+      .insert({
+        referral_id: referral.id,
+        event: "reward_released",
+        detail: "Recompensa liberada para o indicador.",
+        metadata: { payment_id: params.paymentId },
+      })
+      .then(() => null, () => null);
+  }
+}
+
+/** Etapa 50 — reverte indicação originada por pagamento de assinatura estornado/cancelado. */
+export async function reverseReferralOnSubscriptionPayment(
+  admin: SupabaseClient,
+  params: { paymentId: string; reason: string; refunded: boolean },
+): Promise<void> {
+  const { data: referral } = await admin
+    .from("cf_referrals")
+    .select("id")
+    .eq("referred_subscription_payment_id", params.paymentId)
+    .maybeSingle();
+  if (!referral) return;
+  const nowIso = new Date().toISOString();
+  const next = params.refunded ? "refunded" : "cancelled";
+  await admin
+    .from("cf_referrals")
+    .update({
+      lifecycle_status: next,
+      status: params.refunded ? "blocked" : "expired",
+      refunded_at: params.refunded ? nowIso : null,
+      cancelled_at: params.refunded ? null : nowIso,
+      review_note: params.reason.slice(0, 500),
+      updated_at: nowIso,
+    })
+    .eq("id", referral.id);
+  const { data: rewards } = await admin
+    .from("cf_referral_rewards")
+    .select("id, status")
+    .eq("referral_id", referral.id);
+  for (const reward of rewards ?? []) {
+    if (reward.status === "cancelled" || reward.status === "reversed") continue;
+    await admin
+      .from("cf_referral_rewards")
+      .update({
+        status: reward.status === "applied" ? "reversed" : "cancelled",
+        note: params.reason.slice(0, 500),
+        updated_at: nowIso,
+      })
+      .eq("id", reward.id);
+  }
+  await admin
+    .from("cf_referral_events")
+    .insert({
+      referral_id: referral.id,
+      event: next,
+      detail: params.reason.slice(0, 500),
+      metadata: { payment_id: params.paymentId },
+    })
+    .then(() => null, () => null);
 }
 
 export function planSlugsValid(raw: unknown): string[] {

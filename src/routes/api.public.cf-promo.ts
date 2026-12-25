@@ -9,6 +9,45 @@ async function handle({ request }: { request: Request }) {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "public, max-age=30",
   };
+  if (request.method === "POST") {
+    // Etapa 50 — registra o visitante que chegou pelo link de indicação (?ref=CODIGO)
+    // no início do funil (visitor_identified), sem liberar qualquer recompensa.
+    try {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const code = String(body["code"] ?? "").trim();
+      const visitorToken = String(body["visitor_token"] ?? "").trim();
+      const stage = String(body["stage"] ?? "").trim();
+      const email = String(body["email"] ?? "").trim();
+      if (!code) {
+        return new Response(JSON.stringify({ data: { valid: false }, error: null }), {
+          status: 200,
+          headers: { ...headers, "Cache-Control": "no-store" },
+        });
+      }
+      const { createAdminClient } = await import("@/lib/cobra/supabase.server");
+      const { recordReferralVisitor, markReferralSignupStarted } = await import(
+        "@/lib/cobra/advanced/campaigns.server"
+      );
+      const admin = await createAdminClient();
+      if (stage === "signup_started" && email) {
+        await markReferralSignupStarted(admin, { code, email, visitorToken });
+        return new Response(JSON.stringify({ data: { valid: true, registered: true }, error: null }), {
+          status: 200,
+          headers: { ...headers, "Cache-Control": "no-store" },
+        });
+      }
+      const result = await recordReferralVisitor(admin, { code, visitorToken });
+      return new Response(
+        JSON.stringify({ data: { valid: result.valid, registered: result.ok }, error: null }),
+        { status: 200, headers: { ...headers, "Cache-Control": "no-store" } },
+      );
+    } catch {
+      return new Response(JSON.stringify({ data: { valid: false }, error: null }), {
+        status: 200,
+        headers: { ...headers, "Cache-Control": "no-store" },
+      });
+    }
+  }
   if (request.method !== "GET") {
     return new Response(JSON.stringify({ data: null, error: "Método não permitido." }), {
       status: 405,
@@ -33,5 +72,5 @@ async function handle({ request }: { request: Request }) {
 }
 
 export const Route = createFileRoute("/api/public/cf-promo")({
-  server: { handlers: { GET: handle } },
+  server: { handlers: { GET: handle, POST: handle } },
 });

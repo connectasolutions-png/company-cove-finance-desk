@@ -235,6 +235,8 @@ function AccessGate() {
 
   if (pathname === "/reset-password") return <Outlet />;
   if (pathname.startsWith("/portal/")) return <Outlet />;
+  // Etapa 50 — rota pública de cadastro com indicação (/cadastro?ref=CODIGO).
+  if (pathname === "/cadastro") return <Outlet />;
   // Fase 13 — páginas públicas de SEO (soluções e blog) acessíveis sem login.
   // Etapa 30 — documentos jurídicos públicos (Política de Privacidade e Termos de Uso).
   // Etapa 42 — renderizadas no servidor para indexação e compartilhamento.

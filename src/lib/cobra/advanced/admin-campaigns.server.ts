@@ -474,5 +474,55 @@ export async function handleAdminCampaigns(
     await audit(admin, userId, "promo_notice.deleted", { id });
     return jsonResponse(req, { data: { deleted: true }, error: null });
   }
+  // Etapa 50 — gestão de recompensas de indicação e manutenção promocional.
+  if (action === "rewards-list" && req.method === "GET") {
+    const { data } = await admin
+      .from("cf_referral_rewards")
+      .select(
+        "id, workspace_id, referral_id, campaign_id, kind, percent, amount_cents, duration_days, status, note, expires_at, applied_at, applied_payment_id, applied_plan_slug, expired_at, created_at, cf_workspaces(name)",
+      )
+      .order("created_at", { ascending: false })
+      .limit(300);
+    const rows = ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+      id: String(r["id"]),
+      workspace_id: String(r["workspace_id"]),
+      workspace_name: String((r["cf_workspaces"] as { name?: string } | null)?.name ?? "Empresa"),
+      referral_id: r["referral_id"] ? String(r["referral_id"]) : null,
+      kind: String(r["kind"] ?? ""),
+      percent: Number(r["percent"] ?? 0),
+      amount_cents: Number(r["amount_cents"] ?? 0),
+      duration_days: Number(r["duration_days"] ?? 0),
+      status: String(r["status"] ?? ""),
+      note: String(r["note"] ?? ""),
+      expires_at: r["expires_at"] ? String(r["expires_at"]) : null,
+      applied_at: r["applied_at"] ? String(r["applied_at"]) : null,
+      applied_payment_id: r["applied_payment_id"] ? String(r["applied_payment_id"]) : null,
+      applied_plan_slug: String(r["applied_plan_slug"] ?? ""),
+      created_at: String(r["created_at"] ?? ""),
+    }));
+    return jsonResponse(req, { data: { rewards: rows }, error: null });
+  }
+  if (action === "rewards-maintenance" && req.method === "POST") {
+    const { runPromoMaintenance } = await import("./reward-apply.server");
+    const result = await runPromoMaintenance(admin);
+    await audit(admin, userId, "rewards.maintenance", result as unknown as Record<string, unknown>);
+    return jsonResponse(req, { data: result, error: null });
+  }
+  if (action === "reward-update" && req.method === "POST") {
+    const id = String(body["id"] ?? "").trim();
+    const nextStatus = String(body["status"] ?? "").trim();
+    if (!id || !["available", "cancelled", "reversed"].includes(nextStatus)) {
+      throw new ResponseError("Recompensa ou status inválido.", 400);
+    }
+    const note = String(body["note"] ?? "").trim().slice(0, 500);
+    const nowIso = new Date().toISOString();
+    const patch: Record<string, unknown> = { status: nextStatus, updated_at: nowIso };
+    if (note) patch["note"] = note;
+    if (nextStatus === "cancelled") patch["expired_at"] = nowIso;
+    const { error } = await admin.from("cf_referral_rewards").update(patch).eq("id", id);
+    if (error) throw new ResponseError("Não foi possível atualizar a recompensa.", 500);
+    await audit(admin, userId, "reward.status_changed", { reward_id: id, status: nextStatus, note });
+    return jsonResponse(req, { data: { saved: true }, error: null });
+  }
   throw new ResponseError("Ação administrativa de campanhas não encontrada.", 404);
 }

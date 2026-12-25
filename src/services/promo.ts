@@ -129,3 +129,73 @@ export function readStoredReferralCode(): string {
     return "";
   }
 }
+
+const VISITOR_TOKEN_KEY = "cf_ref_visitor";
+
+function getOrCreateVisitorToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const existing = window.localStorage.getItem(VISITOR_TOKEN_KEY);
+    if (existing) return existing;
+    const token =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(VISITOR_TOKEN_KEY, token);
+    return token;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Etapa 50 — registra no servidor o visitante que chegou pelo link de indicação
+ * (estado "visitante identificado") e confirma se o código é válido. Nunca libera recompensa.
+ */
+export async function registerReferralVisitor(code: string): Promise<{ valid: boolean }> {
+  if (typeof window === "undefined") return { valid: false };
+  const clean = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32);
+  if (!clean) return { valid: false };
+  try {
+    const resp = await fetch("/api/public/cf-promo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ code: clean, visitor_token: getOrCreateVisitorToken() }),
+    });
+    const payload = (await resp.json().catch(() => null)) as
+      | { data?: { valid?: boolean } | null }
+      | null;
+    const valid = Boolean(payload?.data?.valid);
+    if (!valid) {
+      try {
+        window.localStorage.removeItem(REF_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    return { valid };
+  } catch {
+    return { valid: false };
+  }
+}
+
+/** Etapa 50 — marca o início do cadastro para a indicação capturada (estado "cadastro iniciado"). */
+export async function markReferralSignupStarted(email: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  const code = readStoredReferralCode();
+  if (!code || !email.trim()) return;
+  try {
+    await fetch("/api/public/cf-promo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        code,
+        visitor_token: getOrCreateVisitorToken(),
+        email: email.trim().toLowerCase(),
+        stage: "signup_started",
+      }),
+    });
+  } catch {
+    // silencioso: não bloqueia o cadastro
+  }
+}

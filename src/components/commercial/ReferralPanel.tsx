@@ -75,7 +75,7 @@ export const ReferralPanel: React.FC = () => {
 
   function copyLink() {
     if (!data?.referral_code || typeof window === "undefined") return;
-    const link = `${window.location.origin}/?ref=${data.referral_code}`;
+    const link = `${window.location.origin}/cadastro?ref=${data.referral_code}`;
     navigator.clipboard?.writeText(link).then(
       () => notify("Link de indicação copiado.", "good"),
       () => notify("Não foi possível copiar o link.", "bad"),
@@ -87,7 +87,7 @@ export const ReferralPanel: React.FC = () => {
   }
   if (!data) return null;
 
-  const link = data.referral_code && typeof window !== "undefined" ? `${window.location.origin}/?ref=${data.referral_code}` : "";
+  const link = data.referral_code && typeof window !== "undefined" ? `${window.location.origin}/cadastro?ref=${data.referral_code}` : "";
 
   return (
     <div className="space-y-4">

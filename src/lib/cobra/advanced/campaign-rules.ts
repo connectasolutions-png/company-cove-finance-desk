@@ -21,7 +21,13 @@ export type ReferralLifecycle =
   | "rejected"
   | "cancelled"
   | "refunded";
-export type BenefitType = "campaign" | "referral_new_customer" | "manual_coupon" | "partner_offer" | "none";
+export type BenefitType =
+  | "campaign"
+  | "referral_new_customer"
+  | "referral_reward"
+  | "manual_coupon"
+  | "partner_offer"
+  | "none";
 
 export const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
   draft: "Rascunho",
@@ -53,6 +59,7 @@ export const LIFECYCLE_LABEL: Record<ReferralLifecycle, string> = {
 export const BENEFIT_TYPE_LABEL: Record<BenefitType, string> = {
   campaign: "Campanha promocional",
   referral_new_customer: "Desconto de indicação (novo cliente)",
+  referral_reward: "Recompensa de indicação (indicador)",
   manual_coupon: "Cupom promocional manual",
   partner_offer: "Oferta de parceiro/revenda",
   none: "Sem desconto",

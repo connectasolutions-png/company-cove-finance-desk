@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Gift, Megaphone, RefreshCw } from "lucide-react";
+import { BarChart3, Gift, Megaphone, RefreshCw, Wallet } from "lucide-react";
 import { campaignsApi } from "@/services/campaigns";
 import { formatCurrencyBRL } from "@/utils/validators";
 import { CampaignsTab } from "./campaigns/CampaignsTab";
 import { ReferralProgramTab } from "./campaigns/ReferralProgramTab";
 import { CampaignReportsTab } from "./campaigns/CampaignReportsTab";
+import { RewardsTab } from "./campaigns/RewardsTab";
 
 const TABS = [
   { key: "campaigns", label: "Campanhas promocionais", icon: Megaphone },
   { key: "referral", label: "Programa de indicação", icon: Gift },
+  { key: "rewards", label: "Recompensas aplicadas", icon: Wallet },
   { key: "reports", label: "Relatórios e resultados", icon: BarChart3 },
 ] as const;
 
@@ -106,6 +108,7 @@ export function AdminCampaignsPanel() {
 
       {tab === "campaigns" ? <CampaignsTab data={d} /> : null}
       {tab === "referral" ? <ReferralProgramTab data={d} /> : null}
+      {tab === "rewards" ? <RewardsTab /> : null}
       {tab === "reports" ? <CampaignReportsTab data={d} /> : null}
     </div>
   );

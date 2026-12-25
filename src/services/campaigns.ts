@@ -140,4 +140,31 @@ export const campaignsApi = {
     adminRequest<{ saved: boolean }>("promo-notices-save", { method: "POST", body: payload }),
   removeNotice: (id: string) =>
     adminRequest<{ deleted: boolean }>("promo-notices-delete", { method: "POST", body: { id } }),
+  // Etapa 50 — recompensas de indicação e manutenção promocional.
+  listRewards: () => adminRequest<{ rewards: RewardAdminRow[] }>("rewards-list"),
+  updateReward: (payload: { id: string; status: string; note?: string }) =>
+    adminRequest<{ saved: boolean }>("reward-update", { method: "POST", body: payload }),
+  runMaintenance: () =>
+    adminRequest<{ rewards_expired: number; rewards_released: number; campaigns_closed: number }>(
+      "rewards-maintenance",
+      { method: "POST", body: {} },
+    ),
 };
+
+export interface RewardAdminRow {
+  id: string;
+  workspace_id: string;
+  workspace_name: string;
+  referral_id: string | null;
+  kind: string;
+  percent: number;
+  amount_cents: number;
+  duration_days: number;
+  status: string;
+  note: string;
+  expires_at: string | null;
+  applied_at: string | null;
+  applied_payment_id: string | null;
+  applied_plan_slug: string;
+  created_at: string;
+}

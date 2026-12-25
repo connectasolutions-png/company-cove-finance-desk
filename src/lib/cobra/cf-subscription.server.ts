@@ -593,6 +593,60 @@ export async function handleRequest(req: Request): Promise<Response> {
         appliedCoupon = check.coupon;
       }
 
+      // Etapa 50 — campanha promocional, indicação e recompensa de indicação também valem no
+      // checkout interno (/assinatura), respeitando a prioridade e o não acúmulo configurados.
+      const { selectBestBenefit } = await import("./advanced/campaign-rules");
+      const { loadReferralSettings, resolveCheckoutBenefit } = await import("./advanced/campaigns.server");
+      const { findApplicableReward, reserveRewardForPayment } = await import("./advanced/reward-apply.server");
+      const referralCodeInput = String(body.referral_code ?? "").trim();
+      const [settings, benefit, reward] = await Promise.all([
+        loadReferralSettings(admin),
+        resolveCheckoutBenefit(admin, {
+          planSlug: slug,
+          billingType,
+          originalCents: priceCents,
+          referralCode: referralCodeInput || undefined,
+          email: auth.email,
+          workspaceId: auth.workspaceId,
+        }).catch(() => null),
+        findApplicableReward(admin, {
+          workspaceId: auth.workspaceId,
+          planSlug: slug,
+          originalCents: priceCents,
+        }).catch(() => null),
+      ]);
+      const candidates: import("./advanced/campaign-rules").BenefitCandidate[] = [];
+      if (appliedCoupon) {
+        candidates.push({
+          type: "manual_coupon",
+          label: `Cupom ${appliedCoupon.code}`,
+          discountCents,
+          finalCents,
+          couponId: appliedCoupon.id,
+        });
+      }
+      if (benefit?.selection.applied) candidates.push(benefit.selection.applied);
+      if (reward) {
+        candidates.push({
+          type: "referral_reward",
+          label: reward.label,
+          discountCents: reward.discountCents,
+          finalCents: reward.finalCents,
+        });
+      }
+      const chosen = selectBestBenefit(candidates, settings.priority_order, settings.allow_stacking, priceCents);
+      const winner = chosen.applied;
+      const appliedReward = winner?.type === "referral_reward" ? reward : null;
+      const appliedReferral = winner?.type === "referral_new_customer" ? benefit : null;
+      const appliedCampaign = winner?.type === "campaign" ? benefit : null;
+      if (winner) {
+        finalCents = chosen.finalCents;
+        discountCents = chosen.discountCents;
+      }
+      if (winner?.type !== "manual_coupon") appliedCoupon = undefined;
+      const benefitType = winner?.type ?? "none";
+      const benefitLabel = winner?.label ?? "";
+
       const externalReference = `sub_${auth.workspaceId}_${slug}_${Date.now()}`;
       const { data: paymentRow, error: insertError } = await admin
         .from("cf_subscription_payments")
@@ -607,6 +661,9 @@ export async function handleRequest(req: Request): Promise<Response> {
           discount_cents: discountCents,
           coupon_id: appliedCoupon?.id ?? null,
           coupon_code: appliedCoupon?.code ?? "",
+          reward_id: appliedReward?.rewardId ?? null,
+          benefit_type: benefitType,
+          benefit_label: benefitLabel,
           status: "pending",
           mp_external_reference: externalReference,
           payer_email: auth.email,
@@ -628,6 +685,75 @@ export async function handleRequest(req: Request): Promise<Response> {
           originalCents: priceCents,
           discountCents,
         }).catch(() => null);
+      }
+      if (appliedReward) {
+        const reserved = await reserveRewardForPayment(admin, {
+          rewardId: appliedReward.rewardId,
+          paymentId: String(paymentRow.id),
+          planSlug: slug,
+        }).catch(() => false);
+        if (!reserved) {
+          // Recompensa consumida em paralelo: desfaz o desconto e mantém a cobrança pelo preço cheio.
+          finalCents = priceCents;
+          discountCents = 0;
+          await admin
+            .from("cf_subscription_payments")
+            .update({
+              amount_cents: priceCents,
+              discount_cents: 0,
+              reward_id: null,
+              benefit_type: "none",
+              benefit_label: "",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", paymentRow.id);
+        }
+      }
+      if (appliedCampaign?.campaignId) {
+        await admin
+          .from("cf_promo_benefit_uses")
+          .insert({
+            workspace_id: auth.workspaceId,
+            payment_id: paymentRow.id,
+            campaign_id: appliedCampaign.campaignId,
+            benefit_type: "campaign",
+            benefit_label: benefitLabel,
+            plan_slug: slug,
+            original_amount_cents: priceCents,
+            discount_cents: discountCents,
+            final_amount_cents: finalCents,
+            status: "reserved",
+          })
+          .then(() => null, () => null);
+      }
+      if (appliedReferral?.referralCode) {
+        const { registerReferralAttribution } = await import("./advanced/campaigns.server");
+        const attribution = await registerReferralAttribution(admin, {
+          code: appliedReferral.referralCode,
+          email: auth.email,
+          purchaseId: String(paymentRow.id),
+          planSlug: slug,
+          campaignId: appliedCampaign?.campaignId ?? null,
+          discountType: appliedReferral.referralDiscountType,
+          discountValue: appliedReferral.referralDiscountValue,
+          discountCents: appliedReferral.referralDiscountCents,
+        }).catch(() => null);
+        if (attribution?.ok && attribution.referralId) {
+          await admin
+            .from("cf_referrals")
+            .update({
+              referred_subscription_payment_id: paymentRow.id,
+              referred_workspace_id: auth.workspaceId,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", attribution.referralId)
+            .then(() => null, () => null);
+          await admin
+            .from("cf_subscription_payments")
+            .update({ referral_id: attribution.referralId })
+            .eq("id", paymentRow.id)
+            .then(() => null, () => null);
+        }
       }
 
       const pix = await createSubscriptionPixPayment({
@@ -687,6 +813,8 @@ export async function handleRequest(req: Request): Promise<Response> {
           original_amount_cents: priceCents,
           discount_cents: discountCents,
           coupon_code: appliedCoupon?.code ?? "",
+          benefit_type: benefitType,
+          benefit_label: benefitLabel,
           pix_qr_code: pix.qrCode,
           pix_qr_code_base64: pix.qrCodeBase64,
           pix_ticket_url: pix.ticketUrl,

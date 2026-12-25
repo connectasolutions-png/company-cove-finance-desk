@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { ForgotPassword } from "@/components/ForgotPassword";
 import { trackEvent } from "@/lib/analytics";
+import { markReferralSignupStarted } from "@/services/promo";
 
 export type AuthMode = "login" | "signup";
 
@@ -54,6 +55,8 @@ export const LandingAuthCard: React.FC<LandingAuthCardProps> = ({
           onModeChange("login");
         }
         trackEvent("signup_completed", { needs_email_confirm: res.needsEmailConfirm });
+        // Etapa 50 — registra o início do cadastro na indicação capturada (sem liberar recompensa).
+        void markReferralSignupStarted(email.trim());
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível concluir o acesso.");
