@@ -26,6 +26,7 @@ import { PixChargeModal } from "../components/PixChargeModal";
 import { AnimatedCounter } from "../components/EditorialMotion";
 import { DonutChart, MiniBarChart, MiniLineChart, ProgressBar } from "../components/DashboardCharts";
 import { DashboardIntelStrip } from "../components/intelligence/DashboardIntelStrip";
+import { PixDashboardStrip } from "../components/pix/PixDashboardStrip";
 import { OnboardingChecklistCard } from "../components/engagement/OnboardingWizard";
 import { PromoNoticeBanner } from "../components/engagement/PromoNoticeBanner";
 import type { Charge, Client, FinancialTransaction, Lead, MessageLog } from "../types";
@@ -377,6 +378,9 @@ const DashboardPage: React.FC = () => {
 
       {/* Inteligência financeira (Fase 6) */}
       <DashboardIntelStrip from={range.startIso} to={range.endIso} />
+
+      {/* Fase 52 — indicadores de cobranças e PIX (conciliação automática, taxas e recuperação) */}
+      <PixDashboardStrip />
 
       {/* Indicadores principais */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

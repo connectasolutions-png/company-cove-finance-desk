@@ -79,6 +79,14 @@ async function handle({ request }: { request: Request }) {
         const webhookRetry = await retryDueWebhookDeliveries({ admin, workspaceId }).catch((err) => ({
           error: err instanceof Error ? err.message : "erro",
         }));
+        // Fase 52 — conciliação automática PIX independente do webhook (backoff + claim atômico).
+        const { runPixReconciliation } = await import("@/lib/cobra/advanced/pix-robustez.server");
+        const pixReconciliation = await runPixReconciliation({
+          admin,
+          workspaceId,
+          owner: runOwner,
+          limit: 25,
+        }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
         let res: Record<string, unknown>;
         if (ws.auto_send_enabled === true) {
           // A régua só é processada em empresas com envio automático habilitado.
@@ -88,7 +96,7 @@ async function handle({ request }: { request: Request }) {
               workspaceId,
               origin,
               force: true,
-              runDetails: { contract_billing: billing, webhook_retry: webhookRetry },
+              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation },
             }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }))),
           };
         } else {
@@ -107,6 +115,7 @@ async function handle({ request }: { request: Request }) {
               reason: "auto_send_disabled",
               contract_billing: billing,
               webhook_retry: webhookRetry,
+              pix_reconciliation: pixReconciliation,
             },
           });
         }
@@ -137,6 +146,7 @@ async function handle({ request }: { request: Request }) {
           ...res,
           contract_billing: billing,
           webhook_retry: webhookRetry,
+          pix_reconciliation: pixReconciliation,
           duration_ms: durationMs,
         });
       } finally {

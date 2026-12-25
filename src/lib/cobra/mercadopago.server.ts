@@ -155,18 +155,85 @@ export async function verifyAndSyncChargePayment(params: {
   );
   const prevStatus = String(params.charge.status ?? "pending");
 
-  const { data: updated, error } = await params.admin.rpc("cf_apply_mp_payment_status", {
-    p_charge_id: params.charge.id,
-    p_next_status: nextStatus,
-    p_mp_status: mpStatus,
-    p_mp_status_detail: mpStatusDetail || null,
-    p_mp_payment_id: mpPaymentId,
-    p_amount_cents: mpAmountCents,
-    p_source: params.source,
-  });
+  // Fase 52 — taxas e liquidação informadas pelo PSP (nunca estimadas aqui).
+  const feeDetails = Array.isArray(mpData.fee_details)
+    ? (mpData.fee_details as Array<Record<string, unknown>>)
+    : [];
+  const pspFeeCents =
+    feeDetails.length > 0
+      ? Math.round(
+          feeDetails.reduce((sum, f) => sum + Number(f.amount ?? 0), 0) * 100,
+        )
+      : null;
+  const txDetails = (mpData.transaction_details ?? {}) as Record<string, unknown>;
+  const pspNetCents =
+    txDetails.net_received_amount !== undefined && txDetails.net_received_amount !== null
+      ? Math.round(Number(txDetails.net_received_amount) * 100)
+      : null;
+  const releaseRaw = String(mpData.money_release_date ?? mpData.date_approved ?? "").trim();
+  const settlementDate = /^\d{4}-\d{2}-\d{2}/.test(releaseRaw) ? releaseRaw.slice(0, 10) : null;
+  const methodDetail = String(mpData.payment_type_id ?? mpData.payment_method_id ?? "pix");
+
+  let updated: unknown = null;
+  let error: unknown = null;
+  {
+    const v2 = await params.admin.rpc("cf_apply_mp_payment_status_v2", {
+      p_charge_id: params.charge.id,
+      p_next_status: nextStatus,
+      p_mp_status: mpStatus,
+      p_mp_status_detail: mpStatusDetail || null,
+      p_mp_payment_id: mpPaymentId,
+      p_amount_cents: mpAmountCents,
+      p_source: params.source,
+      p_fee_cents: pspFeeCents,
+      p_net_amount_cents: pspNetCents,
+      p_fee_source: pspFeeCents !== null || pspNetCents !== null ? "psp" : null,
+      p_settlement_date: settlementDate,
+      p_payment_method_detail: methodDetail,
+    });
+    if (!v2.error && v2.data) {
+      updated = v2.data;
+    } else {
+      // Compatibilidade: banco ainda sem a RPC v2 da Fase 52.
+      const legacy = await params.admin.rpc("cf_apply_mp_payment_status", {
+        p_charge_id: params.charge.id,
+        p_next_status: nextStatus,
+        p_mp_status: mpStatus,
+        p_mp_status_detail: mpStatusDetail || null,
+        p_mp_payment_id: mpPaymentId,
+        p_amount_cents: mpAmountCents,
+        p_source: params.source,
+      });
+      updated = legacy.data;
+      error = legacy.error;
+    }
+  }
 
   if (error || !updated) {
     throw new Error("Erro ao sincronizar status do pagamento no banco de dados.");
+  }
+
+  // Fase 52 — histórico financeiro imutável (append-only) de toda mudança relevante.
+  try {
+    const { recordFinancialEvent } = await import("./advanced/pix-robustez.server");
+    await recordFinancialEvent(params.admin, {
+      workspaceId: params.workspaceId,
+      chargeId: String(params.charge.id ?? ""),
+      mpPaymentId,
+      eventType: prevStatus !== nextStatus ? "charge_status_changed" : "payment_status_checked",
+      source: params.source,
+      amountCents: mpAmountCents,
+      previousStatus: prevStatus,
+      newStatus: nextStatus,
+      details: {
+        mp_status: mpStatus,
+        mp_status_detail: mpStatusDetail,
+        fee_cents: pspFeeCents,
+        net_cents: pspNetCents,
+      },
+    });
+  } catch {
+    // histórico best-effort
   }
 
   const transitionedToPaid = prevStatus !== "paid" && nextStatus === "paid";

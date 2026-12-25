@@ -197,6 +197,32 @@ export async function handleRequest(req: Request): Promise<Response> {
       );
     }
 
+    // Fase 52 — webhook recebido encerra a fila de conciliação da cobrança (origem registrada).
+    try {
+      const { markReconciliationClosed, recordFinancialEvent } = await import("./advanced/pix-robustez.server");
+      await markReconciliationClosed(admin, String(charge.id), synced.transitionedToPaid ? "confirmed" : "closed", {
+        confirmed_source: "webhook",
+        confirmed_at: synced.transitionedToPaid ? new Date().toISOString() : undefined,
+        last_mp_status: synced.mpStatus,
+        last_mp_status_detail: synced.mpStatusDetail,
+        locked_by: "",
+        locked_until: null,
+      });
+      await recordFinancialEvent(admin, {
+        workspaceId: String(charge.workspace_id),
+        chargeId: String(charge.id),
+        mpPaymentId: dataId,
+        eventType: synced.transitionedToPaid ? "payment_confirmed_by_webhook" : "webhook_processed",
+        source: "webhook",
+        amountCents: Number(charge.amount_cents ?? 0),
+        previousStatus: String(charge.status ?? ""),
+        newStatus: synced.transitionedToPaid ? "paid" : String(charge.status ?? ""),
+        details: { mp_status: synced.mpStatus },
+      });
+    } catch {
+      // registro best-effort
+    }
+
     // Dispara comprovante automático no WhatsApp de forma atômica (no máximo 1 vez por cobrança)
     if (synced.transitionedToPaid) {
       await sendPaymentConfirmedWhatsAppOnce(

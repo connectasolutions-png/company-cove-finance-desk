@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { BellRing, CheckCircle2, MoreHorizontal, Plus, QrCode, Search, Send, Trash2 } from "lucide-react";
+import { BellRing, CheckCircle2, MoreHorizontal, Plus, QrCode, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import { Modal } from "../components/Modal";
@@ -448,6 +448,32 @@ const ChargesPage: React.FC = () => {
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                               </button>
+
+                              {/* Fase 52 — regenerar PIX expirado (consulta o PSP antes e preserva histórico). */}
+                              {!hasValidPix && ch.mp_payment_id ? (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      const updated = await api.regenerateChargePix(ch.id);
+                                      setCharges((prev) =>
+                                        prev.map((item) => (item.id === ch.id ? { ...item, ...updated } : item)),
+                                      );
+                                      notify("Novo PIX gerado. O QR Code anterior foi preservado no histórico.", "good");
+                                    } catch (err) {
+                                      notify(
+                                        err instanceof Error ? err.message : "Erro ao regenerar PIX.",
+                                        "bad",
+                                      );
+                                    }
+                                  }}
+                                  aria-label={`Regenerar PIX da cobrança ${ch.charge_code}`}
+                                  title="Regenerar PIX (expiração configurável)"
+                                  className="cf-btn-secondary p-1.5"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5" />
+                                </button>
+                              ) : null}
                             </>
                           )}
 

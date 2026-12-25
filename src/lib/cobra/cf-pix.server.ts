@@ -39,6 +39,38 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     // =========================================================================
+    // Fase 52 — ações de robustez PIX (configurações, conciliação, taxas,
+    // antifraude, disputas, dashboard e regeneração) em módulo dedicado.
+    // =========================================================================
+    if (
+      action === "pix-settings" ||
+      action === "pix-reconcile" ||
+      action === "pix-fee-report" ||
+      action === "pix-dashboard" ||
+      action === "pix-regenerate" ||
+      action === "pix-reconciliation-list" ||
+      action === "pix-reconciliation-reprocess" ||
+      action === "antifraud-list" ||
+      action === "antifraud-block" ||
+      action === "antifraud-release" ||
+      action === "antifraud-alert-review" ||
+      action === "disputes" ||
+      action === "dispute-save" ||
+      action === "dispute-event" ||
+      action === "dispute-sync"
+    ) {
+      const { handlePixAdmin } = await import("./advanced/pix-admin.server");
+      return await handlePixAdmin({
+        req,
+        admin,
+        auth,
+        action,
+        origin,
+        assertAdminRole,
+      });
+    }
+
+    // =========================================================================
     // GET ?action=config — credenciais Mercado Pago mascaradas + URL do webhook
     // =========================================================================
     if (req.method === "GET" && action === "config") {
@@ -331,8 +363,32 @@ export async function handleRequest(req: Request): Promise<Response> {
           .eq("workspace_id", auth.workspaceId);
       }
 
+      // Fase 52 — antifraude configurável antes de emitir novo PIX.
+      {
+        const { checkAntifraudForCharge } = await import("./advanced/pix-robustez.server");
+        const verdict = await checkAntifraudForCharge({
+          admin,
+          workspaceId: auth.workspaceId,
+          clientId: String(charge.client_id ?? ""),
+          chargeId: String(charge.id),
+          amountCents: Number(charge.amount_cents ?? 0),
+        });
+        if (verdict.action === "block") {
+          return jsonResponse(
+            req,
+            { data: { rule: verdict.ruleKey }, error: `Emissão bloqueada pelo antifraude: ${verdict.message}` },
+            429,
+          );
+        }
+      }
+
+      // Fase 52 — expiração configurável por empresa (15/30/60/120/1440 min ou personalizada).
+      const { loadPixSettings, registerPixCode, enqueueReconciliation } = await import(
+        "./advanced/pix-robustez.server"
+      );
+      const pixSettings = await loadPixSettings(admin, auth.workspaceId);
       const externalRef = `cf_${charge.id}`;
-      const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + pixSettings.expiration_minutes * 60 * 1000).toISOString();
       const amountReais = Number((Number(charge.amount_cents) / 100).toFixed(2));
       const notificationUrl = `${new URL(req.url).origin}/api/public/cf-webhook-mp?workspace=${encodeURIComponent(auth.workspaceId)}`;
 
@@ -430,6 +486,25 @@ export async function handleRequest(req: Request): Promise<Response> {
           500,
         );
       }
+
+      // Fase 52 — histórico de QR Codes + fila de conciliação automática independente do webhook.
+      await registerPixCode(admin, {
+        workspaceId: auth.workspaceId,
+        chargeId: String(charge.id),
+        mpPaymentId,
+        externalRef,
+        qrCode,
+        qrCodeBase64,
+        ticketUrl,
+        amountCents: Number(charge.amount_cents ?? 0),
+        expiresAt: String(mpData.date_of_expiration ?? expiresAt),
+        createdBy: auth.userId,
+      }).catch(() => undefined);
+      await enqueueReconciliation(admin, {
+        workspaceId: auth.workspaceId,
+        chargeId: String(charge.id),
+        mpPaymentId,
+      }).catch(() => undefined);
 
       // Envio automático via WhatsApp (QR Code + Chave PIX Copia e Cola) se solicitado
       let whatsappResult: Record<string, unknown> | null = null;

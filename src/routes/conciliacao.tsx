@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Link2, RefreshCw, Scale, Unlink } from "lu
 import { useApp } from "@/context/AppContext";
 import { advancedApi, type ReconciliationPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
+import { PixRobustezPanel } from "@/components/pix/PixRobustezPanel";
 import { formatCurrencyBRL, formatDateBR } from "@/utils/validators";
 
 function ReconciliationPage() {
@@ -132,6 +133,9 @@ function ReconciliationPage() {
         <div className="cf-card p-6 h-64 animate-pulse" />
       ) : (
         <>
+          {/* Fase 52 — PIX robusto: conciliação automática, taxas, antifraude, disputas e configurações. */}
+          <PixRobustezPanel />
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard
               label="Entradas vinculadas"

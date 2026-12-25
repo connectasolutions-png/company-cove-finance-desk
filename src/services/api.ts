@@ -35,6 +35,130 @@ import type {
 import { clampAntiBanSettings } from "../utils/antiban";
 import { formatCurrencyBRL, isValidCpf, sanitizePhoneNumber } from "../utils/validators";
 
+// ── Fase 52 — tipos do PIX robusto ───────────────────────────────────────────
+export interface PixSettingsPayload {
+  workspace_id: string;
+  expiration_minutes: number;
+  allow_regeneration: boolean;
+  max_regenerations: number;
+  auto_reconcile_enabled: boolean;
+  reconcile_interval_minutes: number;
+  enabled: boolean;
+  max_charges_per_client_day: number;
+  max_amount_cents_per_client_day: number;
+  max_pix_attempts_per_hour: number;
+}
+
+export interface PixDashboardPayload {
+  generated_at: string;
+  period_days: number;
+  totals: {
+    pix_issued: number;
+    paid_count: number;
+    paid_cents: number;
+    pending_count: number;
+    pending_cents: number;
+    expired_local_count: number;
+    recovered_automatically: number;
+    fees_psp_cents: number;
+    net_psp_cents: number;
+    inconsistent_count: number;
+    reconciliation_success_rate: number;
+    confirmed_by_reconciliation: number;
+    open_alerts: number;
+    open_disputes: number;
+    open_disputes_cents: number;
+  };
+}
+
+export interface PixFeeReportItem {
+  charge_id: string;
+  charge_code: string;
+  title: string;
+  client_name: string;
+  mp_payment_id: string;
+  paid_at: string | null;
+  settlement_date: string | null;
+  payment_method: string;
+  gross_cents: number;
+  fee_cents: number;
+  net_cents: number;
+  effective_pct: number;
+  source: "psp" | "estimate";
+}
+
+export interface PixFeeReportPayload {
+  items: PixFeeReportItem[];
+  summary: {
+    total_transactions: number;
+    psp_informed_count: number;
+    estimated_count: number;
+    gross_cents: number;
+    fee_cents_psp: number;
+    fee_cents_estimated: number;
+    net_cents_psp: number;
+    net_cents_estimated: number;
+    effective_pct_psp: number;
+  };
+}
+
+export interface PixReconcileResult {
+  checked: number;
+  confirmed: number;
+  recovered: number;
+  still_pending: number;
+  divergent: number;
+  failed: number;
+  expired_local: number;
+}
+
+const DEMO_PIX_SETTINGS: PixSettingsPayload = {
+  workspace_id: "demo",
+  expiration_minutes: 30,
+  allow_regeneration: true,
+  max_regenerations: 3,
+  auto_reconcile_enabled: true,
+  reconcile_interval_minutes: 15,
+  enabled: true,
+  max_charges_per_client_day: 20,
+  max_amount_cents_per_client_day: 5_000_000,
+  max_pix_attempts_per_hour: 30,
+};
+
+const DEMO_PIX_DASHBOARD: PixDashboardPayload = {
+  generated_at: new Date().toISOString(),
+  period_days: 30,
+  totals: {
+    pix_issued: 0,
+    paid_count: 0,
+    paid_cents: 0,
+    pending_count: 0,
+    pending_cents: 0,
+    expired_local_count: 0,
+    recovered_automatically: 0,
+    fees_psp_cents: 0,
+    net_psp_cents: 0,
+    inconsistent_count: 0,
+    reconciliation_success_rate: 100,
+    confirmed_by_reconciliation: 0,
+    open_alerts: 0,
+    open_disputes: 0,
+    open_disputes_cents: 0,
+  },
+};
+
+const DEMO_PIX_FEE_SUMMARY: PixFeeReportPayload["summary"] = {
+  total_transactions: 0,
+  psp_informed_count: 0,
+  estimated_count: 0,
+  gross_cents: 0,
+  fee_cents_psp: 0,
+  fee_cents_estimated: 0,
+  net_cents_psp: 0,
+  net_cents_estimated: 0,
+  effective_pct_psp: 0,
+};
+
 // Stateful in-memory store used EXCLUSIVELY in Demonstration Mode
 class DemoStore {
   workspace: Workspace = structuredClone(DEMO_WORKSPACE);
@@ -988,6 +1112,108 @@ export const api = {
       };
     }
     return invokeEdge("cf-pix", { method: "POST", query: { action: "test" } });
+  },
+
+  // ── Fase 52 — PIX robusto: configurações, conciliação, taxas, antifraude e disputas ──
+  async getPixSettings(): Promise<PixSettingsPayload> {
+    if (demoModeActive) return { ...DEMO_PIX_SETTINGS };
+    return invokeEdge("cf-pix", { query: { action: "pix-settings" } });
+  },
+
+  async savePixSettings(input: Partial<PixSettingsPayload>): Promise<PixSettingsPayload> {
+    if (demoModeActive) return { ...DEMO_PIX_SETTINGS, ...input };
+    return invokeEdge("cf-pix", { method: "PUT", query: { action: "pix-settings" }, body: input });
+  },
+
+  async getPixDashboard(): Promise<PixDashboardPayload> {
+    if (demoModeActive) return DEMO_PIX_DASHBOARD;
+    return invokeEdge("cf-pix", { query: { action: "pix-dashboard" } });
+  },
+
+  async getPixFeeReport(params: { from?: string; to?: string } = {}): Promise<PixFeeReportPayload> {
+    if (demoModeActive) return { items: [], summary: DEMO_PIX_FEE_SUMMARY };
+    return invokeEdge("cf-pix", { query: { action: "pix-fee-report", from: params.from, to: params.to } });
+  },
+
+  async runPixReconciliation(chargeId?: string): Promise<PixReconcileResult> {
+    if (demoModeActive) {
+      return { checked: 0, confirmed: 0, recovered: 0, still_pending: 0, divergent: 0, failed: 0, expired_local: 0 };
+    }
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "pix-reconcile" }, body: { charge_id: chargeId } });
+  },
+
+  async listPixReconciliation(status?: string): Promise<Array<Record<string, unknown>>> {
+    if (demoModeActive) return [];
+    return invokeEdge("cf-pix", { query: { action: "pix-reconciliation-list", status } });
+  },
+
+  async reprocessPixReconciliation(chargeId: string): Promise<PixReconcileResult> {
+    if (demoModeActive) {
+      return { checked: 1, confirmed: 0, recovered: 0, still_pending: 1, divergent: 0, failed: 0, expired_local: 0 };
+    }
+    return invokeEdge("cf-pix", {
+      method: "POST",
+      query: { action: "pix-reconciliation-reprocess" },
+      body: { charge_id: chargeId },
+    });
+  },
+
+  async regenerateChargePix(chargeId: string): Promise<Charge> {
+    if (demoModeActive) {
+      const ch = demoStore.charges.find((c) => c.id === chargeId);
+      if (!ch) throw new ApiError("Cobrança não encontrada.", 404);
+      return { ...ch };
+    }
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "pix-regenerate" }, body: { charge_id: chargeId } });
+  },
+
+  async getAntifraudData(): Promise<{ blocks: Array<Record<string, unknown>>; alerts: Array<Record<string, unknown>> }> {
+    if (demoModeActive) return { blocks: [], alerts: [] };
+    return invokeEdge("cf-pix", { query: { action: "antifraud-list" } });
+  },
+
+  async createAntifraudBlock(input: {
+    scope: string;
+    target_key: string;
+    target_label?: string;
+    reason: string;
+  }): Promise<Record<string, unknown>> {
+    if (demoModeActive) return { id: "demo-block", ...input, status: "active" };
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "antifraud-block" }, body: input });
+  },
+
+  async releaseAntifraudBlock(id: string, reason?: string): Promise<Record<string, unknown>> {
+    if (demoModeActive) return { id, status: "released" };
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "antifraud-release" }, body: { id, reason } });
+  },
+
+  async reviewAntifraudAlert(id: string, status: string, note?: string): Promise<Record<string, unknown>> {
+    if (demoModeActive) return { id, status };
+    return invokeEdge("cf-pix", {
+      method: "POST",
+      query: { action: "antifraud-alert-review" },
+      body: { id, status, note },
+    });
+  },
+
+  async getDisputes(): Promise<{ disputes: Array<Record<string, unknown>>; events: Array<Record<string, unknown>> }> {
+    if (demoModeActive) return { disputes: [], events: [] };
+    return invokeEdge("cf-pix", { query: { action: "disputes" } });
+  },
+
+  async saveDispute(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (demoModeActive) return { id: "demo-dispute", ...input };
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "dispute-save" }, body: input });
+  },
+
+  async addDisputeEvent(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (demoModeActive) return { id: "demo-event", ...input };
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "dispute-event" }, body: input });
+  },
+
+  async syncDisputes(): Promise<{ imported: number }> {
+    if (demoModeActive) return { imported: 0 };
+    return invokeEdge("cf-pix", { method: "POST", query: { action: "dispute-sync" }, body: {} });
   },
 
   // ── Integrations: Evolution API + Messages ─────────────────────────────────
