@@ -134,6 +134,46 @@ export function CampaignReportsTab({ data }: { data: CampaignsOverview }) {
         </section>
       </div>
 
+      {data.reports.cohort ? (
+        <section className="cf-card p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Coorte de indicações — do clique ao pagamento</h3>
+            <span className="text-[11px] text-muted-foreground">
+              {data.reports.cohort.visitors} visitante(s) · {data.reports.cohort.signups} cadastro(s) · {data.reports.cohort.approved} aprovada(s)
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg p-3" style={{ backgroundColor: "var(--card-2)" }}>
+              <p className="text-[11px] text-muted-foreground">Clique → cadastro</p>
+              <p className="text-lg font-bold font-mono-num">{data.reports.cohort.visitor_to_signup_pct}%</p>
+              <p className="text-[11px] text-muted-foreground">
+                {data.reports.cohort.avg_hours_visitor_to_signup !== null
+                  ? `Tempo médio: ${data.reports.cohort.avg_hours_visitor_to_signup}h`
+                  : "Sem dados de tempo"}
+              </p>
+            </div>
+            <div className="rounded-lg p-3" style={{ backgroundColor: "var(--card-2)" }}>
+              <p className="text-[11px] text-muted-foreground">Cadastro → pagamento aprovado</p>
+              <p className="text-lg font-bold font-mono-num">{data.reports.cohort.signup_to_approved_pct}%</p>
+              <p className="text-[11px] text-muted-foreground">
+                {data.reports.cohort.avg_hours_signup_to_approved !== null
+                  ? `Tempo médio: ${data.reports.cohort.avg_hours_signup_to_approved}h`
+                  : "Sem dados de tempo"}
+              </p>
+            </div>
+            <div className="rounded-lg p-3" style={{ backgroundColor: "var(--card-2)" }}>
+              <p className="text-[11px] text-muted-foreground">Clique → pagamento aprovado</p>
+              <p className="text-lg font-bold font-mono-num">{data.reports.cohort.visitor_to_approved_pct}%</p>
+              <p className="text-[11px] text-muted-foreground">
+                {data.reports.cohort.avg_hours_visitor_to_approved !== null
+                  ? `Tempo médio: ${data.reports.cohort.avg_hours_visitor_to_approved}h`
+                  : "Sem dados de tempo"}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="cf-card p-4 space-y-2">
           <h3 className="text-sm font-semibold">Campanhas mais utilizadas</h3>

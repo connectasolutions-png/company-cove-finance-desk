@@ -137,11 +137,14 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
         loadReferralSettings(admin),
         admin
           .from("cf_referral_rewards")
-          .select("id, referral_id, kind, percent, amount_cents, duration_days, status, note, expires_at, applied_at, created_at")
+          .select("id, referral_id, kind, percent, amount_cents, duration_days, status, note, expires_at, applied_at, created_at, uses_total, uses_remaining, period_ends_at, last_applied_at, applications_count")
           .eq("workspace_id", workspaceId)
           .order("created_at", { ascending: false })
           .limit(100),
       ]);
+    // Etapa 51 — histórico de aplicações das recompensas em cada mensalidade (tela do cliente).
+    const { listRewardApplications } = await import("./reward-apply.server");
+    const rewardApplications = await listRewardApplications(admin, workspaceId).catch(() => []);
 
     const referrals = referralsRes.data ?? [];
     const converted = referrals.filter((r) => r.status === "converted").length;
@@ -162,6 +165,7 @@ export async function handleCommercial(ctx: AdvCtx): Promise<Response> {
         },
         program,
         rewards: rewardsRes.data ?? [],
+        reward_applications: rewardApplications,
         benefits: benefitsRes.data ?? [],
         branding: brandingRes.data ?? null,
         domains: domainsRes.data ?? [],

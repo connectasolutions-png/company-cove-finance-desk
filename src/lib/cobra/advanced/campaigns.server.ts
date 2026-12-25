@@ -679,18 +679,43 @@ export async function approveReferralOnPayment(
       ? new Date(Date.now() + settings.reward_validity_days * 86400000).toISOString()
       : null;
 
-  const { error } = await admin.from("cf_referral_rewards").insert({
-    workspace_id: referrerWorkspaceId,
-    referral_id: referral.id,
-    campaign_id: referral.campaign_id ?? null,
-    kind: reward.kind,
-    percent: reward.percent,
-    amount_cents: reward.amountCents,
-    duration_days: reward.durationDays,
-    status: "available",
-    note: reward.note,
-    expires_at: expiresAt,
-  });
+  // Etapa 51 — Modelo C (período) vale para várias faturas consecutivas dentro do período.
+  const periodUses =
+    reward.kind === "tiered_period" ? Math.max(1, Math.ceil(Math.max(1, reward.durationDays) / 30)) : 1;
+  const { data: insertedReward, error } = await admin
+    .from("cf_referral_rewards")
+    .insert({
+      workspace_id: referrerWorkspaceId,
+      referral_id: referral.id,
+      campaign_id: referral.campaign_id ?? null,
+      kind: reward.kind,
+      percent: reward.percent,
+      amount_cents: reward.amountCents,
+      duration_days: reward.durationDays,
+      status: "available",
+      note: reward.note,
+      expires_at: expiresAt,
+      uses_total: periodUses,
+      uses_remaining: periodUses,
+    })
+    .select("id")
+    .maybeSingle();
+  if (!error && insertedReward) {
+    const { notifyRewardEvent } = await import("./reward-notify.server");
+    const valueLabel =
+      reward.amountCents > 0
+        ? `R$ ${(reward.amountCents / 100).toFixed(2).replace(".", ",")}`
+        : `${reward.percent}%`;
+    await notifyRewardEvent(admin, {
+      workspaceId: referrerWorkspaceId,
+      rewardId: String(insertedReward.id),
+      kind: "reward_released",
+      dedupeKey: `reward-released:${String(referral.id)}`,
+      subject: "Você recebeu uma recompensa por indicação aprovada",
+      text: `Uma indicação sua foi aprovada e você recebeu uma recompensa de ${valueLabel}. Ela será aplicada automaticamente na sua próxima mensalidade do Connect Finance.`,
+      whatsappText: `Connect Finance: indicação aprovada! Você recebeu uma recompensa de ${valueLabel}, aplicada automaticamente na sua próxima mensalidade.`,
+    }).catch(() => null);
+  }
   if (!error) {
     await admin
       .from("cf_referrals")
@@ -914,18 +939,43 @@ export async function approveReferralOnSubscriptionPayment(
     settings.reward_validity_days > 0
       ? new Date(Date.now() + settings.reward_validity_days * 86400000).toISOString()
       : null;
-  const { error } = await admin.from("cf_referral_rewards").insert({
-    workspace_id: referrerWorkspaceId,
-    referral_id: referral.id,
-    campaign_id: referral.campaign_id ?? null,
-    kind: reward.kind,
-    percent: reward.percent,
-    amount_cents: reward.amountCents,
-    duration_days: reward.durationDays,
-    status: "available",
-    note: reward.note,
-    expires_at: expiresAt,
-  });
+  // Etapa 51 — Modelo C (período) vale para várias faturas consecutivas dentro do período.
+  const periodUses =
+    reward.kind === "tiered_period" ? Math.max(1, Math.ceil(Math.max(1, reward.durationDays) / 30)) : 1;
+  const { data: insertedReward, error } = await admin
+    .from("cf_referral_rewards")
+    .insert({
+      workspace_id: referrerWorkspaceId,
+      referral_id: referral.id,
+      campaign_id: referral.campaign_id ?? null,
+      kind: reward.kind,
+      percent: reward.percent,
+      amount_cents: reward.amountCents,
+      duration_days: reward.durationDays,
+      status: "available",
+      note: reward.note,
+      expires_at: expiresAt,
+      uses_total: periodUses,
+      uses_remaining: periodUses,
+    })
+    .select("id")
+    .maybeSingle();
+  if (!error && insertedReward) {
+    const { notifyRewardEvent } = await import("./reward-notify.server");
+    const valueLabel =
+      reward.amountCents > 0
+        ? `R$ ${(reward.amountCents / 100).toFixed(2).replace(".", ",")}`
+        : `${reward.percent}%`;
+    await notifyRewardEvent(admin, {
+      workspaceId: referrerWorkspaceId,
+      rewardId: String(insertedReward.id),
+      kind: "reward_released",
+      dedupeKey: `reward-released:${String(referral.id)}`,
+      subject: "Você recebeu uma recompensa por indicação aprovada",
+      text: `Uma indicação sua foi aprovada e você recebeu uma recompensa de ${valueLabel}. Ela será aplicada automaticamente na sua próxima mensalidade do Connect Finance.`,
+      whatsappText: `Connect Finance: indicação aprovada! Você recebeu uma recompensa de ${valueLabel}, aplicada automaticamente na sua próxima mensalidade.`,
+    }).catch(() => null);
+  }
   if (!error) {
     await admin
       .from("cf_referrals")

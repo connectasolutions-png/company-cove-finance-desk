@@ -17,6 +17,7 @@ import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AtividadesRouteImport } from './routes/atividades'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as AutomacaoRouteImport } from './routes/automacao'
+import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CobrancasRouteImport } from './routes/cobrancas'
 import { Route as ComercialRouteImport } from './routes/comercial'
@@ -113,6 +114,11 @@ const AuditoriaRoute = AuditoriaRouteImport.update({
 const AutomacaoRoute = AutomacaoRouteImport.update({
   id: '/automacao',
   path: '/automacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastroRoute = CadastroRouteImport.update({
+  id: '/cadastro',
+  path: '/cadastro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientesRoute = ClientesRouteImport.update({
@@ -412,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/atividades': typeof AtividadesRoute
   '/auditoria': typeof AuditoriaRoute
   '/automacao': typeof AutomacaoRoute
+  '/cadastro': typeof CadastroRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
   '/comercial': typeof ComercialRoute
@@ -478,6 +485,7 @@ export interface FileRoutesByTo {
   '/atividades': typeof AtividadesRoute
   '/auditoria': typeof AuditoriaRoute
   '/automacao': typeof AutomacaoRoute
+  '/cadastro': typeof CadastroRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
   '/comercial': typeof ComercialRoute
@@ -546,6 +554,7 @@ export interface FileRoutesById {
   '/atividades': typeof AtividadesRoute
   '/auditoria': typeof AuditoriaRoute
   '/automacao': typeof AutomacaoRoute
+  '/cadastro': typeof CadastroRoute
   '/clientes': typeof ClientesRoute
   '/cobrancas': typeof CobrancasRoute
   '/comercial': typeof ComercialRoute
@@ -615,6 +624,7 @@ export interface FileRouteTypes {
     | '/atividades'
     | '/auditoria'
     | '/automacao'
+    | '/cadastro'
     | '/clientes'
     | '/cobrancas'
     | '/comercial'
@@ -681,6 +691,7 @@ export interface FileRouteTypes {
     | '/atividades'
     | '/auditoria'
     | '/automacao'
+    | '/cadastro'
     | '/clientes'
     | '/cobrancas'
     | '/comercial'
@@ -748,6 +759,7 @@ export interface FileRouteTypes {
     | '/atividades'
     | '/auditoria'
     | '/automacao'
+    | '/cadastro'
     | '/clientes'
     | '/cobrancas'
     | '/comercial'
@@ -816,6 +828,7 @@ export interface RootRouteChildren {
   AtividadesRoute: typeof AtividadesRoute
   AuditoriaRoute: typeof AuditoriaRoute
   AutomacaoRoute: typeof AutomacaoRoute
+  CadastroRoute: typeof CadastroRoute
   ClientesRoute: typeof ClientesRoute
   CobrancasRoute: typeof CobrancasRoute
   ComercialRoute: typeof ComercialRoute
@@ -929,6 +942,13 @@ declare module '@tanstack/react-router' {
       path: '/automacao'
       fullPath: '/automacao'
       preLoaderRoute: typeof AutomacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastro': {
+      id: '/cadastro'
+      path: '/cadastro'
+      fullPath: '/cadastro'
+      preLoaderRoute: typeof CadastroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clientes': {
@@ -1357,6 +1377,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtividadesRoute: AtividadesRoute,
   AuditoriaRoute: AuditoriaRoute,
   AutomacaoRoute: AutomacaoRoute,
+  CadastroRoute: CadastroRoute,
   ClientesRoute: ClientesRoute,
   CobrancasRoute: CobrancasRoute,
   ComercialRoute: ComercialRoute,

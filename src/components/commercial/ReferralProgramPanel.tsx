@@ -123,6 +123,10 @@ export const ReferralProgramPanel: React.FC = () => {
   const rejected = referrals.filter((r) => ["rejected", "cancelled", "refunded"].includes(lifecycleOf(r)));
   const availableRewards = rewards.filter((r) => r.status === "available");
   const appliedRewards = rewards.filter((r) => r.status === "applied");
+  const rewardApplications = data.reward_applications ?? [];
+  const totalAppliedDiscount = rewardApplications
+    .filter((a) => a.status === "applied")
+    .reduce((s, a) => s + a.discount_cents, 0);
 
   const tiers = program?.progressive_tiers ?? [];
   const approvedCount = approved.length;
@@ -271,6 +275,57 @@ export const ReferralProgramPanel: React.FC = () => {
       </div>
 
       <section className="cf-card p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-bold flex items-center gap-2">
+            <Sparkles className="w-4 h-4" /> Recompensas aplicadas
+          </h2>
+          {totalAppliedDiscount > 0 ? (
+            <span className="text-xs font-semibold" style={{ color: "var(--good)" }}>
+              {formatCurrencyBRL(totalAppliedDiscount)} economizados em mensalidades
+            </span>
+          ) : null}
+        </div>
+        {rewardApplications.length === 0 ? (
+          <EmptyState
+            icon={<Sparkles className="w-6 h-6" />}
+            title="Nenhuma recompensa aplicada ainda"
+            hint="Quando uma recompensa for usada na sua mensalidade, o pagamento correspondente aparece aqui com o desconto concedido."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left" style={{ color: "var(--ink-3)" }}>
+                  <th className="py-2 pr-3">Data</th>
+                  <th className="py-2 pr-3">Plano</th>
+                  <th className="py-2 pr-3">Valor original</th>
+                  <th className="py-2 pr-3">Desconto</th>
+                  <th className="py-2 pr-3">Valor pago</th>
+                  <th className="py-2">Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rewardApplications.map((a) => (
+                  <tr key={a.id} className="border-t" style={{ borderColor: "var(--line)" }}>
+                    <td className="py-2 pr-3">{formatDateBR(a.applied_at)}</td>
+                    <td className="py-2 pr-3">{a.plan_slug || "—"}</td>
+                    <td className="py-2 pr-3 font-mono-num">{formatCurrencyBRL(a.original_amount_cents)}</td>
+                    <td className="py-2 pr-3 font-mono-num" style={{ color: "var(--good)" }}>
+                      −{formatCurrencyBRL(a.discount_cents)}
+                    </td>
+                    <td className="py-2 pr-3 font-mono-num">{formatCurrencyBRL(a.final_amount_cents)}</td>
+                    <td className="py-2" style={{ color: a.status === "reversed" ? "var(--bad)" : "var(--good)" }}>
+                      {a.status === "reversed" ? "Estornada" : "Aplicada"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="cf-card p-5 space-y-3">
         <h2 className="font-display text-lg font-bold flex items-center gap-2">
           <Gift className="w-4 h-4" /> Histórico de recompensas
         </h2>
@@ -297,7 +352,15 @@ export const ReferralProgramPanel: React.FC = () => {
                   <tr key={r.id} className="border-t" style={{ borderColor: "var(--line)" }}>
                     <td className="py-2 pr-3">{REWARD_KIND_LABEL[r.kind] ?? r.kind}</td>
                     <td className="py-2 pr-3 font-mono-num">{rewardValueLabel(r)}</td>
-                    <td className="py-2 pr-3">{REWARD_STATUS_LABEL[r.status] ?? r.status}</td>
+                    <td className="py-2 pr-3">
+                      {REWARD_STATUS_LABEL[r.status] ?? r.status}
+                      {(r.uses_total ?? 1) > 1 || r.period_ends_at ? (
+                        <span className="block text-[10px]" style={{ color: "var(--ink-3)" }}>
+                          {r.uses_remaining ?? 0} de {r.uses_total ?? 1} aplicação(ões) restante(s)
+                          {r.period_ends_at ? ` · até ${formatDateBR(r.period_ends_at)}` : ""}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="py-2 pr-3">{r.expires_at ? formatDateBR(r.expires_at) : "—"}</td>
                     <td className="py-2">{formatDateBR(r.created_at)}</td>
                   </tr>

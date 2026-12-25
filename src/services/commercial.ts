@@ -102,6 +102,27 @@ export interface ReferralRewardRow {
   expires_at: string | null;
   applied_at: string | null;
   created_at: string;
+  // Etapa 51 — recompensa de período (Modelo C) e histórico de aplicações.
+  uses_total?: number;
+  uses_remaining?: number;
+  period_ends_at?: string | null;
+  last_applied_at?: string | null;
+  applications_count?: number;
+}
+
+export interface RewardApplicationRow {
+  id: string;
+  reward_id: string;
+  payment_id: string | null;
+  plan_slug: string;
+  percent: number;
+  original_amount_cents: number;
+  discount_cents: number;
+  final_amount_cents: number;
+  status: string;
+  note: string;
+  applied_at: string;
+  reversed_at: string | null;
 }
 
 export interface PromoNoticeRow {
@@ -191,6 +212,7 @@ export interface CommercialOverview {
   referral_stats: { total: number; converted: number; conversion_pct: number; blocked: number };
   program?: ReferralProgramInfo;
   rewards?: ReferralRewardRow[];
+  reward_applications?: RewardApplicationRow[];
   benefits: ReferralBenefitRow[];
   branding: BrandingRow | null;
   domains: DomainRow[];

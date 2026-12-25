@@ -121,6 +121,17 @@ export interface CampaignsOverview {
     by_campaign: Record<string, { uses: number; discount_cents: number; revenue_cents: number }>;
     by_plan: Record<string, { uses: number; discount_cents: number }>;
     by_referrer: Record<string, { total: number; approved: number }>;
+    cohort?: {
+      visitors: number;
+      signups: number;
+      approved: number;
+      visitor_to_signup_pct: number;
+      signup_to_approved_pct: number;
+      visitor_to_approved_pct: number;
+      avg_hours_visitor_to_signup: number | null;
+      avg_hours_signup_to_approved: number | null;
+      avg_hours_visitor_to_approved: number | null;
+    };
   };
 }
 
@@ -145,10 +156,12 @@ export const campaignsApi = {
   updateReward: (payload: { id: string; status: string; note?: string }) =>
     adminRequest<{ saved: boolean }>("reward-update", { method: "POST", body: payload }),
   runMaintenance: () =>
-    adminRequest<{ rewards_expired: number; rewards_released: number; campaigns_closed: number }>(
-      "rewards-maintenance",
-      { method: "POST", body: {} },
-    ),
+    adminRequest<{
+      rewards_expired: number;
+      rewards_released: number;
+      campaigns_closed: number;
+      rewards_notified?: number;
+    }>("rewards-maintenance", { method: "POST", body: {} }),
 };
 
 export interface RewardAdminRow {
@@ -167,4 +180,10 @@ export interface RewardAdminRow {
   applied_payment_id: string | null;
   applied_plan_slug: string;
   created_at: string;
+  // Etapa 51 — recompensa de período (Modelo C) e contagem de aplicações.
+  uses_total?: number;
+  uses_remaining?: number;
+  period_ends_at?: string | null;
+  last_applied_at?: string | null;
+  applications_count?: number;
 }

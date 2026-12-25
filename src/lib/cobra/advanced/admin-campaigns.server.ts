@@ -64,7 +64,7 @@ async function loadOverview(admin: SupabaseClient) {
       admin
         .from("cf_referrals")
         .select(
-          "id, referrer_workspace_id, referral_code, referred_email, referred_workspace_id, referred_purchase_id, referred_plan_slug, referred_discount_cents, status, lifecycle_status, fraud_flag, fraud_reason, campaign_id, created_at, converted_at, approved_at, reward_released_at, review_note",
+          "id, referrer_workspace_id, referral_code, referred_email, referred_workspace_id, referred_purchase_id, referred_plan_slug, referred_discount_cents, status, lifecycle_status, fraud_flag, fraud_reason, campaign_id, created_at, converted_at, approved_at, reward_released_at, review_note, visitor_identified_at, signup_started_at",
         )
         .order("created_at", { ascending: false })
         .limit(500),
@@ -143,6 +143,47 @@ async function loadOverview(admin: SupabaseClient) {
     if (["approved", "reward_released"].includes(lifecycle(r))) entry.approved += 1;
   }
 
+  // Etapa 51 — relatório de coorte: tempo entre clique, cadastro e pagamento aprovado.
+  const hoursBetween = (from: unknown, to: unknown): number | null => {
+    if (!from || !to) return null;
+    const a = new Date(String(from)).getTime();
+    const b = new Date(String(to)).getTime();
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return null;
+    return Math.round(((b - a) / 3600_000) * 10) / 10;
+  };
+  const avg = (values: number[]): number | null =>
+    values.length ? Math.round((values.reduce((s, v) => s + v, 0) / values.length) * 10) / 10 : null;
+  const visitorToSignup: number[] = [];
+  const signupToApproved: number[] = [];
+  const visitorToApproved: number[] = [];
+  let visitors = 0;
+  let signups = 0;
+  for (const r of referrals) {
+    const lc = lifecycle(r);
+    const identifiedAt = r["visitor_identified_at"] ?? r["created_at"];
+    const signupAt = r["signup_started_at"];
+    const approvedAt = r["approved_at"];
+    if (lc !== "visitor_identified" || r["visitor_identified_at"]) visitors += 1;
+    if (signupAt || ["signup_started", "purchase_pending", "awaiting_confirmation", "approved", "reward_released"].includes(lc)) signups += 1;
+    const h1 = hoursBetween(identifiedAt, signupAt);
+    if (h1 !== null) visitorToSignup.push(h1);
+    const h2 = hoursBetween(signupAt, approvedAt);
+    if (h2 !== null) signupToApproved.push(h2);
+    const h3 = hoursBetween(identifiedAt, approvedAt);
+    if (h3 !== null) visitorToApproved.push(h3);
+  }
+  const cohort = {
+    visitors,
+    signups,
+    approved: approvedReferrals.length,
+    visitor_to_signup_pct: visitors ? Math.round((signups / visitors) * 1000) / 10 : 0,
+    signup_to_approved_pct: signups ? Math.round((approvedReferrals.length / signups) * 1000) / 10 : 0,
+    visitor_to_approved_pct: visitors ? Math.round((approvedReferrals.length / visitors) * 1000) / 10 : 0,
+    avg_hours_visitor_to_signup: avg(visitorToSignup),
+    avg_hours_signup_to_approved: avg(signupToApproved),
+    avg_hours_visitor_to_approved: avg(visitorToApproved),
+  };
+
   return {
     settings,
     campaigns,
@@ -182,6 +223,7 @@ async function loadOverview(admin: SupabaseClient) {
       by_campaign: byCampaign,
       by_plan: byPlan,
       by_referrer: byReferrer,
+      cohort,
     },
   };
 }
@@ -479,7 +521,7 @@ export async function handleAdminCampaigns(
     const { data } = await admin
       .from("cf_referral_rewards")
       .select(
-        "id, workspace_id, referral_id, campaign_id, kind, percent, amount_cents, duration_days, status, note, expires_at, applied_at, applied_payment_id, applied_plan_slug, expired_at, created_at, cf_workspaces(name)",
+        "id, workspace_id, referral_id, campaign_id, kind, percent, amount_cents, duration_days, status, note, expires_at, applied_at, applied_payment_id, applied_plan_slug, expired_at, created_at, uses_total, uses_remaining, period_ends_at, last_applied_at, applications_count, cf_workspaces(name)",
       )
       .order("created_at", { ascending: false })
       .limit(300);
@@ -498,6 +540,11 @@ export async function handleAdminCampaigns(
       applied_at: r["applied_at"] ? String(r["applied_at"]) : null,
       applied_payment_id: r["applied_payment_id"] ? String(r["applied_payment_id"]) : null,
       applied_plan_slug: String(r["applied_plan_slug"] ?? ""),
+      uses_total: Number(r["uses_total"] ?? 1),
+      uses_remaining: Number(r["uses_remaining"] ?? 1),
+      period_ends_at: r["period_ends_at"] ? String(r["period_ends_at"]) : null,
+      last_applied_at: r["last_applied_at"] ? String(r["last_applied_at"]) : null,
+      applications_count: Number(r["applications_count"] ?? 0),
       created_at: String(r["created_at"] ?? ""),
     }));
     return jsonResponse(req, { data: { rewards: rows }, error: null });
@@ -519,6 +566,21 @@ export async function handleAdminCampaigns(
     const patch: Record<string, unknown> = { status: nextStatus, updated_at: nowIso };
     if (note) patch["note"] = note;
     if (nextStatus === "cancelled") patch["expired_at"] = nowIso;
+    if (nextStatus === "available") {
+      // Etapa 51 — ao reativar, garante saldo de utilizações para a recompensa voltar a valer.
+      const { data: current } = await admin
+        .from("cf_referral_rewards")
+        .select("uses_total, uses_remaining")
+        .eq("id", id)
+        .maybeSingle();
+      const total = Math.max(1, Number(current?.uses_total ?? 1));
+      if (Number(current?.uses_remaining ?? 0) <= 0) {
+        patch["uses_total"] = total;
+        patch["uses_remaining"] = total;
+      }
+      patch["applied_payment_id"] = null;
+      patch["applied_plan_slug"] = "";
+    }
     const { error } = await admin.from("cf_referral_rewards").update(patch).eq("id", id);
     if (error) throw new ResponseError("Não foi possível atualizar a recompensa.", 500);
     await audit(admin, userId, "reward.status_changed", { reward_id: id, status: nextStatus, note });

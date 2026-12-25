@@ -50,7 +50,7 @@ export function RewardsTab() {
     try {
       const res = await campaignsApi.runMaintenance();
       setMessage(
-        `Manutenção concluída: ${res.rewards_expired} recompensa(s) expirada(s), ${res.rewards_released} devolvida(s) de checkout abandonado e ${res.campaigns_closed} campanha(s) encerrada(s).`,
+        `Manutenção concluída: ${res.rewards_expired} recompensa(s) expirada(s), ${res.rewards_released} devolvida(s) de checkout abandonado, ${res.campaigns_closed} campanha(s) encerrada(s) e ${res.rewards_notified ?? 0} aviso(s) de vencimento enviado(s).`,
       );
       await refresh();
     } catch (err) {
@@ -159,6 +159,13 @@ export function RewardsTab() {
                       <Gift className="w-3.5 h-3.5" /> {KIND_LABEL[r.kind] ?? r.kind}
                     </span>
                     {r.note ? <p className="text-[11px] text-muted-foreground mt-0.5">{r.note}</p> : null}
+                    {(r.uses_total ?? 1) > 1 || r.period_ends_at ? (
+                      <p className="text-[11px] mt-0.5" style={{ color: "var(--info)" }}>
+                        Período: {r.uses_remaining ?? 0} de {r.uses_total ?? 1} aplicação(ões) restante(s)
+                        {r.period_ends_at ? ` · até ${formatDateBR(r.period_ends_at)}` : ""}
+                        {(r.applications_count ?? 0) > 0 ? ` · ${r.applications_count} já aplicada(s)` : ""}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="p-3 font-mono-num">{valueLabel(r)}</td>
                   <td className="p-3">

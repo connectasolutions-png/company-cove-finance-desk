@@ -74,7 +74,7 @@ export async function buildNotifications(
   const today = new Date().toISOString().slice(0, 10);
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
 
-  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes, referralsRes, rewardsRes] =
+  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes, referralsRes, rewardsRes, rewardAppsRes] =
     await Promise.all([
       admin
         .from("cf_charges")
@@ -140,6 +140,13 @@ export async function buildNotifications(
         .in("status", ["pending", "available"])
         .order("created_at", { ascending: false })
         .limit(30),
+      // Etapa 51 — recompensas aplicadas em mensalidades (histórico recente).
+      admin
+        .from("cf_referral_reward_applications")
+        .select("id, reward_id, plan_slug, discount_cents, final_amount_cents, status, applied_at")
+        .eq("workspace_id", workspaceId)
+        .order("applied_at", { ascending: false })
+        .limit(10),
     ]);
 
   const items: WorkspaceNotification[] = [];
@@ -342,6 +349,26 @@ export async function buildNotifications(
         entity_id: id,
       });
     }
+  }
+
+  // Etapa 51 — notificação quando uma recompensa é efetivamente aplicada na mensalidade.
+  for (const raw of (rewardAppsRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const reversed = String(raw["status"] ?? "") === "reversed";
+    const plan = String(raw["plan_slug"] ?? "");
+    items.push({
+      key: `reward-applied:${id}:${String(raw["status"] ?? "")}`,
+      category: "subscription",
+      title: reversed ? "Aplicação de recompensa estornada" : "Recompensa aplicada na mensalidade",
+      body: reversed
+        ? `A aplicação da recompensa${plan ? ` no plano ${plan}` : ""} foi estornada e o saldo foi devolvido.`
+        : `Sua recompensa de indicação foi aplicada${plan ? ` no plano ${plan}` : ""}: desconto de ${brl(Number(raw["discount_cents"] ?? 0))} e valor pago de ${brl(Number(raw["final_amount_cents"] ?? 0))}.`,
+      link: "/comercial",
+      created_at: String(raw["applied_at"] ?? new Date().toISOString()),
+      severity: reversed ? "warn" : "good",
+      entity_type: "referral_reward",
+      entity_id: String(raw["reward_id"] ?? id),
+    });
   }
 
   const sub = asRecord(subRes.data);

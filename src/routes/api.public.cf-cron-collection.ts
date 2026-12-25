@@ -30,6 +30,7 @@ async function handle({ request }: { request: Request }) {
       rewards_expired: 0,
       rewards_released: 0,
       campaigns_closed: 0,
+      rewards_notified: 0,
     }));
     for (const ws of workspaces ?? []) {
       const workspaceId = String(ws.id);
