@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { collectionApi } from "@/services/collection";
+import { CommCenterPanel } from "@/components/comm/CommCenterPanel";
 import type { CollectionRule, MessageTemplate, ScheduledMessage } from "@/types";
 import { formatDateTimeBR } from "@/utils/validators";
 
@@ -81,7 +82,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 function MessagesPage() {
   const { notify } = useApp();
-  const [tab, setTab] = useState<"templates" | "rules" | "scheduled">("templates");
+  const [tab, setTab] = useState<"templates" | "rules" | "scheduled" | "central">("templates");
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [rules, setRules] = useState<CollectionRule[]>([]);
@@ -320,8 +321,18 @@ function MessagesPage() {
             <Clock className="w-3.5 h-3.5" />
             Agendamentos ({scheduled.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("central")}
+            className={`${tab === "central" ? "cf-btn-primary" : "cf-btn-secondary"} px-3 py-2 text-xs inline-flex items-center gap-1.5`}
+          >
+            <Send className="w-3.5 h-3.5" />
+            Central multicanal
+          </button>
         </div>
       </header>
+
+      {tab === "central" && <CommCenterPanel />}
 
       {tab === "templates" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

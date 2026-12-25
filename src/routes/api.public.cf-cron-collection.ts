@@ -87,6 +87,14 @@ async function handle({ request }: { request: Request }) {
           owner: runOwner,
           limit: 25,
         }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
+        // Fase 53 — régua inteligente multicanal (passos configuráveis com fallback entre canais).
+        const { runSmartDunning } = await import("@/lib/cobra/comm/dunning.server");
+        const smartDunning = await runSmartDunning({
+          admin,
+          workspaceId,
+          origin,
+          limit: 40,
+        }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
         let res: Record<string, unknown>;
         if (ws.auto_send_enabled === true) {
           // A régua só é processada em empresas com envio automático habilitado.
@@ -96,7 +104,7 @@ async function handle({ request }: { request: Request }) {
               workspaceId,
               origin,
               force: true,
-              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation },
+              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation, smart_dunning: smartDunning },
             }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }))),
           };
         } else {
@@ -116,6 +124,7 @@ async function handle({ request }: { request: Request }) {
               contract_billing: billing,
               webhook_retry: webhookRetry,
               pix_reconciliation: pixReconciliation,
+              smart_dunning: smartDunning,
             },
           });
         }
@@ -147,6 +156,7 @@ async function handle({ request }: { request: Request }) {
           contract_billing: billing,
           webhook_retry: webhookRetry,
           pix_reconciliation: pixReconciliation,
+          smart_dunning: smartDunning,
           duration_ms: durationMs,
         });
       } finally {

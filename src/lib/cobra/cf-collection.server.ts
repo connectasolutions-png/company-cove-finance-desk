@@ -280,6 +280,16 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleHealth } = await import("./advanced/health.server");
         return await handleHealth(advCtx);
       }
+      // Fase 53 — Central inteligente de cobrança multicanal.
+      if (sub === "comm") {
+        const { handleComm } = await import("./comm/admin.server");
+        return await handleComm(advCtx);
+      }
+      // Fase 54 — Multi-PSP, boleto, cartão, PIX automático e split.
+      if (sub === "psp") {
+        const { handlePsp } = await import("./psp/admin.server");
+        return await handlePsp(advCtx);
+      }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
 

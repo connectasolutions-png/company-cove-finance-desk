@@ -6,6 +6,7 @@ import { useApp } from "@/context/AppContext";
 import { advancedApi, type ReconciliationPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
 import { PixRobustezPanel } from "@/components/pix/PixRobustezPanel";
+import { PspCenterPanel } from "@/components/psp/PspCenterPanel";
 import { formatCurrencyBRL, formatDateBR } from "@/utils/validators";
 
 function ReconciliationPage() {
@@ -135,6 +136,9 @@ function ReconciliationPage() {
         <>
           {/* Fase 52 — PIX robusto: conciliação automática, taxas, antifraude, disputas e configurações. */}
           <PixRobustezPanel />
+
+          {/* Fase 54 — Multi-PSP: provedores, dashboard, PIX Automático e split. */}
+          <PspCenterPanel />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard
