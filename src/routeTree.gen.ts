@@ -71,8 +71,10 @@ import { Route as ApiPublicCfPlanCheckoutRouteImport } from './routes/api.public
 import { Route as ApiPublicCfPlansRouteImport } from './routes/api.public.cf-plans'
 import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
 import { Route as ApiPublicCfPromoRouteImport } from './routes/api.public.cf-promo'
+import { Route as ApiPublicCfWebhookCommRouteImport } from './routes/api.public.cf-webhook-comm'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
+import { Route as ApiPublicCfWebhookPspRouteImport } from './routes/api.public.cf-webhook-psp'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as BlogCategoriaSlugRouteImport } from './routes/blog.categoria.$slug'
 
@@ -388,6 +390,11 @@ const ApiPublicCfPromoRoute = ApiPublicCfPromoRouteImport.update({
   path: '/api/public/cf-promo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCfWebhookCommRoute = ApiPublicCfWebhookCommRouteImport.update({
+  id: '/api/public/cf-webhook-comm',
+  path: '/api/public/cf-webhook-comm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
   id: '/api/public/cf-webhook-evo',
   path: '/api/public/cf-webhook-evo',
@@ -396,6 +403,11 @@ const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
 const ApiPublicCfWebhookMpRoute = ApiPublicCfWebhookMpRouteImport.update({
   id: '/api/public/cf-webhook-mp',
   path: '/api/public/cf-webhook-mp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCfWebhookPspRoute = ApiPublicCfWebhookPspRouteImport.update({
+  id: '/api/public/cf-webhook-psp',
+  path: '/api/public/cf-webhook-psp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
@@ -472,8 +484,10 @@ export interface FileRoutesByFullPath {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
+  '/api/public/cf-webhook-psp': typeof ApiPublicCfWebhookPspRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
@@ -539,8 +553,10 @@ export interface FileRoutesByTo {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
+  '/api/public/cf-webhook-psp': typeof ApiPublicCfWebhookPspRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
@@ -608,8 +624,10 @@ export interface FileRoutesById {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
+  '/api/public/cf-webhook-psp': typeof ApiPublicCfWebhookPspRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
@@ -678,8 +696,10 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
+    | '/api/public/cf-webhook-psp'
     | '/api/v1/$'
     | '/blog/categoria/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -745,8 +765,10 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
+    | '/api/public/cf-webhook-psp'
     | '/api/v1/$'
     | '/blog/categoria/$slug'
   id:
@@ -813,8 +835,10 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-mp'
+    | '/api/public/cf-webhook-psp'
     | '/api/v1/$'
     | '/blog/categoria/$slug'
   fileRoutesById: FileRoutesById
@@ -880,8 +904,10 @@ export interface RootRouteChildren {
   ApiPublicCfPlansRoute: typeof ApiPublicCfPlansRoute
   ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
   ApiPublicCfPromoRoute: typeof ApiPublicCfPromoRoute
+  ApiPublicCfWebhookCommRoute: typeof ApiPublicCfWebhookCommRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
   ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
+  ApiPublicCfWebhookPspRoute: typeof ApiPublicCfWebhookPspRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   BlogCategoriaSlugRoute: typeof BlogCategoriaSlugRoute
 }
@@ -1322,6 +1348,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfPromoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cf-webhook-comm': {
+      id: '/api/public/cf-webhook-comm'
+      path: '/api/public/cf-webhook-comm'
+      fullPath: '/api/public/cf-webhook-comm'
+      preLoaderRoute: typeof ApiPublicCfWebhookCommRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-webhook-evo': {
       id: '/api/public/cf-webhook-evo'
       path: '/api/public/cf-webhook-evo'
@@ -1334,6 +1367,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/cf-webhook-mp'
       fullPath: '/api/public/cf-webhook-mp'
       preLoaderRoute: typeof ApiPublicCfWebhookMpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cf-webhook-psp': {
+      id: '/api/public/cf-webhook-psp'
+      path: '/api/public/cf-webhook-psp'
+      fullPath: '/api/public/cf-webhook-psp'
+      preLoaderRoute: typeof ApiPublicCfWebhookPspRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/$': {
@@ -1429,8 +1469,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCfPlansRoute: ApiPublicCfPlansRoute,
   ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
   ApiPublicCfPromoRoute: ApiPublicCfPromoRoute,
+  ApiPublicCfWebhookCommRoute: ApiPublicCfWebhookCommRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
   ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,
+  ApiPublicCfWebhookPspRoute: ApiPublicCfWebhookPspRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   BlogCategoriaSlugRoute: BlogCategoriaSlugRoute,
 }

@@ -393,6 +393,13 @@ export const NAV_GROUPS: NavGroup[] = [
         adminSection: "finance",
       },
       {
+        id: "admin-messages",
+        label: "Mensagens de envio",
+        to: "/administracao?section=messages",
+        icon: MessageSquareText,
+        adminSection: "messages",
+      },
+      {
         id: "admin-whitelabel",
         label: "White label",
         to: "/administracao?section=whitelabel",

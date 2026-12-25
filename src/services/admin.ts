@@ -559,6 +559,40 @@ export interface DiagnosticsHistoryRow {
   executed_at: string;
 }
 
+export interface PlatformMessageTemplate {
+  scope: "collection" | "comm";
+  template_key: string;
+  channel: string;
+  name: string;
+  event_type?: string;
+  is_collection?: boolean;
+  subject: string;
+  default_subject?: string;
+  body: string;
+  default_body: string;
+  is_active: boolean;
+  customized: boolean;
+  updated_at: string | null;
+}
+
+export const messageTemplatesApi = {
+  list: () =>
+    adminRequest<{ collection: PlatformMessageTemplate[]; comm: PlatformMessageTemplate[] }>(
+      "message-templates",
+    ),
+  save: (body: Record<string, unknown>) =>
+    adminRequest<{ saved: boolean }>("message-templates", { method: "PUT", body }),
+  reset: (body: Record<string, unknown>) =>
+    adminRequest<{ restored: boolean }>("message-templates-reset", { method: "POST", body }),
+  companyTemplates: (workspaceId: string) =>
+    adminRequest<{
+      collection: Array<Record<string, unknown>>;
+      comm: Array<Record<string, unknown>>;
+    }>("company-templates", { workspaceId }),
+  saveCompanyTemplate: (workspaceId: string, body: Record<string, unknown>) =>
+    adminRequest<{ saved: boolean }>("company-templates", { method: "PUT", workspaceId, body }),
+};
+
 export const centralApi = {
   dashboard: () => adminRequest<CentralDashboard>("central-dashboard"),
   companies: (q: string) =>

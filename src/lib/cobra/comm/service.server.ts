@@ -656,13 +656,26 @@ export async function sendChargeMessage(params: {
   };
 
   const def = emailTemplateDef(templateKey);
-  const { data: customTpl } = await admin
+  const templateChannel = channel === "email" ? "email" : channel === "sms" ? "sms" : "whatsapp";
+  const { data: workspaceTpl } = await admin
     .from("cf_comm_templates")
     .select("subject, body, is_active")
     .eq("workspace_id", workspaceId)
     .eq("template_key", templateKey)
-    .eq("channel", channel === "email" ? "email" : channel === "sms" ? "sms" : "whatsapp")
+    .eq("channel", templateChannel)
     .maybeSingle();
+  let customTpl = workspaceTpl;
+  // Fase 55 — sem personalização da empresa, usa o padrão editado na Central Administrativa.
+  if (!customTpl) {
+    const { data: platformTpl } = await admin
+      .from("cf_platform_message_templates")
+      .select("subject, body, is_active")
+      .eq("scope", "comm")
+      .eq("template_key", templateKey)
+      .eq("channel", templateChannel)
+      .maybeSingle();
+    if (platformTpl) customTpl = platformTpl;
+  }
   if (customTpl && customTpl.is_active === false) {
     return {
       ok: false,

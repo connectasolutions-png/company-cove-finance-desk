@@ -3,6 +3,8 @@ import { requireGlobalAdmin } from "./admin-access.server";
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
 import { ResponseError } from "./supabase.server";
 import { evolutionForm, safeEvolutionConfig } from "./evolution-control.server";
+import { EMAIL_TEMPLATE_DEFS } from "./comm/templates";
+import { DEFAULT_TEMPLATES, validateTemplateContent } from "./templates.server";
 import {
   saveEvolutionConfiguration,
   controlEvolutionConfiguration,
@@ -473,6 +475,189 @@ export async function handleRequest(req: Request) {
         .maybeSingle();
       check(error);
       if (!data) throw new ResponseError("Empresa não encontrada.", 404);
+    }
+    // ── Fase 55 — Modelos de mensagens de envio (visão e edição pela administração) ──
+    if (action === "message-templates" && req.method === "GET") {
+      const { data: platformRows, error: platformErr } = await admin
+        .from("cf_platform_message_templates")
+        .select("scope, template_key, channel, name, subject, body, is_active, updated_at");
+      check(platformErr);
+      const overrides = new Map<string, Record<string, unknown>>();
+      for (const row of (platformRows ?? []) as Array<Record<string, unknown>>) {
+        overrides.set(`${row["scope"]}:${row["template_key"]}:${row["channel"]}`, row);
+      }
+      const collection = DEFAULT_TEMPLATES.map((def) => {
+        const ov = overrides.get(`collection:${def.key}:whatsapp`);
+        return {
+          scope: "collection",
+          template_key: def.key,
+          channel: "whatsapp",
+          name: def.name,
+          event_type: def.eventType,
+          is_collection: def.isCollection,
+          subject: "",
+          body: String(ov?.["body"] ?? def.content),
+          default_body: def.content,
+          is_active: ov ? ov["is_active"] !== false : true,
+          customized: Boolean(ov),
+          updated_at: ov?.["updated_at"] ?? null,
+        };
+      });
+      const comm = EMAIL_TEMPLATE_DEFS.map((def) => {
+        const ov = overrides.get(`comm:${def.key}:email`);
+        return {
+          scope: "comm",
+          template_key: def.key,
+          channel: "email",
+          name: def.name,
+          subject: String(ov?.["subject"] ?? def.subject),
+          default_subject: def.subject,
+          body: String(ov?.["body"] ?? def.text),
+          default_body: def.text,
+          is_active: ov ? ov["is_active"] !== false : true,
+          customized: Boolean(ov),
+          updated_at: ov?.["updated_at"] ?? null,
+        };
+      });
+      return jsonResponse(req, { data: { collection, comm }, error: null });
+    }
+    if (action === "message-templates" && req.method === "PUT") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const scope = String(body["scope"] ?? "comm");
+      const templateKey = String(body["template_key"] ?? "").trim();
+      const channel = String(body["channel"] ?? (scope === "collection" ? "whatsapp" : "email"));
+      const text = String(body["body"] ?? "");
+      const subject = String(body["subject"] ?? "");
+      const isActive = body["is_active"] !== false;
+      if (scope === "collection") {
+        const def = DEFAULT_TEMPLATES.find((t) => t.key === templateKey);
+        if (!def) throw new ResponseError("Modelo inválido.", 400);
+        const validation = validateTemplateContent(text, def.isCollection);
+        if (validation) throw new ResponseError(validation, 400);
+      } else if (scope === "comm") {
+        if (!EMAIL_TEMPLATE_DEFS.some((t) => t.key === templateKey)) {
+          throw new ResponseError("Modelo inválido.", 400);
+        }
+        if (text.trim().length < 10) throw new ResponseError("O conteúdo do modelo é muito curto.", 400);
+      } else {
+        throw new ResponseError("Escopo inválido.", 400);
+      }
+      const { error } = await admin.from("cf_platform_message_templates").upsert(
+        {
+          scope,
+          template_key: templateKey,
+          channel,
+          name: String(body["name"] ?? templateKey),
+          subject,
+          body: text,
+          is_active: isActive,
+          updated_by: userId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "scope,template_key,channel" },
+      );
+      check(error);
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "message_template.updated",
+        details: { scope, template_key: templateKey, channel, is_active: isActive },
+      });
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
+    if (action === "message-templates-reset" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const scope = String(body["scope"] ?? "comm");
+      const templateKey = String(body["template_key"] ?? "").trim();
+      const channel = String(body["channel"] ?? (scope === "collection" ? "whatsapp" : "email"));
+      const { error } = await admin
+        .from("cf_platform_message_templates")
+        .delete()
+        .eq("scope", scope)
+        .eq("template_key", templateKey)
+        .eq("channel", channel);
+      check(error);
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "message_template.reset",
+        details: { scope, template_key: templateKey, channel },
+      });
+      return jsonResponse(req, { data: { restored: true }, error: null });
+    }
+    if (action === "company-templates" && req.method === "GET") {
+      if (!workspaceId) throw new ResponseError("Selecione uma empresa.", 400);
+      const { data: colRows, error: colErr } = await admin
+        .from("cf_message_templates")
+        .select("template_key, name, content, is_active, updated_at")
+        .eq("workspace_id", workspaceId);
+      check(colErr);
+      const { data: commRows, error: commErr } = await admin
+        .from("cf_comm_templates")
+        .select("template_key, channel, name, subject, body, is_active, updated_at")
+        .eq("workspace_id", workspaceId);
+      check(commErr);
+      return jsonResponse(req, {
+        data: { collection: colRows ?? [], comm: commRows ?? [] },
+        error: null,
+      });
+    }
+    if (action === "company-templates" && req.method === "PUT") {
+      if (!workspaceId) throw new ResponseError("Selecione uma empresa.", 400);
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const scope = String(body["scope"] ?? "comm");
+      const templateKey = String(body["template_key"] ?? "").trim();
+      const text = String(body["body"] ?? "");
+      const isActive = body["is_active"] !== false;
+      if (scope === "collection") {
+        const def = DEFAULT_TEMPLATES.find((t) => t.key === templateKey);
+        if (!def) throw new ResponseError("Modelo inválido.", 400);
+        const validation = validateTemplateContent(text, def.isCollection);
+        if (validation) throw new ResponseError(validation, 400);
+        const { error } = await admin.from("cf_message_templates").upsert(
+          {
+            workspace_id: workspaceId,
+            template_key: templateKey,
+            name: def.name,
+            event_type: def.eventType,
+            content: text,
+            is_active: isActive,
+            is_default: false,
+            updated_by: userId,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "workspace_id,template_key" },
+        );
+        check(error);
+      } else if (scope === "comm") {
+        const def = EMAIL_TEMPLATE_DEFS.find((t) => t.key === templateKey);
+        if (!def) throw new ResponseError("Modelo inválido.", 400);
+        const channel = String(body["channel"] ?? "email");
+        if (!["email", "sms", "whatsapp"].includes(channel)) {
+          throw new ResponseError("Canal inválido.", 400);
+        }
+        const { error } = await admin.from("cf_comm_templates").upsert(
+          {
+            workspace_id: workspaceId,
+            template_key: templateKey,
+            channel,
+            name: def.name,
+            subject: String(body["subject"] ?? ""),
+            body: text,
+            is_active: isActive,
+            updated_by: userId,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "workspace_id,template_key,channel" },
+        );
+        check(error);
+      } else {
+        throw new ResponseError("Escopo inválido.", 400);
+      }
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "company_message_template.updated",
+        details: { workspace_id: workspaceId, scope, template_key: templateKey },
+      });
+      return jsonResponse(req, { data: { saved: true }, error: null });
     }
     if (action === "usage" && req.method === "GET") {
       if (!workspaceId) throw new ResponseError("Selecione uma empresa.", 400);

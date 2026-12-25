@@ -143,7 +143,25 @@ export async function loadTemplate(
     .eq("workspace_id", workspaceId)
     .eq("template_key", def.key)
     .maybeSingle();
-  const rawContent = String(data?.content ?? def.content);
+  let rawContent = String(data?.content ?? def.content);
+  let isActive = data ? data.is_active !== false : true;
+  // Fase 55 — padrão da plataforma definido pela Central Administrativa vale para empresas
+  // que ainda não personalizaram o próprio modelo.
+  const customized =
+    Boolean(data) && rawContent.trim().length > 0 && rawContent.trim() !== def.content.trim();
+  if (!customized) {
+    const { data: platform } = await admin
+      .from("cf_platform_message_templates")
+      .select("body, is_active")
+      .eq("scope", "collection")
+      .eq("template_key", def.key)
+      .eq("channel", "whatsapp")
+      .maybeSingle();
+    if (platform) {
+      if (platform.is_active === false) isActive = false;
+      else if (String(platform.body ?? "").trim().length > 0) rawContent = String(platform.body);
+    }
+  }
   // Auditoria Etapa 5: modelos antigos salvos sem {link_portal} recebem o link individual automaticamente.
   const content = templateHasPortalLink(rawContent)
     ? rawContent
@@ -151,7 +169,7 @@ export async function loadTemplate(
   return {
     key: def.key,
     content,
-    isActive: data ? data.is_active !== false : true,
+    isActive,
     isCollection: def.isCollection,
   };
 }

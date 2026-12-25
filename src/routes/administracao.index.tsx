@@ -12,6 +12,7 @@ import {
   Gauge,
   LifeBuoy,
   Gift,
+  MessageSquareText,
 } from "lucide-react";
 import { adminRequest, centralApi, type AdminList, type AdminRow } from "@/services/admin";
 import { AdminSupportPanel } from "@/components/AdminSupportPanel";
@@ -35,6 +36,7 @@ import { AdminDiagnosticsPanel } from "@/components/admin/AdminDiagnosticsPanel"
 import { AdminBackupPanel } from "@/components/admin/AdminBackupPanel";
 import { AdminAiUsagePanel } from "@/components/admin/AdminAiUsagePanel";
 import { AdminCampaignsPanel } from "@/components/admin/AdminCampaignsPanel";
+import { AdminMessageTemplatesPanel } from "@/components/admin/AdminMessageTemplatesPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -46,6 +48,7 @@ const sections = [
   ["finance", "Financeiro da plataforma", Gauge],
   ["commercial", "Comercial, indicações e cupons", Gift],
   ["campaigns", "Campanhas, Descontos e Indicações", Gift],
+  ["messages", "Mensagens de envio", MessageSquareText],
   ["partners", "Parceiros e revendedores", Building2],
   ["whitelabel", "White label e domínios", Building2],
   ["usage", "Utilização dos limites", Gauge],
@@ -165,6 +168,8 @@ function AdminPage() {
         <AdminCommercialPanel />
       ) : current === "campaigns" ? (
         <AdminCampaignsPanel />
+      ) : current === "messages" ? (
+        <AdminMessageTemplatesPanel />
       ) : current === "health" ? (
         <AdminHealthPanel />
       ) : current === "backup" ? (
