@@ -303,7 +303,7 @@ export async function handlePsp(ctx: PspCtx): Promise<Response> {
         })
         .select("*")
         .single();
-      if (error) throw new ResponseError(error.message, 400);
+      if (error) throw new ResponseError("Não foi possível salvar. Confira os dados informados.", 400);
       return jsonResponse(req, { data, error: null });
     }
 
@@ -320,6 +320,8 @@ export async function handlePsp(ctx: PspCtx): Promise<Response> {
       assertAdminRole(auth);
       const recipientId = String(body["recipient_id"] ?? "").trim();
       if (!recipientId) throw new ResponseError("Informe o recebedor.", 400);
+      const { data: recipient } = await admin.from("cf_split_recipients").select("id").eq("id", recipientId).eq("workspace_id", workspaceId).maybeSingle();
+      if (!recipient) throw new ResponseError("Recebedor não encontrado nesta empresa.", 400);
       const { data, error } = await admin
         .from("cf_split_rules")
         .insert({
@@ -334,7 +336,7 @@ export async function handlePsp(ctx: PspCtx): Promise<Response> {
         })
         .select("*")
         .single();
-      if (error) throw new ResponseError(error.message, 400);
+      if (error) throw new ResponseError("Não foi possível salvar. Confira os dados informados.", 400);
       return jsonResponse(req, { data, error: null });
     }
 
@@ -368,7 +370,7 @@ export async function handlePsp(ctx: PspCtx): Promise<Response> {
     }
     return jsonResponse(
       req,
-      { data: null, error: err instanceof Error ? err.message : "Erro no módulo multi-PSP." },
+      { data: null, error: "Não foi possível concluir a operação multi-PSP." },
       500,
     );
   }

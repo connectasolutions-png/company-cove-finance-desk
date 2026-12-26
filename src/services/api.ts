@@ -433,12 +433,14 @@ export const api = {
       return slicePaginated(filtered, params.page, params.limit);
     }
     const raw = await invokeEdge<PaginatedResult<Client> | Client[]>("cf-api", {
+      method: "POST",
+      body: { search: params.search?.trim() ?? "" },
       query: {
+        action: "search",
         resource: "clients",
         page: String(params.page),
         limit: String(params.limit),
         status: params.status && params.status !== "all" ? params.status : undefined,
-        search: params.search?.trim() || undefined,
       },
     });
     return normalizePaginated(raw, params.page, params.limit);
@@ -1518,6 +1520,7 @@ export const api = {
   async uploadMedia(
     file: File,
     folder: "logos" | "clients" | "charges" | "receipts" | "support" | "portal-requests",
+    chargeId?: string,
   ): Promise<{
     path: string;
     public_url: string;
@@ -1534,6 +1537,7 @@ export const api = {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("folder", folder);
+    if (chargeId) formData.append("charge_id", chargeId);
     return invokeEdge("cf-upload", { method: "POST", formData });
   },
 };

@@ -116,7 +116,7 @@ export const COMM_PROVIDERS: CommProviderMeta[] = [
     channel: "email",
     label: "E-mail — Resend",
     description: "Envio transacional via API Resend com rastreamento de abertura e clique.",
-    credentialFields: [{ key: "api_key", label: "API Key (re_...)", secret: true }],
+    credentialFields: [{ key: "api_key", label: "API Key (re_...)", secret: true }, { key: "webhook_secret", label: "Segredo de assinatura do webhook (whsec_...)", secret: true }],
     configFields: [
       { key: "from_email", label: "E-mail remetente", placeholder: "cobrancas@suaempresa.com.br" },
       { key: "from_name", label: "Nome do remetente", placeholder: "Sua Empresa" },
@@ -153,7 +153,7 @@ export const COMM_PROVIDERS: CommProviderMeta[] = [
     channel: "email",
     label: "E-mail — SendGrid",
     description: "Envio via API v3 do SendGrid com rastreamento de abertura e clique.",
-    credentialFields: [{ key: "api_key", label: "API Key (SG....)", secret: true }],
+    credentialFields: [{ key: "api_key", label: "API Key (SG....)", secret: true }, { key: "webhook_public_key", label: "Chave pública de verificação do webhook", secret: false }],
     configFields: [
       { key: "from_email", label: "E-mail remetente verificado", placeholder: "cobrancas@suaempresa.com.br" },
       { key: "from_name", label: "Nome do remetente", placeholder: "Sua Empresa" },

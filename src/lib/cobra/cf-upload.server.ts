@@ -17,6 +17,12 @@ export const ALLOWED_FOLDERS = new Set([
   "support",
   "portal-requests",
 ]);
+export function isChargeReceiptPath(path: string, workspaceId: string, chargeId: string): boolean {
+  return !!workspaceId && !!chargeId && path.startsWith(`${workspaceId}/receipts/${chargeId}/`) && !path.includes("..") && !path.includes("\\");
+}
+export function mediaObjectPath(workspaceId: string, folder: string, filename: string, chargeId: string): string {
+  return folder === "receipts" && chargeId ? `${workspaceId}/receipts/${chargeId}/${filename}` : `${workspaceId}/${folder}/${filename}`;
+}
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
 
 /**
@@ -130,7 +136,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     const safeName = `${crypto.randomUUID()}.${ext}`;
-    const objectPath = `${auth.workspaceId}/${folder}/${safeName}`;
+    const chargeId = String(formData.get("charge_id") ?? "");
+    if (folder === "receipts" && chargeId) {
+      const { data: charge } = await admin.from("cf_charges").select("id").eq("id", chargeId).eq("workspace_id", auth.workspaceId).maybeSingle();
+      if (!charge) return jsonResponse(req, { data: null, error: "Selecione uma cobrança válida para anexar o comprovante." }, 400);
+    }
+    const objectPath = mediaObjectPath(auth.workspaceId, folder, safeName, chargeId);
 
     const { error: uploadErr } = await admin.storage.from("cf-media").upload(objectPath, bytes, {
       contentType: detected,

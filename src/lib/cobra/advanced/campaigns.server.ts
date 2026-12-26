@@ -836,7 +836,7 @@ export async function markReferralSignupStarted(
 ): Promise<void> {
   const code = normalizeReferralCode(params.code);
   const email = params.email.trim().toLowerCase();
-  if (!code || !email) return;
+  if (!code || !email || !params.visitorToken?.trim()) return;
   const nowIso = new Date().toISOString();
   let query = admin
     .from("cf_referrals")

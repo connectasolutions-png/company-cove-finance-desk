@@ -12,7 +12,7 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
 };
 const MAX_BYTES = 5 * 1024 * 1024;
 
-async function signedUrl(
+export async function signedUrl(
   admin: Awaited<ReturnType<typeof createAdminClient>>,
   path: string,
   workspaceId: string,
@@ -21,7 +21,7 @@ async function signedUrl(
   // Etapa 23 — defesa em profundidade: só assina objetos do bucket privado
   // pertencentes à pasta da própria empresa (impede anexo de outra empresa).
   if (!path.startsWith(`${workspaceId}/`) || path.includes("..") || path.startsWith("/")) return "";
-  const { data } = await admin.storage.from("cf-media").createSignedUrl(path, 3600);
+  const { data } = await admin.storage.from("cf-media").createSignedUrl(path, 120);
   return data?.signedUrl ?? "";
 }
 
@@ -146,6 +146,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const charges = await Promise.all(
         (chargesRes.data ?? []).map(async (ch) => ({
           ...ch,
+          receipt_url: "",
           receipt_signed_url: allowReceipts
             ? ch.receipt_path
               ? await signedUrl(admin, String(ch.receipt_path), portal.workspaceId)
@@ -156,6 +157,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const payments = await Promise.all(
         (paymentsRes.data ?? []).map(async (p) => ({
           ...p,
+          receipt_url: "",
           receipt_signed_url: allowReceipts
             ? p.receipt_path
               ? await signedUrl(admin, String(p.receipt_path), portal.workspaceId)
@@ -418,7 +420,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           );
         }
 
-        const objectPath = `${portal.workspaceId}/receipts/portal-${crypto.randomUUID()}.${ext}`;
+        const objectPath = `${portal.workspaceId}/receipts/${chargeId}/portal-${crypto.randomUUID()}.${ext}`;
         const bytes = new Uint8Array(await file.arrayBuffer());
         const { error: upErr } = await admin.storage.from("cf-media").upload(objectPath, bytes, {
           contentType: file.type,

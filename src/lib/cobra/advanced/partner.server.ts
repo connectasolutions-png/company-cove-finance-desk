@@ -940,6 +940,8 @@ export async function handlePartner(req: Request): Promise<Response> {
       .from("cf_workspace_members")
       .select("workspace_id, role")
       .eq("user_id", userId)
+    .in("role", ["owner", "admin"])
+    .eq("status", "active")
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();

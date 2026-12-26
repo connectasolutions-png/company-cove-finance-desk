@@ -1,3 +1,4 @@
+import { quotedCsvCell } from "./csv";
 import type { Charge, FinancialTransaction, Lead } from "../types";
 
 export interface DashboardMetrics {
@@ -171,7 +172,7 @@ export function computeCategoryBreakdown(
 
 export function buildTransactionsCsv(transactions: FinancialTransaction[]): string {
   const header = ["Data", "Tipo", "Categoria", "Descricao", "Metodo", "Status", "Valor_BRL"];
-  const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+  const escapeCsv = quotedCsvCell;
   const rows = transactions.map((tx) => [
     tx.occurred_at.slice(0, 10),
     tx.type === "income" ? "Entrada" : "Saida",

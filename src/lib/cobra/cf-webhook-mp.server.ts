@@ -27,6 +27,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: { ignored: true, reason: "no_data_id" }, error: null }, 200);
     }
 
+    const unauthorized = () => jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
+    if (!req.headers.get("x-signature") || !req.headers.get("x-request-id")) return unauthorized();
     const admin = await createAdminClient();
     // Etapa 36 — monitoramento de webhooks recebidos (Central de Saúde).
     const { recordInboundWebhook } = await import("./advanced/webhook-inbound.server");
@@ -49,7 +51,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }).catch(() => ({ handled: false as const }));
     if (subResult.handled) {
       // Etapa 32 — assinatura inválida nunca pode responder 200 como se tivesse sido processada.
-      if (subResult.reason === "invalid_signature" || subResult.reason === "missing_webhook_secret") {
+      if (subResult.reason === "invalid_signature" || subResult.reason === "missing_webhook_secret" || subResult.reason === "missing_credentials") {
         await recordInboundWebhook(admin, {
           provider: "mercadopago",
           eventId: dataId,
@@ -58,7 +60,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           signatureValid: false,
           error: "Assinatura de webhook inválida (assinatura de plano).",
         });
-        return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
+        return unauthorized();
       }
       await recordInboundWebhook(admin, {
         provider: "mercadopago",
@@ -79,7 +81,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       xRequestId: req.headers.get("x-request-id"),
     }).catch(() => ({ handled: false as const }));
     if (purchaseResult.handled) {
-      if (purchaseResult.reason === "invalid_signature" || purchaseResult.reason === "missing_webhook_secret") {
+      if (purchaseResult.reason === "invalid_signature" || purchaseResult.reason === "missing_webhook_secret" || purchaseResult.reason === "missing_credentials") {
         await recordInboundWebhook(admin, {
           provider: "mercadopago",
           eventId: dataId,
@@ -88,7 +90,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           signatureValid: false,
           error: "Assinatura de webhook inválida (compra pública).",
         });
-        return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
+        return unauthorized();
       }
       await recordInboundWebhook(admin, {
         provider: "mercadopago",
@@ -114,11 +116,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         status: "rejected",
         error: "Cobrança não encontrada para o pagamento informado.",
       });
-      return jsonResponse(
-        req,
-        { data: { ignored: true, reason: "charge_not_found" }, error: null },
-        200,
-      );
+      return unauthorized();
     }
 
     const creds = await loadMercadoPagoCredentials(admin, String(charge.workspace_id));
@@ -131,7 +129,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         status: "failed",
         error: "Credenciais Mercado Pago ausentes.",
       });
-      return jsonResponse(req, { data: null, error: "Credenciais Mercado Pago ausentes." }, 400);
+      return unauthorized();
     }
 
     // Se Webhook Secret estiver configurado no Painel Admin, valida assinatura HMAC-SHA256
@@ -144,7 +142,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         status: "rejected",
         error: "Webhook Secret não configurado.",
       });
-      return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
+      return unauthorized();
     }
     {
       const validSig = await verifyMercadoPagoSignature({
@@ -163,7 +161,7 @@ export async function handleRequest(req: Request): Promise<Response> {
           signatureValid: false,
           error: "Assinatura de webhook inválida.",
         });
-        return jsonResponse(req, { data: null, error: "Assinatura de webhook inválida." }, 401);
+        return unauthorized();
       }
     }
 

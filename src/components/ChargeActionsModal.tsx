@@ -90,7 +90,7 @@ export const ChargeActionsModal: React.FC<{
     if (!file) return;
     setUploading(true);
     try {
-      const res = await api.uploadMedia(file, "receipts");
+      const res = await api.uploadMedia(file, "receipts", charge?.id);
       setReceipt({ path: res.path, public_url: res.public_url, name: file.name });
       onNotify("Comprovante anexado.", "good");
     } catch (err) {

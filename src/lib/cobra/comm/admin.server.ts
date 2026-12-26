@@ -117,7 +117,7 @@ export async function handleComm(ctx: CommCtx): Promise<Response> {
         )
         .select("*")
         .single();
-      if (error) throw new ResponseError(`Não foi possível salvar o modelo: ${error.message}`, 400);
+      if (error) throw new ResponseError("Não foi possível salvar o modelo. Confira os dados informados.", 400);
       return jsonResponse(req, { data, error: null });
     }
 
@@ -233,7 +233,7 @@ export async function handleComm(ctx: CommCtx): Promise<Response> {
           : [],
         max_attempts: Math.min(5, Math.max(1, Number(body["max_attempts"] ?? 2) || 2)),
         priority: Number(body["priority"] ?? 100),
-        condition_kind: String(body["condition_kind"] ?? "always"),
+        condition_kind: ["always", "min_amount", "max_amount", "overdue_only", "before_due_only"].includes(String(body["condition_kind"] ?? "always")) ? String(body["condition_kind"] ?? "always") : "always",
         condition_amount_cents: Number(body["condition_amount_cents"] ?? 0),
         is_active: body["is_active"] !== false,
         sort_order: Number(body["sort_order"] ?? 0),
@@ -247,11 +247,11 @@ export async function handleComm(ctx: CommCtx): Promise<Response> {
           .eq("workspace_id", workspaceId)
           .select("*")
           .single();
-        if (error) throw new ResponseError(error.message, 400);
+        if (error) throw new ResponseError("Não foi possível salvar. Confira os dados informados.", 400);
         return jsonResponse(req, { data, error: null });
       }
       const { data, error } = await admin.from("cf_dunning_steps").insert(payload).select("*").single();
-      if (error) throw new ResponseError(error.message, 400);
+      if (error) throw new ResponseError("Não foi possível salvar. Confira os dados informados.", 400);
       return jsonResponse(req, { data, error: null });
     }
 
@@ -299,7 +299,7 @@ export async function handleComm(ctx: CommCtx): Promise<Response> {
         })
         .select("*")
         .single();
-      if (error) throw new ResponseError(error.message, 400);
+      if (error) throw new ResponseError("Não foi possível salvar. Confira os dados informados.", 400);
       return jsonResponse(req, { data, error: null });
     }
 
@@ -499,7 +499,7 @@ export async function handleComm(ctx: CommCtx): Promise<Response> {
     }
     return jsonResponse(
       req,
-      { data: null, error: err instanceof Error ? err.message : "Erro na central de comunicação." },
+      { data: null, error: "Não foi possível concluir a operação de comunicação." },
       500,
     );
   }

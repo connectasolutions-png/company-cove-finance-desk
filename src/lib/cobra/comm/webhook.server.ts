@@ -1,3 +1,4 @@
+import { verifyCommSignature } from "./signatures.server";
 /**
  * Fase 53 — Webhooks de status dos provedores de comunicação.
  * Twilio (SMS/Voz), SendGrid (eventos), Resend (eventos) e Meta WhatsApp Cloud API.
@@ -95,9 +96,10 @@ export async function handleCommWebhook(req: Request): Promise<Response> {
   if (!workspaceId || !providerKey) {
     return jsonResponse(req, { data: null, error: "Workspace ou provedor não informado." }, 400);
   }
+  if (req.method !== "POST") return jsonResponse(req, { data: null, error: "Método não permitido." }, 405);
   const admin = await createAdminClient();
   const row = await loadProviderRow(admin, workspaceId, providerKey);
-  if (!row) return jsonResponse(req, { data: null, error: "Provedor não configurado." }, 404);
+  if (!row) return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
   const creds = await openProviderCredentials(row);
   const rawBody = await req.text();
   let payload: Record<string, unknown> = {};
@@ -107,26 +109,8 @@ export async function handleCommWebhook(req: Request): Promise<Response> {
     payload = {};
   }
 
-  // Validação de assinatura quando o provedor oferece.
-  if (providerKey === "whatsapp_cloud") {
-    const appSecret = String(creds["app_secret"] ?? "");
-    if (appSecret) {
-      const signature = req.headers.get("x-hub-signature-256") ?? "";
-      const expected = await (async () => {
-        const key = await crypto.subtle.importKey(
-          "raw",
-          new TextEncoder().encode(appSecret),
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign"],
-        );
-        const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody));
-        return `sha256=${Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("")}`;
-      })();
-      if (signature !== expected) {
-        return jsonResponse(req, { data: null, error: "Assinatura inválida." }, 401);
-      }
-    }
+  if (!verifyCommSignature(req, rawBody, providerKey, creds)) {
+    return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
   }
 
   if (providerKey === "sms_twilio" || providerKey === "voice_twilio") {

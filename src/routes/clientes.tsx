@@ -1,3 +1,4 @@
+import { quotedCsvCell } from "@/utils/csv";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
@@ -174,7 +175,7 @@ const ClientsPage: React.FC = () => {
       (c.total_paid_cents / 100).toFixed(2).replace(".", ","),
     ]);
     const csv = [header, ...rows]
-      .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"))
+      .map((r) => r.map(quotedCsvCell).join(";"))
       .join("\n");
     const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

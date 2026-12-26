@@ -7,20 +7,7 @@ import { createAdminClient } from "../supabase.server";
 import { PSP_ADAPTERS } from "./adapters.server";
 import { loadPspRow, openPspCredentials, recordSplitTransfers } from "./service.server";
 import type { PaymentMethod } from "./types";
-
-async function hmacHex(secret: string, body: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
+import { verifyPspSignature } from "./signatures.server";
 
 function extractEventInfo(pspKey: string, payload: Record<string, unknown>): { eventId: string; eventType: string; pspChargeId: string } {
   if (pspKey === "mercadopago") {
@@ -67,9 +54,10 @@ export async function handlePspWebhook(req: Request): Promise<Response> {
   if (!workspaceId || !pspKey) {
     return jsonResponse(req, { data: null, error: "Workspace ou PSP não informado." }, 400);
   }
+  if (req.method !== "POST") return jsonResponse(req, { data: null, error: "Método não permitido." }, 405);
   const admin = await createAdminClient();
   const row = await loadPspRow(admin, workspaceId, pspKey);
-  if (!row) return jsonResponse(req, { data: null, error: "PSP não configurado para esta empresa." }, 404);
+  if (!row) return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
 
   const rawBody = await req.text();
   let payload: Record<string, unknown> = {};
@@ -79,36 +67,11 @@ export async function handlePspWebhook(req: Request): Promise<Response> {
     payload = {};
   }
 
-  // Validação de assinatura (quando o PSP oferece segredo configurado).
   const creds = await openPspCredentials(row);
-  const secret = String(creds["webhook_secret"] ?? "");
-  let signatureValid = true;
-  if (secret) {
-    const provided =
-      req.headers.get("x-signature") ??
-      req.headers.get("asaas-access-token") ??
-      req.headers.get("x-pagbank-signature") ??
-      req.headers.get("x-hub-signature-256")?.replace(/^sha256=/i, "") ??
-      req.headers.get("x-hub-signature")?.replace(/^sha1=/i, "") ??
-      "";
-    const expected = await hmacHex(secret, rawBody);
-    signatureValid = provided === expected || provided === secret;
-    if (!signatureValid) {
-      await admin.from("cf_psp_webhook_events").insert({
-        workspace_id: workspaceId,
-        psp_key: pspKey,
-        event_id: "",
-        event_type: "invalid_signature",
-        signature_valid: false,
-        processed: false,
-        process_error: "Assinatura inválida.",
-        payload,
-      });
-      return jsonResponse(req, { data: null, error: "Assinatura inválida." }, 401);
-    }
-  }
-
   const info = extractEventInfo(pspKey, payload);
+  const signatureValid = await verifyPspSignature(req, rawBody, pspKey, creds, info.pspChargeId);
+  if (!signatureValid) return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
+
   if (info.eventId) {
     const { data: existing } = await admin
       .from("cf_psp_webhook_events")

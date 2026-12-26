@@ -64,6 +64,13 @@
       "when": 1798319217396,
       "tag": "0008_restrict_selected_financial_rpcs_and_payment_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798319498733,
+      "tag": "0009_protect_selected_team_records_and_rpc_access",
+      "breakpoints": true
     }
   ]
 }

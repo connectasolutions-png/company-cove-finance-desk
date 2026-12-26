@@ -13,6 +13,7 @@ import {
   validateTemplateContent,
 } from "./templates.server";
 import { sendPaymentConfirmedWhatsAppOnce } from "./mercadopago.server";
+import { isChargeReceiptPath } from "./cf-upload.server";
 
 const PERIODICITY_MONTHS: Record<string, number> = {
   monthly: 1,
@@ -742,6 +743,15 @@ export async function handleRequest(req: Request): Promise<Response> {
         .maybeSingle();
       if (!charge)
         return jsonResponse(req, { data: null, error: "Cobrança não encontrada." }, 404);
+
+      if (req.method === "POST" && ["manual-confirm", "partial-payment"].includes(action)) {
+        body.receipt_url = "";
+        const receiptPath = String(body.receipt_path ?? "");
+        if (receiptPath && !isChargeReceiptPath(receiptPath, auth.workspaceId, chargeId)) {
+          const { data: linkedPayment } = await admin.from("cf_charge_payments").select("id").eq("workspace_id", auth.workspaceId).eq("charge_id", chargeId).eq("receipt_path", receiptPath).limit(1).maybeSingle();
+          if (!linkedPayment) throw new ResponseError("O comprovante não pertence a esta cobrança. Anexe o arquivo novamente.", 400);
+        }
+      }
 
       if (req.method === "POST" && action === "edit") {
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };

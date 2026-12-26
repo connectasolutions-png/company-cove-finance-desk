@@ -44,6 +44,13 @@ describe("Selected security corrections", () => {
     expect(response.status).toBe(403);
     expect(db.from).not.toHaveBeenCalledWith("cf_workspaces");
   });
+  it.each(["settings", "ops-alert"])("blocks global writes from a company admin: %s", async (action) => {
+    const db = database([]); state.admin = db.client;
+    const response = await handleRequest(new Request(`https://app.example/api/cf-admin?action=${action}`, { method: action === "settings" ? "PUT" : "POST", body: "{}" }));
+    expect(response.status).toBe(403);
+    expect(db.from).not.toHaveBeenCalledWith("cf_platform_settings");
+    expect(db.from).not.toHaveBeenCalledWith("cf_admin_alerts");
+  });
   it("has no messaging credential fallback in source", () => {
     vi.stubEnv("EVOLUTION_API_KEY", ""); vi.stubEnv("EVOLUTION_APIKEY", "");
     expect(fixedCentralEvolution()).toBeNull();

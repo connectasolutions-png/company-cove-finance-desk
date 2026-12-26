@@ -151,3 +151,14 @@
 - [x] Verificar 31 testes das correções, compilação e permissões reais; atualizar somente os achados selecionados corrigidos.
 - [x] Revisão independente concluída sem achados críticos ou altos; testes antigos fora do escopo apresentaram 14 falhas e não foram alterados.
 - [ ] Proprietário: substituir a credencial central da Evolution exposta anteriormente.
+
+## Segurança — segunda seleção
+- [x] Proteger gravações de históricos, bancos, automações, negociações e indicações; limitar consultas financeiras e bloquear empresa suspensa.
+- [x] Restringir ações globais e funções sensíveis; proteger papéis e catálogo White Label.
+- [x] Validar assinaturas de comunicação e PSP, permissões de convites, relatórios e histórico do simulador.
+- [x] Concluir comprovantes por cobrança sem bloquear anexos gerais, pesquisa privada, respostas uniformes e 63 testes pontuais.
+- [x] Conferir no navegador pesquisa por envio privado, download CSV e rejeição de consultas públicas às notificações.
+- [x] Revisão independente: corrigir os dois achados sobre anexos gerais e campos de autenticação dos provedores; verificar compilação e testes.
+- [x] Atualizar a seleção na Segurança: 33 problemas agrupados corrigidos, nenhum ignorado, dois pendentes.
+- [ ] Proprietário: conferir configuração das assinaturas de comunicação/pagamentos antes de publicar; notificações sem autenticação ficam bloqueadas e testes reais não foram executados.
+- [ ] Proprietário: substituir chave Evolution; decidir restrição de destinatários dos convites, que é uma função comercial existente.

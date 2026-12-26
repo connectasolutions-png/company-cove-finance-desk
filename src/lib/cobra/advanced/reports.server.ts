@@ -47,7 +47,7 @@ async function loadBranding(admin: SupabaseClient, workspaceId: string): Promise
   };
 }
 
-function renderEmailHtml(params: {
+export function renderEmailHtml(params: {
   companyName: string;
   primaryColor: string;
   title: string;
@@ -57,11 +57,13 @@ function renderEmailHtml(params: {
   downloadUrl: string;
   format: string;
 }): string {
+  const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] ?? c));
+  params = { ...params, companyName: escape(params.companyName), title: escape(params.title), period: escape(params.period), summary: escape(params.summary), downloadUrl: escape(params.downloadUrl), primaryColor: /^#[a-f0-9]{3,8}$/i.test(params.primaryColor) ? params.primaryColor : "#2563eb" };
   const sections = params.sections
     .map(
       (s) =>
-        `<h3 style="margin:16px 0 6px;font-size:14px;color:${params.primaryColor}">${s.heading}</h3><ul style="margin:0;padding-left:18px;font-size:13px;color:#333">${s.lines
-          .map((l) => `<li>${l.replace(/</g, "&lt;")}</li>`)
+        `<h3 style="margin:16px 0 6px;font-size:14px;color:${params.primaryColor}">${escape(s.heading)}</h3><ul style="margin:0;padding-left:18px;font-size:13px;color:#333">${s.lines
+          .map((l) => `<li>${escape(l)}</li>`)
           .join("")}</ul>`,
     )
     .join("");

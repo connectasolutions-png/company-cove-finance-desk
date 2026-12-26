@@ -150,6 +150,10 @@ export const CommProvidersTab: React.FC = () => {
               </div>
             </div>
 
+            <p className="text-xs" style={{ color: "var(--ink-2)" }}>
+              Confirmações de entrega exigem assinatura válida do provedor. Preencha o segredo do Resend, a chave pública do SendGrid ou o App Secret do WhatsApp Cloud; Twilio utiliza o Auth Token existente.
+            </p>
+
             {row?.last_verified_message ? (
               <p className="text-[11px]" style={{ color: row.status === "verified" ? "var(--good)" : "var(--bad)" }}>
                 {row.last_verified_message}

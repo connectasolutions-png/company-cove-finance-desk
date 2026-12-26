@@ -14990,6 +14990,10 @@ export type Database = {
         Returns: Json
       }
       cf_final_audit_probe: { Args: Record<PropertyKey, never>; Returns: Json }
+      cf_finance_workspace_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       cf_functional_isolation_probe: {
         Args: Record<PropertyKey, never>
         Returns: Json

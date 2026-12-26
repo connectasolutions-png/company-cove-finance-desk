@@ -149,6 +149,9 @@ export const PspProvidersTab: React.FC = () => {
             ) : null}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <p className="text-xs sm:col-span-2" style={{ color: "var(--ink-2)" }}>
+                Notificações de pagamento exigem autenticação de origem. Configure a chave de assinatura ou o token correspondente no provedor e aqui; sem isso, use a consulta manual de status. Efí requer encaminhamento autenticado de suas notificações.
+              </p>
               {meta.credentialFields.map((f) => (
                 <label key={f.key} className="text-xs space-y-1">
                   <span style={{ color: "var(--ink-2)" }}>{f.label}</span>

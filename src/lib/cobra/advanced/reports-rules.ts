@@ -1,3 +1,4 @@
+import { safeCsvText } from "@/utils/csv";
 /**
  * Etapa 64 — Regras puras (sem banco) dos relatórios automáticos.
  * Compartilhadas entre servidor, interface e testes.
@@ -232,7 +233,7 @@ export function resolveReportPeriod(
 
 /** Escapa um campo CSV (RFC 4180). */
 export function csvEscape(value: unknown): string {
-  const s = value === null || value === undefined ? "" : String(value);
+  const s = safeCsvText(value);
   if (/[",\n\r;]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }

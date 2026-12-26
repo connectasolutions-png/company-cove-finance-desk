@@ -185,7 +185,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       workflow: "ai",
     };
     const moduleKey = RESOURCE_MODULES[resource];
-    if (moduleKey && req.method === "GET") {
+    if (moduleKey && (req.method === "GET" || (resource === "clients" && action === "search"))) {
       const { assertCan, loadMemberAccess } = await import("./access.server");
       const access = await loadMemberAccess(admin, auth.workspaceId, auth.userId, auth.role);
       assertCan(access, moduleKey as Parameters<typeof assertCan>[1], "view");
@@ -297,10 +297,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     // CLIENTS CRUD
     // =========================================================================
     if (resource === "clients") {
-      if (req.method === "GET") {
+      if (req.method === "GET" || (req.method === "POST" && action === "search")) {
         const pag = parsePagination(url);
         const statusParam = url.searchParams.get("status") ?? "";
-        const searchParam = sanitizeSearchFilter(url.searchParams.get("search") ?? "");
+        const searchBody = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+        const searchParam = sanitizeSearchFilter(String(searchBody.search ?? ""));
 
         let query = admin
           .from("cf_clients")

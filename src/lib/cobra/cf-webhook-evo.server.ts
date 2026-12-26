@@ -4,6 +4,10 @@ import { dispatchEvolutionMessage } from "./evolution.server";
 import { createAdminClient, requireAuthContext, ResponseError } from "./supabase.server";
 import { formatCurrencyBRL, formatDateBR, sanitizePhoneNumber } from "./validators.server";
 
+export function safeSimulatorHistory(raw: unknown): ChatTurn[] {
+  return Array.isArray(raw) ? raw.filter((turn): turn is ChatTurn => !!turn && typeof turn === "object" && (turn.role === "user" || turn.role === "assistant") && typeof turn.content === "string" && turn.content.length <= 4000).slice(-10) : [];
+}
+
 interface ChatTurn {
   role: "user" | "assistant";
   content: string;
@@ -158,9 +162,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       ]);
 
       const agent = agentRes.data;
-      const history: ChatTurn[] = Array.isArray(body.history)
-        ? (body.history as ChatTurn[]).slice(-10)
-        : [];
+      const history = safeSimulatorHistory(body.history);
       history.push({ role: "user", content: message });
 
       const systemPrompt = buildDynamicBillingPrompt({
