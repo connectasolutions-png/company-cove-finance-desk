@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { LandingPage } from "@/components/public/landing/LandingPage";
 import { captureReferralCodeFromUrl, registerReferralVisitor } from "@/services/promo";
+import { buildSeoHead, organizationJsonLd } from "@/lib/seo";
 
 /**
  * Etapa 50 — rota pública de cadastro com indicação (/cadastro?ref=CODIGO).
@@ -17,19 +18,14 @@ function CadastroPage() {
 }
 
 export const Route = createFileRoute("/cadastro")({
-  head: () => ({
-    meta: [
-      { title: "Criar conta | Connect Finance" },
-      {
-        name: "description",
-        content:
-          "Crie sua conta no Connect Finance e comece a cobrar com PIX, automatizar cobranças no WhatsApp e acompanhar seu financeiro.",
-      },
-      { property: "og:title", content: "Criar conta | Connect Finance" },
-      { property: "og:description", content: "Crie sua conta e comece a usar o Connect Finance." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Criar conta e começar o teste grátis",
+      description:
+        "Crie sua conta no Connect Finance e comece a cobrar com PIX, automatizar cobranças no WhatsApp e acompanhar seu financeiro. Teste gratuito de 7 dias.",
+      path: "/cadastro",
+      keywords: ["criar conta Connect Finance", "cadastro", "teste grátis", "sistema de cobrança"],
+      jsonLd: [organizationJsonLd()],
+    }),
   component: CadastroPage,
 });

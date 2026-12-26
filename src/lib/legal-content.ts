@@ -27,17 +27,17 @@ export const DEFAULT_LEGAL_DOCUMENTS: Record<string, LegalDocumentTemplate> = {
   privacy_policy: {
     doc_key: "privacy_policy",
     title: "Política de Privacidade",
-    version: "1.0",
+    version: "1.1",
     content: `${REVIEW_NOTE}
 
-1. Quem somos
-Esta Política de Privacidade descreve como os dados pessoais são tratados na plataforma Connect Finance, utilizada pela empresa contratante para gestão financeira, cobranças, automação de mensagens e Portal do Cliente.
+1. Quem somos e papéis na LGPD
+Esta Política de Privacidade descreve como os dados pessoais são tratados na plataforma Connect Finance, utilizada pela empresa contratante para gestão financeira, cobranças, automação de mensagens e Portal do Cliente. A empresa contratante é a CONTROLADORA dos dados de seus clientes; o Connect Finance atua como OPERADORA, tratando os dados conforme as instruções da contratante e a Lei nº 13.709/2018 (LGPD).
 
 2. Dados tratados
 A plataforma pode armazenar dados de identificação e contato de clientes da empresa contratante (nome, e-mail, telefone, documento mascarado, endereço), dados financeiros (cobranças, pagamentos, contratos, acordos), registros de mensagens enviadas, anexos enviados pelo Portal do Cliente e registros técnicos de acesso e auditoria.
 
-3. Finalidades
-Os dados são utilizados para operar as funcionalidades contratadas: emissão e acompanhamento de cobranças, envio de mensagens de cobrança, geração de relatórios, atendimento de solicitações do titular e segurança da informação.
+3. Bases legais e finalidades
+Os dados são utilizados para operar as funcionalidades contratadas: emissão e acompanhamento de cobranças, envio de mensagens de cobrança, geração de relatórios, atendimento de solicitações do titular e segurança da informação. As bases legais aplicáveis incluem execução de contrato, cumprimento de obrigação legal, legítimo interesse e consentimento, conforme o caso, definidas pela empresa contratante.
 
 4. Compartilhamento com terceiros
 A plataforma integra serviços externos escolhidos pela empresa contratante, como gateway de pagamento (Mercado Pago), provedor de mensagens (Evolution API) e provedor de inteligência artificial. O envio de dados a esses serviços depende da configuração feita pela própria empresa.
@@ -48,16 +48,19 @@ O titular pode solicitar confirmação de tratamento, acesso, correção, portab
 6. Retenção
 Os dados são mantidos pelo período necessário às finalidades informadas e às obrigações legais de guarda aplicáveis à empresa contratante. A eliminação depende de análise jurídica e não é executada automaticamente pela plataforma.
 
-7. Canal de contato
+7. Segurança e incidentes
+A plataforma adota medidas técnicas e administrativas para proteger os dados, incluindo controle de acesso por perfil, isolamento entre empresas, criptografia de credenciais e registro de auditoria. Em caso de incidente de segurança relevante, a empresa contratante será comunicada para que avalie a notificação à Autoridade Nacional de Proteção de Dados (ANPD) e aos titulares afetados.
+
+8. Canal de contato
 As solicitações relacionadas à privacidade devem ser encaminhadas pelo canal informado pela empresa contratante na plataforma.
 
-8. Atualizações
+9. Atualizações
 Esta política pode ser atualizada para refletir mudanças na legislação ou nas funcionalidades da plataforma. A versão vigente é identificada no documento.`,
   },
   terms_of_use: {
     doc_key: "terms_of_use",
     title: "Termos de Uso",
-    version: "1.0",
+    version: "1.1",
     content: `${REVIEW_NOTE}
 
 1. Objeto
@@ -75,13 +78,19 @@ Os planos, limites e condições comerciais vigentes são os exibidos na página
 5. Responsabilidades da empresa contratante
 A empresa contratante é responsável pelos dados que insere na plataforma, pelas configurações de integrações externas e pelo atendimento das solicitações de seus próprios clientes.
 
-6. Disponibilidade
+6. Responsabilidades da plataforma e limites de responsabilidade
+A plataforma fornece o software de gestão e automação, respondendo pela disponibilidade e segurança técnica dos recursos contratados. A plataforma não é instituição financeira, não intermedeia pagamentos e não se responsabiliza por: (a) decisões comerciais, crédito ou cobrança tomadas pela empresa contratante; (b) indisponibilidade, atraso ou falha de gateways de pagamento, provedores de mensagens, operadoras ou serviços de terceiros; (c) conteúdo de mensagens, contratos ou documentos elaborados pela empresa contratante; (d) uso indevido de credenciais por seus usuários; (e) lucros cessantes ou danos indiretos decorrentes do uso da plataforma. A responsabilidade total da plataforma limita-se ao valor pago pela empresa contratante nos últimos 12 meses.
+
+7. Responsabilidade sobre dados pessoais (LGPD)
+A empresa contratante atua como controladora dos dados pessoais de seus clientes inseridos na plataforma e responde pela base legal, pelo consentimento e pelo atendimento aos titulares. A plataforma atua como operadora, tratando os dados conforme as instruções da contratante, adotando medidas técnicas de segurança e comunicando incidentes relevantes. A empresa contratante obriga-se a não inserir dados sensíveis ou de terceiros sem autorização e a manter política de privacidade própria quando aplicável.
+
+8. Disponibilidade
 A plataforma adota medidas técnicas de segurança e backup, sem garantia de operação ininterrupta. Manutenções programadas podem ser comunicadas previamente.
 
-7. Encerramento
+9. Encerramento
 O acesso pode ser encerrado por solicitação da empresa contratante ou por descumprimento destes Termos. Dados financeiros e históricos podem ser mantidos pelo período exigido por obrigações legais de guarda.
 
-8. Legislação aplicável
+10. Legislação aplicável
 Estes Termos são regidos pela legislação brasileira. Eventuais controvérsias serão resolvidas conforme as regras contratuais aplicáveis à contratação.`,
   },
   cookie_policy: {

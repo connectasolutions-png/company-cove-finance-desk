@@ -43,10 +43,26 @@ function firstError(value: unknown): string {
 
 function mapStatus(raw: string): PspChargeResult["status"] {
   const s = (raw ?? "").toLowerCase();
-  if (["approved", "paid", "received", "confirmed", "received_in_cash", "pago", "paid_out"].includes(s)) return "paid";
-  if (["authorized", "in_process", "processing", "analysis", "awaiting_risk_analysis", "pending"].includes(s)) return "pending";
+  if (["approved", "paid", "received", "confirmed", "received_in_cash", "pago", "paid_out", "succeeded"].includes(s)) return "paid";
+  if (
+    [
+      "authorized",
+      "in_process",
+      "processing",
+      "analysis",
+      "awaiting_risk_analysis",
+      "pending",
+      "requires_action",
+      "requires_payment_method",
+      "requires_confirmation",
+      "requires_capture",
+      "waiting_payment",
+    ].includes(s)
+  ) {
+    return "pending";
+  }
   if (["refunded", "charged_back", "estornado"].includes(s)) return "refunded";
-  if (["cancelled", "canceled", "rejected", "declined", "failed", "expired", "overdue"].includes(s)) return "cancelled";
+  if (["cancelled", "canceled", "rejected", "declined", "failed", "expired", "overdue", "refused"].includes(s)) return "cancelled";
   return "unknown";
 }
 
@@ -660,9 +676,351 @@ const pagbankAdapter: PspAdapter = {
   },
 };
 
+// ── Pagar.me (API v5 — Orders) ───────────────────────────────────────────────
+const PAGARME_BASE = "https://api.pagar.me/core/v5";
+
+function pagarmeAuth(creds: PspCredentials): string {
+  const secret = String(creds["secret_key"] ?? "").trim();
+  return `Basic ${btoa(`${secret}:`)}`;
+}
+
+function pagarmeStatus(raw: string): PspChargeResult["status"] {
+  const s = (raw ?? "").toLowerCase();
+  if (["paid", "captured"].includes(s)) return "paid";
+  if (["pending", "waiting_payment", "authorized_pending_capture", "processing"].includes(s)) return "pending";
+  if (["refunded", "chargedback"].includes(s)) return "refunded";
+  if (["canceled", "failed", "not_authorized", "voided"].includes(s)) return "cancelled";
+  return mapStatus(s);
+}
+
+const pagarmeAdapter: PspAdapter = {
+  key: "pagarme",
+  async createCharge(input, creds): Promise<PspChargeResult> {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, pspChargeId: "", status: "failed", error: "Secret Key do Pagar.me não configurada." };
+    const amount = Math.round(input.amountCents);
+    const payment: Record<string, unknown> = {
+      payment_method: input.method === "boleto" ? "boleto" : input.method === "card" ? "credit_card" : "pix",
+      amount,
+    };
+    if (input.method === "pix") {
+      payment["pix"] = { expires_in: Math.max(300, (input.expiresInMinutes ?? 3600)) };
+    } else if (input.method === "boleto") {
+      payment["boleto"] = {
+        due_at: input.dueDate ? new Date(`${input.dueDate}T23:59:59Z`) : new Date(Date.now() + 3 * 86400000),
+        instructions: input.description.slice(0, 120),
+      };
+    } else if (input.method === "card") {
+      payment["credit_card"] = {
+        installments: input.installments ?? 1,
+        card_token: input.cardToken,
+        capture: true,
+      };
+    }
+    const body = {
+      customer: {
+        name: input.payer.name,
+        email: input.payer.email || "pagador@connectfinance.app",
+        document: onlyDigitsOrEmpty(input.payer.document) || undefined,
+        type: onlyDigitsOrEmpty(input.payer.document).length === 14 ? "company" : "individual",
+        phones: input.payer.phone
+          ? {
+              mobile_phone: {
+                country_code: "55",
+                area_code: onlyDigitsOrEmpty(input.payer.phone).slice(0, 2),
+                number: onlyDigitsOrEmpty(input.payer.phone).slice(2),
+              },
+            }
+          : undefined,
+      },
+      items: [
+        {
+          amount,
+          description: input.description.slice(0, 120),
+          quantity: 1,
+          code: input.externalReference.slice(0, 60),
+        },
+      ],
+      payments: [payment],
+      closed: true,
+      metadata: { external_reference: input.externalReference },
+    };
+    try {
+      const resp = await fetch(`${PAGARME_BASE}/orders`, {
+        method: "POST",
+        headers: { Authorization: pagarmeAuth(creds), "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: timeout(),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok) {
+        return {
+          ok: false,
+          pspChargeId: "",
+          status: "failed",
+          error: `Pagar.me HTTP ${resp.status}: ${String(payload["message"] ?? "").slice(0, 240)}`,
+          raw: payload,
+        };
+      }
+      const charges = asArray(payload["charges"]);
+      const charge = charges[0] ?? {};
+      const tx = asRecord(charge["last_transaction"]);
+      const status = pagarmeStatus(String(charge["status"] ?? payload["status"] ?? ""));
+      return {
+        ok: true,
+        pspChargeId: String(payload["id"] ?? ""),
+        status,
+        qrCode: String(tx["qr_code"] ?? ""),
+        qrCodeBase64: "",
+        ticketUrl: String(tx["qr_code_url"] ?? tx["url"] ?? ""),
+        barcode: String(tx["barcode"] ?? ""),
+        digitableLine: String(tx["line"] ?? ""),
+        pdfUrl: String(tx["pdf"] ?? ""),
+        cardBrand: tx["brand"] ? String(tx["brand"]) : undefined,
+        cardLast4: tx["last_four_digits"] ? String(tx["last_four_digits"]) : undefined,
+        authorizationCode: tx["authorization_code"] ? String(tx["authorization_code"]) : undefined,
+        declineReason: tx["acquirer_message"] ? String(tx["acquirer_message"]) : undefined,
+        expiresAt: tx["expires_at"] ? String(tx["expires_at"]) : undefined,
+        raw: payload,
+      };
+    } catch (err) {
+      return { ok: false, pspChargeId: "", status: "failed", error: errText(err) };
+    }
+  },
+  async getPayment(pspChargeId, creds): Promise<PspPaymentSnapshot | null> {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return null;
+    try {
+      const resp = await fetch(`${PAGARME_BASE}/orders/${encodeURIComponent(pspChargeId)}`, {
+        headers: { Authorization: pagarmeAuth(creds) },
+        signal: timeout(),
+      });
+      if (!resp.ok) return null;
+      const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      const charge = asArray(payload["charges"])[0] ?? {};
+      const amount = Number(charge["amount"] ?? 0);
+      return {
+        pspChargeId,
+        status: pagarmeStatus(String(charge["status"] ?? payload["status"] ?? "")),
+        amountCents: Math.round(amount),
+        paidAt: charge["paid_at"] ? String(charge["paid_at"]) : undefined,
+        raw: payload,
+      };
+    } catch {
+      return null;
+    }
+  },
+  async cancel(pspChargeId, creds) {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, error: "Secret Key não configurada." };
+    try {
+      const resp = await fetch(`${PAGARME_BASE}/orders/${encodeURIComponent(pspChargeId)}/closed`, {
+        method: "DELETE",
+        headers: { Authorization: pagarmeAuth(creds) },
+        signal: timeout(),
+      });
+      return resp.ok ? { ok: true } : { ok: false, error: `Pagar.me HTTP ${resp.status}` };
+    } catch (err) {
+      return { ok: false, error: errText(err) };
+    }
+  },
+  async refund(pspChargeId, amountCents, creds) {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, error: "Secret Key não configurada." };
+    try {
+      const resp = await fetch(`${PAGARME_BASE}/charges/${encodeURIComponent(pspChargeId)}/refund`, {
+        method: "POST",
+        headers: { Authorization: pagarmeAuth(creds), "Content-Type": "application/json" },
+        body: JSON.stringify(amountCents ? { amount: Math.round(amountCents) } : {}),
+        signal: timeout(),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok) return { ok: false, error: `Pagar.me HTTP ${resp.status}: ${String(payload["message"] ?? "")}` };
+      return { ok: true, refundId: String(payload["id"] ?? "") };
+    } catch (err) {
+      return { ok: false, error: errText(err) };
+    }
+  },
+  async verify(creds) {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, message: "Informe a Secret Key do Pagar.me." };
+    try {
+      const resp = await fetch(`${PAGARME_BASE}/orders?size=1`, {
+        headers: { Authorization: pagarmeAuth(creds) },
+        signal: timeout(10_000),
+      });
+      if (resp.ok) return { ok: true, message: "Credencial Pagar.me aceita." };
+      return { ok: false, message: `Pagar.me retornou HTTP ${resp.status}. Verifique a Secret Key.` };
+    } catch (err) {
+      return { ok: false, message: errText(err) };
+    }
+  },
+};
+
+// ── Stripe (Payment Intents em BRL) ──────────────────────────────────────────
+const STRIPE_BASE = "https://api.stripe.com/v1";
+
+function stripeForm(data: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(data)) {
+    if (v !== undefined && v !== "") params.append(k, String(v));
+  }
+  return params.toString();
+}
+
+const stripeAdapter: PspAdapter = {
+  key: "stripe",
+  async createCharge(input, creds): Promise<PspChargeResult> {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, pspChargeId: "", status: "failed", error: "Secret Key da Stripe não configurada." };
+    const methodType = input.method === "boleto" ? "boleto" : input.method === "card" ? "card" : "pix";
+    const form = stripeForm({
+      amount: Math.round(input.amountCents),
+      currency: "brl",
+      description: input.description.slice(0, 240),
+      "metadata[external_reference]": input.externalReference,
+      "automatic_payment_methods[enabled]": methodType === "card" ? "true" : undefined,
+      payment_method_types: methodType === "card" ? undefined : methodType,
+      "payment_method_data[type]": methodType,
+      "payment_method_data[billing_details][name]": input.payer.name,
+      "payment_method_data[billing_details][email]": input.payer.email || "pagador@connectfinance.app",
+      "payment_method_data[billing_details][address][country]": "BR",
+      "payment_method_data[billing_details][tax_id]": onlyDigitsOrEmpty(input.payer.document) || undefined,
+      confirm: "true",
+      "next_action[pix_display_qr_code][expires_at]": undefined,
+    });
+    try {
+      const resp = await fetch(`${STRIPE_BASE}/payment_intents`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": input.externalReference,
+        },
+        body: form,
+        signal: timeout(),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok) {
+        const errObj = asRecord(payload["error"]);
+        return {
+          ok: false,
+          pspChargeId: "",
+          status: "failed",
+          error: `Stripe HTTP ${resp.status}: ${String(errObj["message"] ?? "").slice(0, 240)}`,
+          raw: payload,
+        };
+      }
+      const nextAction = asRecord(payload["next_action"]);
+      const pixQr = asRecord(nextAction["pix_display_qr_code"]);
+      const boleto = asRecord(nextAction["boleto_display_details"]);
+      const lastSetup = asRecord(payload["last_payment_error"]);
+      return {
+        ok: true,
+        pspChargeId: String(payload["id"] ?? ""),
+        status: mapStatus(String(payload["status"] ?? "")),
+        qrCode: String(pixQr["data"] ?? ""),
+        qrCodeBase64: "",
+        ticketUrl: String(pixQr["hosted_instructions_url"] ?? boleto["hosted_voucher_url"] ?? ""),
+        barcode: String(boleto["number"] ?? ""),
+        digitableLine: String(boleto["number"] ?? ""),
+        pdfUrl: String(boleto["hosted_voucher_url"] ?? ""),
+        checkoutUrl: String(pixQr["hosted_instructions_url"] ?? boleto["hosted_voucher_url"] ?? ""),
+        declineReason: lastSetup["message"] ? String(lastSetup["message"]) : undefined,
+        raw: payload,
+      };
+    } catch (err) {
+      return { ok: false, pspChargeId: "", status: "failed", error: errText(err) };
+    }
+  },
+  async getPayment(pspChargeId, creds): Promise<PspPaymentSnapshot | null> {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return null;
+    try {
+      const resp = await fetch(`${STRIPE_BASE}/payment_intents/${encodeURIComponent(pspChargeId)}`, {
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: timeout(),
+      });
+      if (!resp.ok) return null;
+      const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      const charges = asRecord(payload["charges"]);
+      const chargeList = asArray(charges["data"]);
+      const charge = chargeList[0] ?? {};
+      const balanceTx = asRecord(charge["balance_transaction"]);
+      const feeCents = balanceTx["fee"] !== undefined ? Math.round(Number(balanceTx["fee"])) : undefined;
+      const netCents = balanceTx["net"] !== undefined ? Math.round(Number(balanceTx["net"])) : undefined;
+      return {
+        pspChargeId,
+        status: mapStatus(String(payload["status"] ?? "")),
+        amountCents: Math.round(Number(payload["amount_received"] ?? payload["amount"] ?? 0)),
+        feeCents,
+        netAmountCents: netCents,
+        paidAt: charge["created"] ? new Date(Number(charge["created"]) * 1000).toISOString() : undefined,
+        raw: payload,
+      };
+    } catch {
+      return null;
+    }
+  },
+  async cancel(pspChargeId, creds) {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, error: "Secret Key não configurada." };
+    try {
+      const resp = await fetch(`${STRIPE_BASE}/payment_intents/${encodeURIComponent(pspChargeId)}/cancel`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: "",
+        signal: timeout(),
+      });
+      return resp.ok ? { ok: true } : { ok: false, error: `Stripe HTTP ${resp.status}` };
+    } catch (err) {
+      return { ok: false, error: errText(err) };
+    }
+  },
+  async refund(pspChargeId, amountCents, creds) {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, error: "Secret Key não configurada." };
+    try {
+      const resp = await fetch(`${STRIPE_BASE}/refunds`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: stripeForm({
+          payment_intent: pspChargeId,
+          amount: amountCents ? Math.round(amountCents) : undefined,
+        }),
+        signal: timeout(),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok) {
+        const errObj = asRecord(payload["error"]);
+        return { ok: false, error: `Stripe HTTP ${resp.status}: ${String(errObj["message"] ?? "")}` };
+      }
+      return { ok: true, refundId: String(payload["id"] ?? "") };
+    } catch (err) {
+      return { ok: false, error: errText(err) };
+    }
+  },
+  async verify(creds) {
+    const secret = String(creds["secret_key"] ?? "").trim();
+    if (!secret) return { ok: false, message: "Informe a Secret Key da Stripe." };
+    try {
+      const resp = await fetch(`${STRIPE_BASE}/balance`, {
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: timeout(10_000),
+      });
+      if (resp.ok) return { ok: true, message: "Credencial Stripe aceita." };
+      return { ok: false, message: `Stripe retornou HTTP ${resp.status}. Verifique a Secret Key.` };
+    } catch (err) {
+      return { ok: false, message: errText(err) };
+    }
+  },
+};
+
 export const PSP_ADAPTERS: Record<string, PspAdapter> = {
   mercadopago: mercadoPagoAdapter,
   asaas: asaasAdapter,
   efi: efiAdapter,
   pagbank: pagbankAdapter,
+  pagarme: pagarmeAdapter,
+  stripe: stripeAdapter,
 };

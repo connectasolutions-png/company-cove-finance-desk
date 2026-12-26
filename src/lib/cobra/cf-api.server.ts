@@ -90,6 +90,26 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   try {
     const { auth, admin } = await requireAuthContext(req);
+
+    // Rate limiting por usuário autenticado (proteção contra abuso e rajadas de requisições).
+    const { checkRateLimit, rateLimitKey, rateLimitHeaders } = await import("./rate-limit.server");
+    const rl = checkRateLimit(rateLimitKey(req, "cf-api", auth.userId), {
+      limit: 300,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      const limited = jsonResponse(
+        req,
+        {
+          data: null,
+          error: `Muitas requisições em pouco tempo. Aguarde ${rl.retryAfterSeconds}s e tente novamente.`,
+        },
+        429,
+      );
+      for (const [k, v] of Object.entries(rateLimitHeaders(rl))) limited.headers.set(k, v);
+      return limited;
+    }
+
     const url = new URL(req.url);
     const resource = url.searchParams.get("resource") ?? "";
     const id = url.searchParams.get("id") ?? "";

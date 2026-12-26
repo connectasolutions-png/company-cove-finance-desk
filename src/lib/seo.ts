@@ -22,6 +22,11 @@ export const DEFAULT_SITE_URL = "https://connectafinance.sysconnecta.com.br";
 /** Etapa 42 — imagem institucional de compartilhamento (Open Graph / Twitter). */
 export const DEFAULT_OG_IMAGE = "https://054b8bb7.sslip.io/uploads/og_brand_3a65be215f.png";
 
+/** Imagem padrão de compartilhamento (Open Graph / Twitter) — 1200×630. */
+export const DEFAULT_OG_IMAGE_WIDTH = "1200";
+export const DEFAULT_OG_IMAGE_HEIGHT = "630";
+export const DEFAULT_OG_IMAGE_ALT = "Connect Finance — gestão financeira, cobranças PIX e automação";
+
 /**
  * URL pública canônica configurável por ambiente (sem credenciais fictícias).
  * Etapa 29 — ordem: VITE_SITE_URL (navegador e servidor) → PUBLIC_APP_URL (servidor) → SITE_URL.
@@ -99,11 +104,11 @@ export function buildSeoHead(input: SeoInput): SeoHead {
   if (input.keywords?.length) meta.push({ name: "keywords", content: input.keywords.join(", ") });
   // Etapa 42 — toda página pública recebe imagem de compartilhamento (própria ou institucional).
   const imageUrl = resolveAssetUrl(input.image ?? DEFAULT_OG_IMAGE);
-  const imageAlt = input.imageAlt ?? `${SITE_NAME} — ${SITE_TAGLINE}`;
+  const imageAlt = input.imageAlt ?? DEFAULT_OG_IMAGE_ALT;
   meta.push({ property: "og:image", content: imageUrl });
   meta.push({ property: "og:image:alt", content: imageAlt });
-  meta.push({ property: "og:image:width", content: "1200" });
-  meta.push({ property: "og:image:height", content: "630" });
+  meta.push({ property: "og:image:width", content: DEFAULT_OG_IMAGE_WIDTH });
+  meta.push({ property: "og:image:height", content: DEFAULT_OG_IMAGE_HEIGHT });
   meta.push({ name: "twitter:image", content: imageUrl });
   meta.push({ name: "twitter:image:alt", content: imageAlt });
   if (input.type === "article") {

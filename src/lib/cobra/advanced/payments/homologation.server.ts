@@ -137,6 +137,16 @@ async function runRealTest(ctx: AdvCtx, provider: string, resource: string) {
   if (res.key === "split" && !["asaas", "pagbank"].includes(provider)) {
     return { ok: false, status: "pending_homologation", message: "Split nativo disponível apenas em Asaas e PagBank.", code: "CF-INT-409", evidence };
   }
+  if (provider === "stripe" && res.key === "webhook") {
+    const hasSecret = Boolean(String(creds["webhook_secret"] ?? "").trim());
+    evidence["webhook_secret"] = hasSecret;
+    if (!hasSecret) return { ok: false, status: "pending_homologation", message: "Webhook Secret (whsec_…) da Stripe não configurado.", code: "CF-INT-409", evidence };
+  }
+  if (provider === "pagarme" && res.key === "webhook") {
+    const hasSecret = Boolean(String(creds["webhook_secret"] ?? "").trim());
+    evidence["webhook_secret"] = hasSecret;
+    if (!hasSecret) return { ok: false, status: "pending_homologation", message: "Webhook Secret do Pagar.me não configurado.", code: "CF-INT-409", evidence };
+  }
   if (res.key === "pix_automatic" && !["asaas", "efi"].includes(provider)) {
     return { ok: false, status: "pending_homologation", message: "PIX Automático exige habilitação comercial no provedor.", code: "CF-INT-409", evidence };
   }

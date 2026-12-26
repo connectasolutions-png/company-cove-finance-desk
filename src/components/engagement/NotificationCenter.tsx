@@ -13,6 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
+import { PushNotificationToggle } from "@/components/PushNotificationToggle";
+import { showLocalNotification } from "@/hooks/usePushNotifications";
 import {
   engagementApi,
   NOTIFICATION_CATEGORY_LABEL,
@@ -64,10 +66,26 @@ export const NotificationCenter: React.FC = () => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
+  const knownKeysRef = useRef<Set<string> | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await engagementApi.notifications.list();
+      // Dispara notificação local (PWA) quando surge uma notificação nova e não lida.
+      const known = knownKeysRef.current;
+      if (known) {
+        const fresh = res.items.find((n) => !n.read && !known.has(n.key));
+        if (fresh) {
+          void showLocalNotification({
+            title: fresh.title,
+            body: fresh.body,
+            url: fresh.link || "/",
+            tag: fresh.key,
+          });
+        }
+      }
+      knownKeysRef.current = new Set(res.items.map((n) => n.key));
       setData(res);
     } catch {
       // silencioso: notificações não devem interromper a navegação
@@ -201,6 +219,7 @@ export const NotificationCenter: React.FC = () => {
               </p>
             </div>
             <div className="flex items-center gap-1.5">
+              <PushNotificationToggle className="hidden sm:inline-flex" />
               <button
                 type="button"
                 onClick={() => void markAll()}

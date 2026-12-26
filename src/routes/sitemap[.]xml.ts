@@ -27,6 +27,8 @@ function buildEntries(): SitemapEntry[] {
     { path: "/privacidade", lastmod: today, changefreq: "monthly", priority: "0.4" },
     { path: "/termos", lastmod: today, changefreq: "monthly", priority: "0.4" },
     { path: "/contato", lastmod: today, changefreq: "monthly", priority: "0.5" },
+    { path: "/cadastro", lastmod: today, changefreq: "monthly", priority: "0.6" },
+    { path: "/app", lastmod: today, changefreq: "monthly", priority: "0.5" },
     { path: "/guia.html", lastmod: today, changefreq: "monthly", priority: "0.3" },
   ];
   for (const solution of SOLUTIONS) {

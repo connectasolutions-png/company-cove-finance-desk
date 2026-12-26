@@ -32,3 +32,15 @@
 - [x] Confirmar a causa: URL da empresa apontava para /manager, o painel web, em vez da API.
 - [x] Corrigir o endereço salvo e normalizar o endereço do painel nos serviços Evolution.
 - [x] 26 testes pontuais passaram; consulta na tela encontrou cobrancasolutions com estado open, sem gerar cobranças ou enviar mensagens.
+
+## Etapa 68 — Segurança, pagamentos, PWA e mobile (estado atual)
+- [x] Evolution API central da plataforma fixada no servidor (`evolution-central.server.ts`): modo plataforma é o padrão do White Label, sem exigir URL/API Key do comprador.
+- [x] PWA instalável: manifest completo, ícones 192/512/maskable, service worker com cache leve e página offline.
+- [x] Rate limiting na API interna (`cf-api.server.ts`, 300 req/min por usuário) e no endpoint público de indicações (`cf-promo`, 60 req/min por IP), com resposta 429 e cabeçalhos `Retry-After`/`X-RateLimit-*`.
+- [x] Adaptadores reais Pagar.me (API v5 Orders) e Stripe (Payment Intents BRL) em `psp/adapters.server.ts`, com criação, consulta, cancelamento, estorno e verificação de credencial; webhooks reconhecidos em `psp/webhook.server.ts`.
+- [x] Mercado Pago permanece o provedor principal em produção; os novos adaptadores ficam disponíveis como opção secundária na tela de PSPs.
+- [x] Notificações push no PWA: service worker com eventos `push`/`notificationclick`, hook `usePushNotifications` e botão "Ativar notificações" na Central de notificações (notificação local sem VAPID; Web Push com `VITE_VAPID_PUBLIC_KEY`).
+- [x] SEO revisado: `/cadastro` com `buildSeoHead` completo (canonical, OG, JSON-LD), incluído em `robots.txt` e `sitemap.xml`; imagem OG com dimensões e alt padrão.
+- [x] LGPD e Termos de Uso revisados: papéis controlador/operadora, bases legais, segurança e incidentes (ANPD), seção de limites de responsabilidade da plataforma.
+- [x] Base do aplicativo mobile: PWA instalável com atalhos rápidos, `display_override`, safe-area e navegação mobile (drawer lateral) prontos para empacotamento (Capacitor/WebView) ou uso como app instalado.
+- [ ] Pendências externas: chave VAPID de produção para Web Push real; credenciais Pagar.me/Stripe por empresa; revisão jurídica dos documentos por profissional habilitado; Publish → Update no Lovable.

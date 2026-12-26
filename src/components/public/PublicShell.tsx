@@ -20,6 +20,7 @@ const NAV: Array<{ to: string; hash?: string; label: string }> = [
   { to: "/solucoes", label: "Soluções" },
   { to: "/blog", label: "Blog" },
   { to: "/contato", label: "Contato" },
+  { to: "/app", label: "Aplicativo" },
   { to: "/", hash: "planos", label: "Planos" },
 ];
 

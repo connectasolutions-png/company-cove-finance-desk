@@ -149,24 +149,32 @@ export const PSP_PROVIDERS: PspMeta[] = [
   {
     key: "pagarme",
     label: "Pagar.me",
-    description: "Arquitetura preparada. Integração não implementada nesta fase — configure apenas quando o adaptador estiver disponível.",
-    operations: ["webhook"],
-    methods: [],
-    credentialFields: [{ key: "secret_key", label: "Secret Key", secret: true }],
+    description:
+      "PIX, boleto e cartão via API Pagar.me v5 (Orders). Consulta de status, cancelamento, estorno e verificação de credencial implementados.",
+    operations: ["create_charge", "get_payment", "cancel", "refund", "pix", "boleto", "card", "webhook"],
+    methods: ["pix", "boleto", "card"],
+    credentialFields: [
+      { key: "secret_key", label: "Secret Key", secret: true },
+      { key: "webhook_secret", label: "Webhook Secret (opcional)", secret: true },
+    ],
     configFields: [],
     docsUrl: "https://docs.pagar.me/",
-    implemented: false,
+    implemented: true,
   },
   {
     key: "stripe",
     label: "Stripe",
-    description: "Arquitetura preparada. Integração não implementada nesta fase — configure apenas quando o adaptador estiver disponível.",
-    operations: ["webhook"],
-    methods: [],
-    credentialFields: [{ key: "secret_key", label: "Secret Key", secret: true }],
+    description:
+      "PIX, boleto e cartão via Payment Intents da Stripe (BRL). Consulta de status, cancelamento, estorno e verificação de credencial implementados.",
+    operations: ["create_charge", "get_payment", "cancel", "refund", "pix", "boleto", "card", "webhook"],
+    methods: ["pix", "boleto", "card"],
+    credentialFields: [
+      { key: "secret_key", label: "Secret Key (sk_live_… ou sk_test_…)", secret: true },
+      { key: "webhook_secret", label: "Webhook Secret (whsec_…, opcional)", secret: true },
+    ],
     configFields: [],
     docsUrl: "https://stripe.com/docs/api",
-    implemented: false,
+    implemented: true,
   },
 ];
 

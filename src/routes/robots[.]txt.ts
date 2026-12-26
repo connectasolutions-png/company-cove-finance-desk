@@ -52,6 +52,8 @@ function renderRobots(origin: string): string {
     "Allow: /termos",
     "Allow: /contato",
     "Allow: /guia.html",
+    "Allow: /cadastro",
+    "Allow: /app",
     "",
     "# Áreas privadas e autenticadas — nunca indexar",
     ...DISALLOW.map((path) => `Disallow: ${path}`),

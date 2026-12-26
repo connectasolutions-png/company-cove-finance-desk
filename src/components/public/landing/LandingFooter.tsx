@@ -98,6 +98,9 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
                 <Link to="/blog" className="hover:underline">Blog</Link>
               </li>
               <li>
+                <Link to="/app" className="hover:underline">Aplicativo (PWA)</Link>
+              </li>
+              <li>
                 <a href="/guia.html" target="_blank" rel="noopener noreferrer" className="hover:underline">
                   Guia de uso
                 </a>

@@ -27,7 +27,8 @@ function isPublicContentPath(pathname: string): boolean {
     pathname.startsWith("/blog/") ||
     pathname === "/privacidade" ||
     pathname === "/termos" ||
-    pathname === "/contato"
+    pathname === "/contato" ||
+    pathname === "/app"
   );
 }
 

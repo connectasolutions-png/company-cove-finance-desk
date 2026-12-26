@@ -40,6 +40,23 @@ function extractEventInfo(pspKey: string, payload: Record<string, unknown>): { e
     const charges = (payload["charges"] ?? []) as Array<Record<string, unknown>>;
     return { eventId: String(payload["id"] ?? ""), eventType: String(payload["event"] ?? ""), pspChargeId: String(charges[0]?.["id"] ?? payload["id"] ?? "") };
   }
+  if (pspKey === "pagarme") {
+    const data = (payload["data"] ?? {}) as Record<string, unknown>;
+    return {
+      eventId: String(payload["id"] ?? `${String(payload["type"] ?? "")}:${String(data["id"] ?? "")}`),
+      eventType: String(payload["type"] ?? ""),
+      pspChargeId: String(data["id"] ?? ""),
+    };
+  }
+  if (pspKey === "stripe") {
+    const data = (payload["data"] ?? {}) as Record<string, unknown>;
+    const object = (data["object"] ?? {}) as Record<string, unknown>;
+    return {
+      eventId: String(payload["id"] ?? ""),
+      eventType: String(payload["type"] ?? ""),
+      pspChargeId: String(object["id"] ?? ""),
+    };
+  }
   return { eventId: String(payload["id"] ?? ""), eventType: String(payload["event"] ?? ""), pspChargeId: "" };
 }
 
@@ -71,6 +88,8 @@ export async function handlePspWebhook(req: Request): Promise<Response> {
       req.headers.get("x-signature") ??
       req.headers.get("asaas-access-token") ??
       req.headers.get("x-pagbank-signature") ??
+      req.headers.get("x-hub-signature-256")?.replace(/^sha256=/i, "") ??
+      req.headers.get("x-hub-signature")?.replace(/^sha1=/i, "") ??
       "";
     const expected = await hmacHex(secret, rawBody);
     signatureValid = provided === expected || provided === secret;

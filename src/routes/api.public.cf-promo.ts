@@ -10,6 +10,22 @@ async function handle({ request }: { request: Request }) {
     "Cache-Control": "public, max-age=30",
   };
   if (request.method === "POST") {
+    // Rate limiting por IP para conter abuso em endpoints públicos de indicação.
+    const { checkRateLimit, rateLimitKey } = await import("@/lib/cobra/rate-limit.server");
+    const rl = checkRateLimit(rateLimitKey(request, "cf-promo"), { limit: 60, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return new Response(
+        JSON.stringify({ data: null, error: "Muitas requisições. Tente novamente em instantes." }),
+        {
+          status: 429,
+          headers: {
+            ...headers,
+            "Retry-After": String(rl.retryAfterSeconds),
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
     // Etapa 50 — registra o visitante que chegou pelo link de indicação (?ref=CODIGO)
     // no início do funil (visitor_identified), sem liberar qualquer recompensa.
     try {
