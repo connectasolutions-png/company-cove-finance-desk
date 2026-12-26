@@ -214,6 +214,11 @@ async function handleOpenFinance(ctx: AdvCtx): Promise<Response> {
     const creds = await readCreds(conn.credentials_ciphertext);
     const { token, error } = await openFinanceToken(String(conn.provider), creds);
     if (!token) throw new ResponseError(`Credenciais inválidas: ${error}`, 502);
+    const { data: syncLog } = await admin
+      .from("cf_open_finance_sync_logs")
+      .insert({ workspace_id: auth.workspaceId, connection_id: connId, provider: String(conn.provider), status: "running" })
+      .select("id")
+      .single();
     let accounts: Array<Record<string, unknown>> = [];
     if (conn.provider === "pluggy") {
       const r = await safeFetch(`https://api.pluggy.ai/accounts?itemId=${encodeURIComponent(String(conn.item_id))}`, {
@@ -258,12 +263,39 @@ async function handleOpenFinance(ctx: AdvCtx): Promise<Response> {
         created += 1;
       }
     }
+    // Etapa 59 — consulta real de transações recentes (últimos 30 dias) para histórico de sincronização.
+    let transactions = 0;
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
+    try {
+      if (conn.provider === "pluggy") {
+        const r = await safeFetch(
+          `https://api.pluggy.ai/transactions?itemId=${encodeURIComponent(String(conn.item_id))}&from=${since}`,
+          { headers: { "X-API-KEY": token } },
+        );
+        if (r.ok && Array.isArray(r.body["results"])) transactions = (r.body["results"] as unknown[]).length;
+      } else if (conn.provider === "belvo") {
+        const r = await safeFetch(
+          `https://sandbox.belvo.com/api/transactions/?link=${encodeURIComponent(String(conn.item_id))}&date_from=${since}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (r.ok && Array.isArray(r.body["results"])) transactions = (r.body["results"] as unknown[]).length;
+      }
+    } catch {
+      transactions = 0;
+    }
+    const nowIso = new Date().toISOString();
     await admin
       .from("cf_open_finance_connections")
-      .update({ status: "connected", last_sync_at: new Date().toISOString(), last_error: "" })
+      .update({ status: "connected", last_sync_at: nowIso, last_transaction_sync_at: nowIso, last_error: "" })
       .eq("id", connId);
-    await audit(ctx, "openfinance.sync", "cf_open_finance_connections", connId, { accounts: accounts.length, created });
-    return jsonResponse(req, { data: { synced: accounts.length, accounts_created: created }, error: null });
+    if (syncLog?.id) {
+      await admin
+        .from("cf_open_finance_sync_logs")
+        .update({ status: "success", accounts: accounts.length, transactions, finished_at: nowIso })
+        .eq("id", syncLog.id);
+    }
+    await audit(ctx, "openfinance.sync", "cf_open_finance_connections", connId, { accounts: accounts.length, created, transactions });
+    return jsonResponse(req, { data: { synced: accounts.length, accounts_created: created, transactions }, error: null });
   }
   if (req.method === "POST" && action === "revoke") {
     const connId = String(body.connection_id ?? id ?? "");
@@ -294,7 +326,7 @@ async function handleOpenFinance(ctx: AdvCtx): Promise<Response> {
 
 // ── ERP ──────────────────────────────────────────────────────────────────────
 
-async function erpRequest(provider: string, creds: Creds, path: string, method: string, payload?: unknown): Promise<{ ok: boolean; body: Record<string, unknown>; error: string }> {
+export async function erpRequest(provider: string, creds: Creds, path: string, method: string, payload?: unknown): Promise<{ ok: boolean; body: Record<string, unknown>; error: string }> {
   const def = ERP_PROVIDERS.find((p) => p.key === provider);
   if (!def) return { ok: false, body: {}, error: "ERP não suportado." };
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -335,6 +367,20 @@ async function handleErp(ctx: AdvCtx): Promise<Response> {
       .order("started_at", { ascending: false })
       .limit(80);
     return jsonResponse(req, { data: data ?? [], error: null });
+  }
+  if (req.method === "GET" && action === "queue") {
+    const { data } = await admin
+      .from("cf_erp_sync_queue")
+      .select("id, connection_id, provider, entity, local_id, status, attempts, max_attempts, next_attempt_at, last_error, created_at, updated_at")
+      .eq("workspace_id", auth.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(120);
+    return jsonResponse(req, { data: data ?? [], error: null });
+  }
+  if (req.method === "POST" && action === "queue-process") {
+    const { processErpQueue } = await import("./erp-queue.server");
+    const result = await processErpQueue({ admin, workspaceId: auth.workspaceId, limit: 20 });
+    return jsonResponse(req, { data: result, error: null });
   }
   if (req.method === "GET") {
     const { data } = await admin
@@ -469,6 +515,20 @@ async function handleErp(ctx: AdvCtx): Promise<Response> {
       } else {
         failed += 1;
         lastError = r.error;
+        // Etapa 59 — falha entra na fila com backoff progressivo para reprocessamento.
+        await admin.from("cf_erp_sync_queue").insert({
+          workspace_id: auth.workspaceId,
+          connection_id: connId,
+          provider: String(conn.provider),
+          entity,
+          local_id: localId,
+          payload,
+          status: "pending",
+          attempts: 0,
+          max_attempts: 5,
+          next_attempt_at: new Date(Date.now() + 60_000).toISOString(),
+          last_error: r.error.slice(0, 400),
+        });
       }
     }
     const status = failed === 0 ? "success" : synced > 0 ? "partial" : "failed";

@@ -177,14 +177,32 @@ function mapFiscal(row: Record<string, unknown> | null): Map<string, SourceState
   return out;
 }
 
+function mapAi(row: Record<string, unknown> | null): Map<string, SourceState> {
+  const out = new Map<string, SourceState>();
+  if (!row) return out;
+  const provider = str(row["provider"]) || "openai";
+  out.set(provider, {
+    configured: Boolean(str(row["api_key_ciphertext"])),
+    enabled: row["enabled"] === true,
+    environment: "production",
+    status: str(row["api_key_ciphertext"]) ? "configured" : "unconfigured",
+    last_verified_at: (row["last_verified_at"] as string) ?? null,
+    last_verified_message: str(row["last_verified_message"]),
+    last_sync_at: (row["updated_at"] as string) ?? null,
+    last_error: "",
+  });
+  return out;
+}
+
 export async function loadSourceStates(admin: SupabaseClient, workspaceId: string): Promise<Map<string, SourceState>> {
-  const [psp, comm, erp, hub, of, fiscal] = await Promise.all([
+  const [psp, comm, erp, hub, of, fiscal, ai] = await Promise.all([
     admin.from("cf_psp_providers").select("*").eq("workspace_id", workspaceId),
     admin.from("cf_comm_providers").select("*").eq("workspace_id", workspaceId),
     admin.from("cf_erp_connections").select("*").eq("workspace_id", workspaceId),
     admin.from("cf_integration_connections").select("*").eq("workspace_id", workspaceId),
     admin.from("cf_open_finance_connections").select("*").eq("workspace_id", workspaceId),
     admin.from("cf_fiscal_settings").select("*").eq("workspace_id", workspaceId).maybeSingle(),
+    admin.from("cf_ai_provider_config").select("*").eq("workspace_id", workspaceId).maybeSingle(),
   ]);
   const merged = new Map<string, SourceState>();
   for (const m of [
@@ -194,6 +212,7 @@ export async function loadSourceStates(admin: SupabaseClient, workspaceId: strin
     mapHub((hub.data ?? []) as Array<Record<string, unknown>>),
     mapOpenFinance((of.data ?? []) as Array<Record<string, unknown>>),
     mapFiscal((fiscal.data ?? null) as Record<string, unknown> | null),
+    mapAi((ai.data ?? null) as Record<string, unknown> | null),
   ]) {
     for (const [k, v] of m) merged.set(k, v);
   }

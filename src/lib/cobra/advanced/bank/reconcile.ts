@@ -13,6 +13,12 @@ export interface MovementForMatch {
   description: string;
   document: string;
   kind: string;
+  /** Etapa 59 — identificadores para correspondência exata. */
+  end_to_end_id?: string;
+  nosso_numero?: string;
+  barcode?: string;
+  charge_reference?: string;
+  bank_reference?: string;
 }
 
 export interface ChargeForMatch {
@@ -104,10 +110,33 @@ export function scoreMatch(m: MovementForMatch, c: ChargeForMatch): { confidence
     score += 25;
     reasons.push("documento do cliente confere");
   }
+  // Etapa 59 — identificadores exatos (end-to-end PIX, nosso número, código de barras, referência).
+  const refs = [m.end_to_end_id, m.nosso_numero, m.barcode, m.charge_reference, m.bank_reference]
+    .map((v) => String(v ?? "").trim())
+    .filter((v) => v.length >= 4);
+  const codeNorm = norm(c.charge_code);
+  if (codeNorm && refs.some((r) => norm(r).includes(codeNorm) || codeNorm.includes(norm(r)))) {
+    score += 40;
+    reasons.push("identificador da cobrança confere");
+  }
   return { confidence: Math.min(100, score), reason: reasons.join(", ") || "correspondência parcial" };
 }
 
-/** Gera sugestões ordenadas por confiança, sem reutilizar a mesma cobrança duas vezes. */
+/** Classifica o tipo de correspondência: exata (identificador forte) ou provável. */
+export function matchKind(m: MovementForMatch, c: ChargeForMatch): "exact" | "probable" | "none" {
+  const { confidence } = scoreMatch(m, c);
+  if (confidence < AUTO_THRESHOLD) return "none";
+  const refs = [m.end_to_end_id, m.nosso_numero, m.barcode, m.charge_reference]
+    .map((v) => String(v ?? "").trim())
+    .filter((v) => v.length >= 4);
+  const codeNorm = norm(c.charge_code);
+  const strong = codeNorm && refs.some((r) => norm(r).includes(codeNorm) || codeNorm.includes(norm(r)));
+  return strong || confidence >= 90 ? "exact" : "probable";
+}
+
+/** Gera sugestões ordenadas por confiança, sem reutilizar a mesma cobrança duas vezes.
+ *  Etapa 59 — registros ambíguos (duas cobranças com a mesma confiança máxima) NÃO são
+ *  conciliados automaticamente: ficam para revisão manual. */
 export function suggestMatches(
   movements: MovementForMatch[],
   charges: ChargeForMatch[],
@@ -128,9 +157,60 @@ export function suggestMatches(
   const out: MatchSuggestion[] = [];
   for (const cand of candidates) {
     if (usedMovements.has(cand.movement_id) || usedCharges.has(cand.charge_id)) continue;
+    // Ambiguidade: outra cobrança livre com a mesma pontuação para a mesma movimentação.
+    const ambiguous = candidates.some(
+      (other) =>
+        other.movement_id === cand.movement_id &&
+        other.charge_id !== cand.charge_id &&
+        other.confidence === cand.confidence &&
+        !usedCharges.has(other.charge_id),
+    );
+    if (ambiguous) continue;
     usedMovements.add(cand.movement_id);
     usedCharges.add(cand.charge_id);
     out.push(cand);
+  }
+  return out;
+}
+
+export interface DivergenceSummary {
+  unmatched_payments: number;
+  duplicate_receipts: number;
+  divergent_values: number;
+  partial_payments: number;
+  refunds: number;
+  fees: number;
+  unidentified: number;
+  already_reconciled: number;
+}
+
+/** Etapa 59 — agrupa as divergências encontradas para o painel de revisão. */
+export function summarizeDivergences(
+  movements: Array<{ id: string; status: string; direction: string; kind: string; amount_cents: number }>,
+  charges: Array<{ id: string; amount_cents: number; paid_amount_cents: number; status: string }>,
+): DivergenceSummary {
+  const out: DivergenceSummary = {
+    unmatched_payments: 0,
+    duplicate_receipts: 0,
+    divergent_values: 0,
+    partial_payments: 0,
+    refunds: 0,
+    fees: 0,
+    unidentified: 0,
+    already_reconciled: 0,
+  };
+  for (const m of movements) {
+    if (m.status === "duplicate") out.duplicate_receipts += 1;
+    if (m.status === "divergent") out.divergent_values += 1;
+    if (m.status === "unidentified") out.unidentified += 1;
+    if (m.status === "auto_matched" || m.status === "manual_matched") out.already_reconciled += 1;
+    if (m.status === "pending" && m.direction === "credit") out.unmatched_payments += 1;
+    if (m.kind === "refund") out.refunds += 1;
+    if (m.kind === "fee") out.fees += 1;
+  }
+  for (const c of charges) {
+    const paid = Number(c.paid_amount_cents ?? 0);
+    if (paid > 0 && paid < Number(c.amount_cents ?? 0) && c.status !== "paid") out.partial_payments += 1;
   }
   return out;
 }

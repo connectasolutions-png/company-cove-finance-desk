@@ -29,6 +29,31 @@ export interface ParsedMovement {
   balance_after_cents: number | null;
   kind: MovementKind;
   raw: Record<string, unknown>;
+  /** Etapa 59 — identificadores extraídos do lançamento para conciliação. */
+  end_to_end_id?: string;
+  nosso_numero?: string;
+  barcode?: string;
+  charge_reference?: string;
+}
+
+/** Extrai identificadores de PIX, boleto e cobrança a partir do texto do lançamento. */
+export function extractIdentifiers(text: string): {
+  end_to_end_id: string;
+  nosso_numero: string;
+  barcode: string;
+  charge_reference: string;
+} {
+  const raw = String(text ?? "");
+  const e2e = raw.match(/E2E[:\s]*([A-Za-z0-9]{16,32})/i) ?? raw.match(/\b(E\d{8,}[A-Za-z0-9]{8,})\b/);
+  const barcode = raw.match(/\b(\d{44,48})\b/);
+  const nosso = raw.match(/NOSSO\s*N[ÚU]MERO[:\s]*([0-9A-Za-z./-]{4,25})/i);
+  const ref = raw.match(/(?:COBRANCA|COBRANÇA|REF|CHARGE)[:\s#]*([A-Za-z0-9-]{4,30})/i);
+  return {
+    end_to_end_id: e2e ? e2e[1]!.slice(0, 40) : "",
+    nosso_numero: nosso ? nosso[1]!.slice(0, 30) : "",
+    barcode: barcode ? barcode[1]!.slice(0, 48) : "",
+    charge_reference: ref ? ref[1]!.slice(0, 40) : "",
+  };
 }
 
 export interface ParseResult {
@@ -370,6 +395,7 @@ export function parseCnab(content: string): ParseResult {
       const description = line.slice(187, 217).trim() || "Movimento CNAB 240";
       const direction: "credit" | "debit" = line[151] === "D" ? "debit" : "credit";
       const balance = Number(line.slice(217, 230));
+      const ids = extractIdentifiers(`${description} ${line.slice(167, 187)}`);
       movements.push({
         external_id: line.slice(167, 175).trim(),
         date,
@@ -381,6 +407,7 @@ export function parseCnab(content: string): ParseResult {
         balance_after_cents: Number.isFinite(balance) ? balance : null,
         kind: classifyMovement(description, direction),
         raw: { layout, line: i + 1 },
+        ...ids,
       });
     } else {
       if (line[0] !== "1") continue;
@@ -392,6 +419,7 @@ export function parseCnab(content: string): ParseResult {
       }
       const description = `${line.slice(146, 152)} ${line.slice(152, 164)}`.trim() || "Movimento CNAB 400";
       const direction: "credit" | "debit" = line[0] === "1" && line[108] === "D" ? "debit" : cents < 0 ? "debit" : "credit";
+      const ids = extractIdentifiers(`${description} ${line.slice(165, 180)}`);
       movements.push({
         external_id: line.slice(165, 170).trim(),
         date,
@@ -403,6 +431,7 @@ export function parseCnab(content: string): ParseResult {
         balance_after_cents: null,
         kind: classifyMovement(description, direction),
         raw: { layout, line: i + 1 },
+        ...ids,
       });
     }
   }

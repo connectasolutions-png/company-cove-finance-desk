@@ -234,6 +234,7 @@ async function issueDocument(
   const update: Record<string, unknown> = {
     status: result.ok ? result.status : "rejected",
     error: result.error,
+    rejection_code: result.ok ? "" : String(result.body["codigo"] ?? result.body["code"] ?? "").slice(0, 40),
     updated_at: new Date().toISOString(),
     provider_document_id: String(result.body["id"] ?? result.body["idNota"] ?? result.body["nota_id"] ?? ""),
     number: String(result.body["numero"] ?? result.body["numeroNota"] ?? ""),
@@ -430,6 +431,73 @@ async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
       .eq("id", docId);
     await audit(ctx, "fiscal.cancel", docId, { reason });
     return jsonResponse(req, { data: { cancelled: true }, error: null });
+  }
+
+  if (req.method === "POST" && action === "status") {
+    // Etapa 59 — consulta real da situação do documento no provedor fiscal.
+    const docId = String(body.document_id ?? id ?? "").trim();
+    const { data: doc } = await admin
+      .from("cf_fiscal_documents")
+      .select("*")
+      .eq("id", docId)
+      .eq("workspace_id", auth.workspaceId)
+      .maybeSingle();
+    if (!doc) throw new ResponseError("Documento fiscal não encontrado.", 404);
+    const settings = await loadSettings(ctx);
+    const creds = await readCreds(settings);
+    const provider = String(doc.provider);
+    const base = providerBase(provider, String(doc.environment));
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    let url = "";
+    const ref = encodeURIComponent(String(doc.provider_document_id || doc.idempotency_key));
+    if (provider === "focus_nfe") {
+      if (!creds.token) throw new ResponseError("Token Focus NFe não configurado.", 409);
+      headers["Authorization"] = `Basic ${btoa(`${creds.token}:`)}`;
+      url = `${base}/v2/${doc.doc_type === "nfe" ? "nfe" : "nfse"}/${ref}`;
+    } else if (provider === "plugnotas") {
+      if (!creds.api_key) throw new ResponseError("API key PlugNotas não configurada.", 409);
+      headers["x-api-key"] = creds.api_key;
+      url = `${base}/nfse/${ref}`;
+    } else {
+      if (!creds.api_key || !creds.empresa_id) throw new ResponseError("Token e ID da empresa eNotas não configurados.", 409);
+      headers["Authorization"] = `Basic ${btoa(`${creds.api_key}:`)}`;
+      url = `${base}/v1/empresas/${encodeURIComponent(creds.empresa_id)}/nfse/${ref}`;
+    }
+    let ok = false;
+    let body: Record<string, unknown> = {};
+    let errText = "";
+    try {
+      const resp = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+      ok = resp.ok;
+      body = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!ok) errText = sanitizeErrorText(String(body["mensagem"] ?? body["message"] ?? `HTTP ${resp.status}`));
+    } catch (err) {
+      errText = sanitizeErrorText(err instanceof Error ? err.message : "Falha de rede");
+    }
+    const rawStatus = String(body["status"] ?? body["situacao"] ?? "").toLowerCase();
+    const mapped = !ok
+      ? String(doc.status)
+      : /autoriz|authorized|concluid|emitid/.test(rawStatus)
+        ? "authorized"
+        : /cancel/.test(rawStatus)
+          ? "cancelled"
+          : /rejeit|deneg|erro|error/.test(rawStatus)
+            ? "rejected"
+            : String(doc.status);
+    const update: Record<string, unknown> = {
+      status: mapped,
+      last_status_check_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      rejection_code: mapped === "rejected" ? String(body["codigo"] ?? body["code"] ?? "").slice(0, 40) : "",
+      error: mapped === "rejected" ? errText || String(body["mensagem"] ?? body["message"] ?? "").slice(0, 300) : "",
+    };
+    if (body["numero"] || body["numeroNota"]) update["number"] = String(body["numero"] ?? body["numeroNota"]);
+    if (body["chave_nfe"] || body["chave"]) update["access_key"] = String(body["chave_nfe"] ?? body["chave"]);
+    if (body["caminho_xml_nota_fiscal"] || body["url_xml"]) update["xml_url"] = String(body["caminho_xml_nota_fiscal"] ?? body["url_xml"]);
+    if (body["url_danfe"] || body["url_danfse"] || body["pdf"]) update["pdf_url"] = String(body["url_danfe"] ?? body["url_danfse"] ?? body["pdf"]);
+    await admin.from("cf_fiscal_documents").update(update).eq("id", docId);
+    await audit(ctx, "fiscal.status_check", docId, { provider, ok, mapped });
+    return jsonResponse(req, { data: { document_id: docId, ok, status: mapped, error: errText }, error: null });
   }
 
   if (req.method === "POST" && action === "retry") {

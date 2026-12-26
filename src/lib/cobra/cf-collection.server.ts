@@ -192,6 +192,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         bank: ["fin_reconciliation"],
         fiscal: ["fin_receipts"],
         integrations: ["int_public_api", "int_webhooks"],
+        credentials: ["int_public_api", "int_webhooks"],
+        "payment-homologation": ["int_mercadopago"],
         bi: ["fin_dashboard"],
       };
       const requiredFeatures = SUB_FEATURES[sub];
@@ -319,6 +321,16 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (sub === "homologation") {
         const { handleHomologation } = await import("./advanced/integrations/homologation.server");
         return await handleHomologation(advCtx);
+      }
+      // Etapa 59 — Central de Credenciais e Integrações (configuração, teste real e histórico).
+      if (sub === "credentials") {
+        const { handleCredentials } = await import("./advanced/integrations/credentials.server");
+        return await handleCredentials(advCtx);
+      }
+      // Etapa 59 — Homologação técnica dos meios de pagamento (matriz recurso × provedor).
+      if (sub === "payment-homologation") {
+        const { handlePaymentHomologation } = await import("./advanced/payments/homologation.server");
+        return await handlePaymentHomologation(advCtx);
       }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }

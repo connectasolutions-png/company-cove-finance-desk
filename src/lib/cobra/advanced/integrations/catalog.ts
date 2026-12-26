@@ -11,7 +11,8 @@ export type IntegrationCategory =
   | "comunicacao"
   | "automacao"
   | "produtividade"
-  | "crm";
+  | "crm"
+  | "ia";
 
 export type IntegrationStatus =
   | "not_configured"
@@ -44,6 +45,7 @@ export const CATEGORY_LABEL: Record<IntegrationCategory, string> = {
   automacao: "Automação",
   produtividade: "Produtividade",
   crm: "CRM",
+  ia: "Inteligência artificial",
 };
 
 export interface IntegrationSpec {
@@ -51,7 +53,7 @@ export interface IntegrationSpec {
   label: string;
   category: IntegrationCategory;
   /** Onde a configuração é feita (tabela/aba do sistema). */
-  source: "psp" | "comm" | "fiscal" | "erp" | "open_finance" | "hub";
+  source: "psp" | "comm" | "fiscal" | "erp" | "open_finance" | "hub" | "ai";
   /** Chave do provedor na tabela de origem (quando diferente de key). */
   providerKey?: string;
   requiredCredentials: string[];
@@ -98,6 +100,10 @@ export const INTEGRATION_SPECS: IntegrationSpec[] = [
   { key: "rd_station", label: "RD Station", category: "crm", source: "hub", requiredCredentials: ["api_token"], externalRequirement: "Token da API RD Station.", limitations: "Sincronização de leads e clientes.", docsUrl: "https://developers.rdstation.com/" },
   { key: "pipedrive", label: "Pipedrive", category: "crm", source: "hub", requiredCredentials: ["api_token"], externalRequirement: "API token Pipedrive.", limitations: "Sincronização de leads e clientes.", docsUrl: "https://developers.pipedrive.com/" },
   { key: "hubspot", label: "HubSpot", category: "crm", source: "hub", requiredCredentials: ["access_token"], externalRequirement: "Access token de Private App HubSpot.", limitations: "Escopos de contatos e negócios necessários.", docsUrl: "https://developers.hubspot.com/" },
+  // Inteligência artificial
+  { key: "openai", label: "OpenAI", category: "ia", source: "ai", requiredCredentials: ["api_key"], externalRequirement: "API Key da OpenAI com créditos ativos.", limitations: "Consumo depende do limite mensal configurado na empresa.", docsUrl: "https://platform.openai.com/docs" },
+  { key: "gemini", label: "Google Gemini", category: "ia", source: "ai", requiredCredentials: ["api_key"], externalRequirement: "API Key do Google AI Studio.", limitations: "Cotas por minuto conforme o plano do Google.", docsUrl: "https://ai.google.dev/gemini-api/docs" },
+  { key: "anthropic", label: "Anthropic Claude", category: "ia", source: "ai", requiredCredentials: ["api_key"], externalRequirement: "API Key da Anthropic.", limitations: "Consumo conforme créditos da conta.", docsUrl: "https://docs.anthropic.com/" },
 ];
 
 export function specByKey(key: string): IntegrationSpec | null {

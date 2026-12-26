@@ -16,6 +16,8 @@ import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
 import { IntegrationsHubPanel } from "@/components/integrations/IntegrationsHubPanel";
 import { OpenFinanceErpPanel } from "@/components/integrations/OpenFinanceErpPanel";
 import { IntegrationStatusPanel } from "@/components/integrations/IntegrationStatusPanel";
+import { CredentialsCenterPanel } from "@/components/integrations/CredentialsCenterPanel";
+import { PaymentHomologationPanel } from "@/components/integrations/PaymentHomologationPanel";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import type { EvolutionConfig, EvolutionInstance, MercadoPagoConfig, Workspace } from "../types";
@@ -932,6 +934,12 @@ const IntegrationsPage: React.FC = () => {
               </div>
             </form>
           </section>
+
+          {/* Etapa 59 — Central de Credenciais: configuração, teste real e histórico por integração. */}
+          <CredentialsCenterPanel />
+
+          {/* Etapa 59 — Homologação técnica dos meios de pagamento (matriz recurso × provedor). */}
+          <PaymentHomologationPanel />
 
           {/* Fase 58 — Painel consolidado de status e homologação das integrações. */}
           <IntegrationStatusPanel />

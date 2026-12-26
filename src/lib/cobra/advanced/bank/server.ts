@@ -7,7 +7,29 @@ import {
   parseStatement,
   type ParsedMovement,
 } from "./parsers";
-import { detectDuplicates, suggestMatches, type ChargeForMatch, type MovementForMatch } from "./reconcile";
+import { detectDuplicates, suggestMatches, summarizeDivergences, type ChargeForMatch, type MovementForMatch } from "./reconcile";
+import { sha256Hex } from "../../crypto.server";
+
+async function logHistory(
+  ctx: AdvCtx,
+  movementId: string,
+  chargeId: string | null,
+  action: string,
+  previousStatus: string,
+  newStatus: string,
+  reason: string,
+) {
+  await ctx.admin.from("cf_bank_reconciliation_history").insert({
+    workspace_id: ctx.auth.workspaceId,
+    movement_id: movementId,
+    charge_id: chargeId,
+    action,
+    previous_status: previousStatus,
+    new_status: newStatus,
+    reason: reason.slice(0, 400),
+    actor_user_id: ctx.auth.userId,
+  });
+}
 
 /**
  * Fase 55 — Conciliação bancária: contas, importação (CSV/OFX/CNAB), movimentações,
@@ -117,6 +139,34 @@ async function importStatement(ctx: AdvCtx): Promise<Response> {
       422,
     );
   }
+  // Etapa 59 — idempotência por arquivo: o mesmo conteúdo não é importado duas vezes na conta.
+  const fileHash = await sha256Hex(`${accountId}:${content}`);
+  const { data: prior } = await admin
+    .from("cf_bank_statements")
+    .select("id, imported_rows, duplicate_rows, created_at")
+    .eq("workspace_id", auth.workspaceId)
+    .eq("bank_account_id", accountId)
+    .eq("file_hash", fileHash)
+    .maybeSingle();
+  if (prior) {
+    return jsonResponse(ctx.req, {
+      data: {
+        statement_id: prior.id,
+        format: parsed.format,
+        layout: parsed.layout ?? null,
+        bank_code: parsed.bank_code ?? "",
+        bank_name: parsed.bank_name ?? "",
+        purpose: parsed.purpose ?? "extrato",
+        total: parsed.movements.length,
+        imported: 0,
+        duplicates: parsed.movements.length,
+        errors: [],
+        line_errors: [],
+        already_imported: true,
+      },
+      error: null,
+    });
+  }
   const dates = parsed.movements.map((m) => m.date).sort();
   const { data: statement, error: stErr } = await admin
     .from("cf_bank_statements")
@@ -135,6 +185,7 @@ async function importStatement(ctx: AdvCtx): Promise<Response> {
       file_purpose: parsed.purpose ?? "extrato",
       layout: parsed.layout ?? "",
       line_errors: (parsed.line_errors ?? []).slice(0, 200),
+      file_hash: fileHash,
       created_by: auth.userId,
     })
     .select("id")
@@ -157,6 +208,10 @@ async function importStatement(ctx: AdvCtx): Promise<Response> {
     balance_after_cents: m.balance_after_cents,
     status: "pending",
     raw: m.raw,
+    end_to_end_id: m.end_to_end_id ?? "",
+    nosso_numero: m.nosso_numero ?? "",
+    barcode: m.barcode ?? "",
+    charge_reference: m.charge_reference ?? "",
   }));
   let imported = 0;
   let duplicates = 0;
@@ -210,7 +265,7 @@ async function autoReconcile(ctx: AdvCtx): Promise<Response> {
   const accountId = String(body.bank_account_id ?? "").trim();
   let mq = admin
     .from("cf_bank_movements")
-    .select("id, movement_date, amount_cents, direction, description, document, kind")
+    .select("id, movement_date, amount_cents, direction, description, document, kind, end_to_end_id, nosso_numero, barcode, charge_reference, bank_reference")
     .eq("workspace_id", auth.workspaceId)
     .eq("status", "pending")
     .limit(2000);
@@ -246,6 +301,11 @@ async function autoReconcile(ctx: AdvCtx): Promise<Response> {
     description: String(m["description"] ?? ""),
     document: String(m["document"] ?? ""),
     kind: String(m["kind"] ?? "other"),
+    end_to_end_id: String(m["end_to_end_id"] ?? ""),
+    nosso_numero: String(m["nosso_numero"] ?? ""),
+    barcode: String(m["barcode"] ?? ""),
+    charge_reference: String(m["charge_reference"] ?? ""),
+    bank_reference: String(m["bank_reference"] ?? ""),
   }));
   const suggestions = suggestMatches(movementRows, chargeRows);
   const dupes = detectDuplicates(movementRows);
@@ -264,7 +324,10 @@ async function autoReconcile(ctx: AdvCtx): Promise<Response> {
       .eq("workspace_id", auth.workspaceId)
       .eq("status", "pending")
       .select("id");
-    if (updated && updated.length > 0) linked += 1;
+    if (updated && updated.length > 0) {
+      linked += 1;
+      await logHistory(ctx, s.movement_id, s.charge_id, "auto_match", "pending", "auto_matched", s.reason);
+    }
   }
   if (dupes.length > 0) {
     await admin
@@ -348,6 +411,7 @@ async function manualMatch(ctx: AdvCtx): Promise<Response> {
     .eq("id", movementId)
     .eq("workspace_id", auth.workspaceId);
   if (error) throw new ResponseError("Erro ao conciliar manualmente.", 500);
+  await logHistory(ctx, movementId, chargeId, "manual_match", String(movement.status ?? "pending"), status, justification);
   await audit(ctx, "bank.reconcile.manual", "cf_bank_movements", movementId, {
     charge_id: chargeId,
     charge_code: charge.charge_code,
@@ -490,8 +554,53 @@ async function handleBankInner(ctx: AdvCtx): Promise<Response> {
       .select("id")
       .maybeSingle();
     if (error || !data) throw new ResponseError("Movimentação não encontrada.", 404);
+    await logHistory(ctx, movementId, null, "unmatch", "matched", "pending", "Vínculo removido manualmente");
     await audit(ctx, "bank.reconcile.unmatch", "cf_bank_movements", movementId, {});
     return jsonResponse(req, { data: { unlinked: true }, error: null });
+  }
+
+  if (isRead && action === "history") {
+    const movementId = url.searchParams.get("movement_id") ?? "";
+    let hq = admin
+      .from("cf_bank_reconciliation_history")
+      .select("id, movement_id, charge_id, action, previous_status, new_status, reason, created_at")
+      .eq("workspace_id", auth.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (movementId) hq = hq.eq("movement_id", movementId);
+    const { data } = await hq;
+    return jsonResponse(req, { data: data ?? [], error: null });
+  }
+
+  if (isRead && action === "divergences") {
+    const [{ data: mv }, { data: ch }] = await Promise.all([
+      admin
+        .from("cf_bank_movements")
+        .select("id, status, direction, kind, amount_cents, description, movement_date, match_reason")
+        .eq("workspace_id", auth.workspaceId)
+        .in("status", ["pending", "divergent", "duplicate", "unidentified"])
+        .limit(2000),
+      admin
+        .from("cf_charges")
+        .select("id, amount_cents, paid_amount_cents, status")
+        .eq("workspace_id", auth.workspaceId)
+        .in("status", ["pending", "overdue"])
+        .limit(2000),
+    ]);
+    const movements = ((mv ?? []) as Array<Record<string, unknown>>).map((m) => ({
+      id: String(m["id"]),
+      status: String(m["status"] ?? ""),
+      direction: String(m["direction"] ?? ""),
+      kind: String(m["kind"] ?? ""),
+      amount_cents: toInt(m["amount_cents"]),
+    }));
+    const charges = ((ch ?? []) as Array<Record<string, unknown>>).map((c) => ({
+      id: String(c["id"]),
+      amount_cents: toInt(c["amount_cents"]),
+      paid_amount_cents: toInt(c["paid_amount_cents"]),
+      status: String(c["status"] ?? ""),
+    }));
+    return jsonResponse(req, { data: { summary: summarizeDivergences(movements, charges), movements: mv ?? [] }, error: null });
   }
 
   if (req.method === "POST" && action === "ignore") {
@@ -504,6 +613,7 @@ async function handleBankInner(ctx: AdvCtx): Promise<Response> {
       .select("id")
       .maybeSingle();
     if (error || !data) throw new ResponseError("Movimentação não encontrada.", 404);
+    await logHistory(ctx, movementId, null, "ignore", "pending", "ignored", String(body.notes ?? ""));
     await audit(ctx, "bank.movement.ignore", "cf_bank_movements", movementId, {});
     return jsonResponse(req, { data: { ignored: true }, error: null });
   }

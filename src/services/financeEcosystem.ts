@@ -226,6 +226,66 @@ export interface HomologationPayload {
   };
 }
 
+export interface CredentialFieldDef {
+  key: string;
+  label: string;
+  secret?: boolean;
+  placeholder?: string;
+}
+
+export interface CredentialRow {
+  key: string;
+  label: string;
+  category: string;
+  category_label: string;
+  source: string;
+  status: string;
+  status_label: string;
+  configured: boolean;
+  enabled: boolean;
+  environment: string;
+  last4: Record<string, string>;
+  config: Record<string, unknown>;
+  oauth_authorize_url: string;
+  oauth_callback_url: string;
+  company_identifier: string;
+  last_test_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_message: string;
+  last_test_code: string;
+  last_sync_at: string | null;
+  last_error: string;
+  missing_credentials: string[];
+  external_requirement: string;
+  limitations: string;
+  docs_url: string;
+  credential_fields: CredentialFieldDef[];
+  config_fields: CredentialFieldDef[];
+  environment_options: string[];
+  oauth_authorize_hint: string;
+  oauth_callback_hint: string;
+  notes: string;
+}
+
+export interface PaymentHomologationRow {
+  provider: string;
+  provider_label: string;
+  resource: string;
+  resource_label: string;
+  implemented: boolean;
+  connection_status: string;
+  homologation_status: string;
+  last_test_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_message: string;
+  pending_external: string;
+}
+
+export interface PaymentHomologationPayload {
+  rows: PaymentHomologationRow[];
+  summary: { total: number; implemented: number; homologated: number; pending: number; not_implemented: number };
+}
+
 export interface OpenFinanceConnection {
   id: string;
   provider: string;
@@ -340,10 +400,16 @@ export const financeEcosystemApi = {
         duplicates: number;
         errors: string[];
         line_errors?: Array<{ line: number; message: string }>;
+        already_imported?: boolean;
       }>(
         "bank",
         { method: "POST", query: { action: "import" }, body: payload },
       ),
+    history: (movement_id?: string) =>
+      call<Array<{ id: string; movement_id: string; charge_id: string | null; action: string; previous_status: string; new_status: string; reason: string; created_at: string }>>("bank", {
+        query: { action: "history", movement_id },
+      }),
+    divergences: () => call<Array<Record<string, unknown>>>("bank", { query: { action: "divergences" } }),
     autoReconcile: (bank_account_id?: string) =>
       call<{ linked: number; suggestions: number; duplicates: number; unidentified: number; remaining_pending: number }>("bank", {
         method: "POST",
@@ -451,6 +517,41 @@ export const financeEcosystemApi = {
         method: "POST",
         query: { action: "homologate-test" },
         body: { provider },
+      }),
+  },
+  credentials: {
+    list: () => call<{ rows: CredentialRow[]; categories: Record<string, string> }>("credentials"),
+    save: (payload: {
+      provider: string;
+      credentials?: Record<string, string>;
+      config?: Record<string, unknown>;
+      clear_fields?: string[];
+      environment?: string;
+      is_enabled?: boolean;
+      oauth_authorize_url?: string;
+      oauth_callback_url?: string;
+      company_identifier?: string;
+    }) => call<{ provider: string; saved: boolean; fields_changed: string[]; last4: Record<string, string> }>("credentials", { method: "PUT", body: payload }),
+    clear: (provider: string) =>
+      call<{ provider: string; cleared: boolean }>("credentials", { method: "POST", query: { action: "clear" }, body: { provider } }),
+    test: (provider: string) =>
+      call<{ provider: string; ok: boolean; status: string; status_label: string; message: string; code: string; tested_at: string }>("credentials", {
+        method: "POST",
+        query: { action: "test" },
+        body: { provider },
+      }),
+    events: () =>
+      call<Array<{ id: string; provider: string; action: string; fields_changed: string[]; environment: string; ok: boolean | null; message: string; created_at: string }>>("credentials", {
+        query: { action: "events" },
+      }),
+  },
+  paymentHomologation: {
+    status: () => call<PaymentHomologationPayload>("payment-homologation"),
+    run: (provider: string, resource: string) =>
+      call<{ provider: string; resource: string; ok: boolean; status: string; message: string; code: string; executed_at: string }>("payment-homologation", {
+        method: "POST",
+        query: { action: "run" },
+        body: { provider, resource },
       }),
   },
   bi: {

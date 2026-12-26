@@ -79,6 +79,10 @@ async function handle({ request }: { request: Request }) {
         const webhookRetry = await retryDueWebhookDeliveries({ admin, workspaceId }).catch((err) => ({
           error: err instanceof Error ? err.message : "erro",
         }));
+        // Etapa 59 — fila de sincronização ERP com backoff progressivo.
+        const erpQueue = await import("@/lib/cobra/advanced/integrations/erp-queue.server")
+          .then((m) => m.processErpQueue({ admin, workspaceId, limit: 20 }))
+          .catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
         // Fase 52 — conciliação automática PIX independente do webhook (backoff + claim atômico).
         const { runPixReconciliation } = await import("@/lib/cobra/advanced/pix-robustez.server");
         const pixReconciliation = await runPixReconciliation({
@@ -104,7 +108,7 @@ async function handle({ request }: { request: Request }) {
               workspaceId,
               origin,
               force: true,
-              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation, smart_dunning: smartDunning },
+              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation, smart_dunning: smartDunning, erp_queue: erpQueue },
             }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }))),
           };
         } else {
@@ -125,6 +129,7 @@ async function handle({ request }: { request: Request }) {
               webhook_retry: webhookRetry,
               pix_reconciliation: pixReconciliation,
               smart_dunning: smartDunning,
+              erp_queue: erpQueue,
             },
           });
         }
@@ -157,6 +162,7 @@ async function handle({ request }: { request: Request }) {
           webhook_retry: webhookRetry,
           pix_reconciliation: pixReconciliation,
           smart_dunning: smartDunning,
+          erp_queue: erpQueue,
           duration_ms: durationMs,
         });
       } finally {

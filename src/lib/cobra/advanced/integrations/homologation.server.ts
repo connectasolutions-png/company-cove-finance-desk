@@ -41,7 +41,7 @@ async function safeFetch(url: string, init: RequestInit, timeoutMs = 12_000): Pr
 }
 
 /** Executa um teste real de leitura no provedor usando as credenciais já salvas. */
-async function runProviderTest(ctx: AdvCtx, provider: string): Promise<{ ok: boolean; message: string; code: string; evidence: Record<string, unknown> }> {
+export async function runProviderTest(ctx: AdvCtx, provider: string): Promise<{ ok: boolean; message: string; code: string; evidence: Record<string, unknown> }> {
   const { admin, auth } = ctx;
   const spec = specByKey(provider);
   if (!spec) throw new IntegrationError("CF-INT-404", "Integração não reconhecida no catálogo.");
@@ -146,6 +146,33 @@ async function runProviderTest(ctx: AdvCtx, provider: string): Promise<{ ok: boo
       return { ok: false, message: "Aguardando consentimento do titular no banco.", code: "CF-INT-409", evidence: { source: "open_finance", status } };
     }
     return { ok: status === "connected", message: status === "connected" ? "Conexão Open Finance ativa." : `Conexão em estado ${status}.`, code: status === "connected" ? "" : "CF-INT-409", evidence: { source: "open_finance", status } };
+  }
+  if (spec.source === "ai") {
+    const { data: cfg } = await admin.from("cf_ai_provider_config").select("*").eq("workspace_id", auth.workspaceId).maybeSingle();
+    if (!cfg || !String(cfg["api_key_ciphertext"] ?? "")) {
+      return { ok: false, message: "API Key de IA não configurada.", code: "CF-INT-409", evidence: {} };
+    }
+    if (String(cfg["provider"] ?? "") !== provider) {
+      return { ok: false, message: `Provedor de IA ativo é ${String(cfg["provider"] ?? "")}.`, code: "CF-INT-409", evidence: {} };
+    }
+    const { resolveApiKeyForWorkspace } = await import("../intelligence/provider.server");
+    const key = await resolveApiKeyForWorkspace(admin, auth.workspaceId);
+    if (!key) return { ok: false, message: "Não foi possível ler a API Key de IA.", code: "CF-INT-409", evidence: {} };
+    let url = "";
+    let init: RequestInit = {};
+    if (provider === "openai") {
+      url = "https://api.openai.com/v1/models";
+      init = { headers: { Authorization: `Bearer ${key}` } };
+    } else if (provider === "gemini") {
+      url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`;
+    } else {
+      url = "https://api.anthropic.com/v1/models";
+      init = { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } };
+    }
+    const r = await safeFetch(url, init);
+    if (r.ok) return { ok: true, message: `${spec.label} aceitou a API Key.`, code: "", evidence: { source: "ai", http: r.status } };
+    const pe = providerError(r.status || null, r.error, spec.label);
+    return { ok: false, message: pe.message, code: pe.code, evidence: { source: "ai", http: r.status } };
   }
   // hub (n8n, Make, Zapier, CRM, Slack, Telegram, Calendar, Sheets)
   const { data: conn } = await admin.from("cf_integration_connections").select("*").eq("workspace_id", auth.workspaceId).eq("provider", provider).maybeSingle();
