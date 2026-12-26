@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Lightbulb, PiggyBank, RefreshCw, Save, Sparkles, Target } from "lucide-react";
+import { Check, Copy, ExternalLink, Lightbulb, PiggyBank, RefreshCw, Save, Sparkles, Target } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import {
   advancedApi,
@@ -52,6 +52,7 @@ export const BudgetRulePanel: React.FC = () => {
   const [savings, setSavings] = useState("20");
   const [incomeTarget, setIncomeTarget] = useState("");
   const [overrides, setOverrides] = useState<Record<string, BudgetRuleBucketKey>>({});
+  const [copied, setCopied] = useState(false);
 
   const applyPayload = useCallback((payload: PlanningBudgetRulePayload) => {
     setData(payload);
@@ -139,6 +140,41 @@ export const BudgetRulePanel: React.FC = () => {
 
   function setOverride(category: string, bucket: BudgetRuleBucketKey) {
     setOverrides((prev) => ({ ...prev, [category]: bucket }));
+  }
+
+  function openHelpAgent() {
+    if (typeof window === "undefined") return;
+    const worst = data?.buckets
+      .filter((b) => b.status === "over" || b.status === "below")
+      .sort((a, b) => Math.abs(b.diff_cents) - Math.abs(a.diff_cents))[0];
+    const question = worst
+      ? `Na regra 50/30/20 de ${data?.month_label ?? "este mês"}, a faixa "${worst.label}" está em ${worst.actual_pct}% (meta ${worst.target_pct}%). Como posso economizar e ajustar essa faixa?`
+      : `Como usar a regra 50/30/20 para economizar em ${data?.month_label ?? "este mês"}?`;
+    window.dispatchEvent(new CustomEvent("cf:open-help-agent", { detail: { question } }));
+  }
+
+  async function copySummary() {
+    if (!data || typeof navigator === "undefined" || !navigator.clipboard) return;
+    const lines = [
+      `Regra 50/30/20 — ${data.month_label}`,
+      `Base de cálculo: ${formatCurrencyBRL(data.base_cents)}`,
+      `Despesas do mês: ${formatCurrencyBRL(data.expense_cents)}`,
+      `Sobra do mês: ${formatCurrencyBRL(data.leftover_cents)}`,
+      `Aderência: ${data.score}% (${data.score_label})`,
+      ...data.buckets.map(
+        (b) => `${b.label}: ${formatCurrencyBRL(b.actual_cents)} (${b.actual_pct}%) — meta ${b.target_pct}% / ${formatCurrencyBRL(b.target_cents)}`,
+      ),
+      "",
+      "Dicas para economizar:",
+      ...data.tips.map((t, i) => `${i + 1}. ${t}`),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      notify("Não foi possível copiar o resumo neste navegador.", "warn");
+    }
   }
 
   return (
@@ -316,15 +352,31 @@ export const BudgetRulePanel: React.FC = () => {
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== "undefined") window.dispatchEvent(new Event("cf:open-help-agent"));
-              }}
-              className="cf-btn-secondary px-3 py-1.5 inline-flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> Perguntar ao agente de ajuda
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={openHelpAgent}
+                className="cf-btn-secondary px-3 py-1.5 inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Perguntar ao agente de ajuda
+              </button>
+              <button
+                type="button"
+                onClick={() => void copySummary()}
+                className="cf-btn-secondary px-3 py-1.5 inline-flex items-center gap-1.5"
+              >
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? "Resumo copiado" : "Copiar resumo"}
+              </button>
+              <a
+                href="/guia.html#regra-50-30-20"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="cf-btn-secondary px-3 py-1.5 inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Ver no Guia de Uso
+              </a>
+            </div>
           </section>
 
           <section className="cf-card p-4 space-y-3">

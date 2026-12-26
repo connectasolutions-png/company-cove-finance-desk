@@ -58,6 +58,8 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
             <ul className="space-y-2 text-sm">
               <li><a href="#visao-geral" className="hover:underline">Visão geral</a></li>
               <li><a href="#funcionalidades" className="hover:underline">Funcionalidades</a></li>
+              <li><a href="#ia" className="hover:underline">IA no sistema</a></li>
+              <li><a href="#regra-50-30-20" className="hover:underline">Regra 50/30/20</a></li>
               <li><a href="#planos" className="hover:underline">Planos</a></li>
               <li><a href="#parceiros" className="hover:underline">Para parceiros</a></li>
               <li><a href="#perguntas" className="hover:underline">Perguntas frequentes</a></li>

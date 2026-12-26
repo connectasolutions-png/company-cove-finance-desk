@@ -121,6 +121,14 @@ export const LandingBudgetRule: React.FC<{ onSignup: () => void }> = ({ onSignup
               <button type="button" onClick={onSignup} className="cf-btn-primary px-5 py-3 text-sm inline-flex items-center gap-2">
                 Calcular com meus dados <ArrowRight className="size-4" />
               </button>
+              <a
+                href="/guia.html#regra-50-30-20"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="cf-landing-dark-btn px-5 py-3 text-sm"
+              >
+                Ver no Guia de Uso
+              </a>
             </div>
           </div>
           <div className="lg:col-span-7 grid sm:grid-cols-2 gap-2.5">

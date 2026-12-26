@@ -25,6 +25,7 @@ const NAV_LINKS = [
   { href: "#solucao", label: "A solução" },
   { href: "#como-funciona", label: "Como funciona" },
   { href: "#ia", label: "IA no sistema" },
+  { href: "#regra-50-30-20", label: "Regra 50/30/20" },
   { href: "#planos", label: "Planos" },
   { href: "#perguntas", label: "Dúvidas" },
 ];

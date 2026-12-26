@@ -17,6 +17,7 @@ const SECTION_LINKS = [
   { href: "#visao-geral", label: "Visão geral" },
   { href: "#funcionalidades", label: "Funcionalidades" },
   { href: "#ia", label: "IA no sistema" },
+  { href: "#regra-50-30-20", label: "Regra 50/30/20" },
   { href: "#planos", label: "Planos" },
   { href: "#parceiros", label: "Para parceiros" },
   { href: "#contato", label: "Contato" },

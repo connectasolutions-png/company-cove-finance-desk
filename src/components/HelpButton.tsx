@@ -1,6 +1,6 @@
 import React from "react";
 import { useLocation } from "@/lib/router-compat";
-import { HelpCircle } from "lucide-react";
+import { Bot, HelpCircle } from "lucide-react";
 
 /**
  * Etapa 73 — Central de ajuda contextual.
@@ -12,6 +12,7 @@ const SECTION_BY_PATH: Array<{ prefix: string; anchor: string; label: string }> 
   { prefix: "/financeiro", anchor: "clientes-financeiro", label: "Clientes e financeiro" },
   { prefix: "/despesas", anchor: "clientes-financeiro", label: "Clientes e financeiro" },
   { prefix: "/conciliacao", anchor: "clientes-financeiro", label: "Clientes e financeiro" },
+  { prefix: "/planejamento", anchor: "regra-50-30-20", label: "Regra 50/30/20 e planejamento" },
   { prefix: "/crm", anchor: "crm-agenda", label: "CRM e agenda" },
   { prefix: "/agenda", anchor: "crm-agenda", label: "CRM e agenda" },
   { prefix: "/automacao", anchor: "automacao-ia", label: "Automação e IA" },
@@ -36,21 +37,42 @@ export const HelpButton: React.FC = () => {
   const { pathname } = useLocation();
   const { anchor, label } = resolveAnchor(pathname);
 
+  const openAgent = () => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new Event("cf:open-help-agent"));
+  };
+
   return (
-    <a
-      href={`/guia.html#${anchor}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Abrir ajuda: ${label}`}
-      title={`Ajuda: ${label}`}
-      className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-      style={{
-        backgroundColor: "var(--card)",
-        boxShadow: "inset 0 0 0 1px var(--line-2)",
-        color: "var(--ink-2)",
-      }}
-    >
-      <HelpCircle className="w-4 h-4" />
-    </a>
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={openAgent}
+        aria-label="Abrir agente de ajuda com IA"
+        title="Agente de ajuda com IA"
+        className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+        style={{
+          backgroundColor: "var(--card)",
+          boxShadow: "inset 0 0 0 1px var(--line-2)",
+          color: "var(--accent)",
+        }}
+      >
+        <Bot className="w-4 h-4" />
+      </button>
+      <a
+        href={`/guia.html#${anchor}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Abrir ajuda: ${label}`}
+        title={`Ajuda: ${label}`}
+        className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+        style={{
+          backgroundColor: "var(--card)",
+          boxShadow: "inset 0 0 0 1px var(--line-2)",
+          color: "var(--ink-2)",
+        }}
+      >
+        <HelpCircle className="w-4 h-4" />
+      </a>
+    </div>
   );
 };
