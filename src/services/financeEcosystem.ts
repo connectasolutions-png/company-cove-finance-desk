@@ -186,6 +186,46 @@ export interface IntegrationMonitor {
   last_execution_at: string | null;
 }
 
+export interface HomologationRow {
+  key: string;
+  label: string;
+  category: string;
+  category_label: string;
+  source: string;
+  status: string;
+  status_label: string;
+  technical_connected: boolean;
+  functional_homologated: boolean;
+  configured: boolean;
+  enabled: boolean;
+  environment: string;
+  last_verified_at: string | null;
+  last_verified_message: string;
+  last_sync_at: string | null;
+  last_error: string;
+  last_test_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_message: string;
+  last_test_code: string;
+  missing_credentials: string[];
+  external_requirement: string;
+  limitations: string;
+  docs_url: string;
+  evidence: Record<string, unknown>;
+}
+
+export interface HomologationPayload {
+  rows: HomologationRow[];
+  summary: {
+    total: number;
+    homologated: number;
+    connected: number;
+    pending_homologation: number;
+    not_configured: number;
+    errors: number;
+  };
+}
+
 export interface OpenFinanceConnection {
   id: string;
   provider: string;
@@ -288,7 +328,19 @@ export const financeEcosystemApi = {
     updateAccount: (id: string, payload: Record<string, unknown>) =>
       call<BankAccount>("bank", { method: "PATCH", query: { id }, body: payload }),
     importStatement: (payload: { bank_account_id: string; content: string; format?: string; file_name?: string }) =>
-      call<{ statement_id: string; format: string; layout: string | null; total: number; imported: number; duplicates: number; errors: string[] }>(
+      call<{
+        statement_id: string;
+        format: string;
+        layout: string | null;
+        bank_code?: string;
+        bank_name?: string;
+        purpose?: string;
+        total: number;
+        imported: number;
+        duplicates: number;
+        errors: string[];
+        line_errors?: Array<{ line: number; message: string }>;
+      }>(
         "bank",
         { method: "POST", query: { action: "import" }, body: payload },
       ),
@@ -391,6 +443,15 @@ export const financeEcosystemApi = {
         body: { connection_id, entity },
       }),
     erpLogs: () => call<Array<Record<string, unknown>>>("integrations", { query: { section: "erp", action: "logs" } }),
+  },
+  homologation: {
+    status: () => call<HomologationPayload>("homologation"),
+    test: (provider: string) =>
+      call<{ provider: string; ok: boolean; status: string; message: string; code: string; tested_at: string }>("homologation", {
+        method: "POST",
+        query: { action: "homologate-test" },
+        body: { provider },
+      }),
   },
   bi: {
     get: (from?: string, to?: string) => call<BiPayload>("bi", { query: { from, to } }),

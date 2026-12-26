@@ -15,6 +15,7 @@ import {
 import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
 import { IntegrationsHubPanel } from "@/components/integrations/IntegrationsHubPanel";
 import { OpenFinanceErpPanel } from "@/components/integrations/OpenFinanceErpPanel";
+import { IntegrationStatusPanel } from "@/components/integrations/IntegrationStatusPanel";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import type { EvolutionConfig, EvolutionInstance, MercadoPagoConfig, Workspace } from "../types";
@@ -931,6 +932,9 @@ const IntegrationsPage: React.FC = () => {
               </div>
             </form>
           </section>
+
+          {/* Fase 58 — Painel consolidado de status e homologação das integrações. */}
+          <IntegrationStatusPanel />
 
           {/* Fase 56 — Central de Integrações: n8n, Make, Zapier, CRM, Slack, Telegram, Calendar, Sheets. */}
           <IntegrationsHubPanel />

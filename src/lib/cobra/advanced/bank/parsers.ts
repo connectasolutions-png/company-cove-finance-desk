@@ -4,6 +4,8 @@
  * Nenhum parser inventa dados: campos ausentes ficam vazios e a linha é sinalizada.
  */
 
+import { detectBankFromLines, detectPurpose, splitCnabLines, validateCnabLines } from "./cnab";
+
 export type MovementKind =
   | "pix"
   | "ted"
@@ -34,6 +36,12 @@ export interface ParseResult {
   movements: ParsedMovement[];
   errors: string[];
   layout?: string;
+  /** Fase 58 — banco identificado pelo código (CNAB) e finalidade do arquivo. */
+  bank_code?: string;
+  bank_name?: string;
+  purpose?: "extrato" | "cobranca" | "pagamento" | "desconhecido";
+  /** Fase 58 — erros estruturados por linha para o relatório de importação. */
+  line_errors?: Array<{ line: number; message: string }>;
 }
 
 function normalizeText(value: string): string {
@@ -322,14 +330,31 @@ export function parseOfx(content: string): ParseResult {
  */
 export function parseCnab(content: string): ParseResult {
   const errors: string[] = [];
+  const lineErrors: Array<{ line: number; message: string }> = [];
   const movements: ParsedMovement[] = [];
-  const lines = content
-    .replace(/\r/g, "")
-    .split("\n")
-    .filter((l) => l.trim().length >= 240);
+  const { lines, is240 } = splitCnabLines(content);
   if (lines.length === 0) return { format: "cnab", movements: [], errors: ["Nenhuma linha CNAB 240/400 válida encontrada."] };
-  const is240 = lines[0].length >= 240 && lines[0].length < 400;
   const layout = is240 ? "cnab240" : "cnab400";
+  const bank = detectBankFromLines(lines);
+  const purpose = detectPurpose(lines, is240);
+  for (const ve of validateCnabLines(lines, is240)) {
+    lineErrors.push(ve);
+    errors.push(`Linha ${ve.line}: ${ve.message}`);
+  }
+  if (purpose === "cobranca" || purpose === "pagamento") {
+    return {
+      format: "cnab",
+      movements: [],
+      errors: [
+        `Arquivo CNAB identificado como ${purpose === "cobranca" ? "cobrança (títulos)" : "pagamento"}${bank.name ? ` — ${bank.name}` : ""}. Este importador aceita apenas arquivos de extrato; use o layout de extrato do banco.`,
+      ],
+      layout,
+      bank_code: bank.code,
+      bank_name: bank.name,
+      purpose,
+      line_errors: lineErrors,
+    };
+  }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].padEnd(is240 ? 240 : 400, " ");
     if (is240) {
@@ -381,7 +406,16 @@ export function parseCnab(content: string): ParseResult {
       });
     }
   }
-  return { format: "cnab", movements, errors, layout };
+  return {
+    format: "cnab",
+    movements,
+    errors,
+    layout,
+    bank_code: bank.code,
+    bank_name: bank.name,
+    purpose,
+    line_errors: lineErrors,
+  };
 }
 
 /** Detecta o formato pelo conteúdo e delega ao parser correto. */

@@ -30,6 +30,7 @@ import { Route as CrmRouteImport } from './routes/crm'
 import { Route as DesenvolvedorRouteImport } from './routes/desenvolvedor'
 import { Route as DespesasRouteImport } from './routes/despesas'
 import { Route as EquipeRouteImport } from './routes/equipe'
+import { Route as ExecutivoRouteImport } from './routes/executivo'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as InteligenciaRouteImport } from './routes/inteligencia'
@@ -73,9 +74,11 @@ import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-po
 import { Route as ApiPublicCfPromoRouteImport } from './routes/api.public.cf-promo'
 import { Route as ApiPublicCfWebhookCommRouteImport } from './routes/api.public.cf-webhook-comm'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
+import { Route as ApiPublicCfWebhookIntegrationRouteImport } from './routes/api.public.cf-webhook-integration'
 import { Route as ApiPublicCfWebhookMpRouteImport } from './routes/api.public.cf-webhook-mp'
 import { Route as ApiPublicCfWebhookPspRouteImport } from './routes/api.public.cf-webhook-psp'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
+import { Route as ApiV2SplatRouteImport } from './routes/api.v2.$'
 import { Route as BlogCategoriaSlugRouteImport } from './routes/blog.categoria.$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -181,6 +184,11 @@ const DespesasRoute = DespesasRouteImport.update({
 const EquipeRoute = EquipeRouteImport.update({
   id: '/equipe',
   path: '/equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExecutivoRoute = ExecutivoRouteImport.update({
+  id: '/executivo',
+  path: '/executivo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinanceiroRoute = FinanceiroRouteImport.update({
@@ -400,6 +408,12 @@ const ApiPublicCfWebhookEvoRoute = ApiPublicCfWebhookEvoRouteImport.update({
   path: '/api/public/cf-webhook-evo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCfWebhookIntegrationRoute =
+  ApiPublicCfWebhookIntegrationRouteImport.update({
+    id: '/api/public/cf-webhook-integration',
+    path: '/api/public/cf-webhook-integration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCfWebhookMpRoute = ApiPublicCfWebhookMpRouteImport.update({
   id: '/api/public/cf-webhook-mp',
   path: '/api/public/cf-webhook-mp',
@@ -413,6 +427,11 @@ const ApiPublicCfWebhookPspRoute = ApiPublicCfWebhookPspRouteImport.update({
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2SplatRoute = ApiV2SplatRouteImport.update({
+  id: '/api/v2/$',
+  path: '/api/v2/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogCategoriaSlugRoute = BlogCategoriaSlugRouteImport.update({
@@ -443,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/desenvolvedor': typeof DesenvolvedorRoute
   '/despesas': typeof DespesasRoute
   '/equipe': typeof EquipeRoute
+  '/executivo': typeof ExecutivoRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
   '/inteligencia': typeof InteligenciaRoute
@@ -486,9 +506,11 @@ export interface FileRoutesByFullPath {
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
+  '/api/public/cf-webhook-integration': typeof ApiPublicCfWebhookIntegrationRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
   '/api/public/cf-webhook-psp': typeof ApiPublicCfWebhookPspRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v2/$': typeof ApiV2SplatRoute
   '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
 export interface FileRoutesByTo {
@@ -512,6 +534,7 @@ export interface FileRoutesByTo {
   '/desenvolvedor': typeof DesenvolvedorRoute
   '/despesas': typeof DespesasRoute
   '/equipe': typeof EquipeRoute
+  '/executivo': typeof ExecutivoRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
   '/inteligencia': typeof InteligenciaRoute
@@ -555,9 +578,11 @@ export interface FileRoutesByTo {
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
+  '/api/public/cf-webhook-integration': typeof ApiPublicCfWebhookIntegrationRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
   '/api/public/cf-webhook-psp': typeof ApiPublicCfWebhookPspRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v2/$': typeof ApiV2SplatRoute
   '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
 export interface FileRoutesById {
@@ -583,6 +608,7 @@ export interface FileRoutesById {
   '/desenvolvedor': typeof DesenvolvedorRoute
   '/despesas': typeof DespesasRoute
   '/equipe': typeof EquipeRoute
+  '/executivo': typeof ExecutivoRoute
   '/financeiro': typeof FinanceiroRoute
   '/integracoes': typeof IntegracoesRoute
   '/inteligencia': typeof InteligenciaRoute
@@ -626,9 +652,11 @@ export interface FileRoutesById {
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
+  '/api/public/cf-webhook-integration': typeof ApiPublicCfWebhookIntegrationRoute
   '/api/public/cf-webhook-mp': typeof ApiPublicCfWebhookMpRoute
   '/api/public/cf-webhook-psp': typeof ApiPublicCfWebhookPspRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v2/$': typeof ApiV2SplatRoute
   '/blog/categoria/$slug': typeof BlogCategoriaSlugRoute
 }
 export interface FileRouteTypes {
@@ -655,6 +683,7 @@ export interface FileRouteTypes {
     | '/desenvolvedor'
     | '/despesas'
     | '/equipe'
+    | '/executivo'
     | '/financeiro'
     | '/integracoes'
     | '/inteligencia'
@@ -698,9 +727,11 @@ export interface FileRouteTypes {
     | '/api/public/cf-promo'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
+    | '/api/public/cf-webhook-integration'
     | '/api/public/cf-webhook-mp'
     | '/api/public/cf-webhook-psp'
     | '/api/v1/$'
+    | '/api/v2/$'
     | '/blog/categoria/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -724,6 +755,7 @@ export interface FileRouteTypes {
     | '/desenvolvedor'
     | '/despesas'
     | '/equipe'
+    | '/executivo'
     | '/financeiro'
     | '/integracoes'
     | '/inteligencia'
@@ -767,9 +799,11 @@ export interface FileRouteTypes {
     | '/api/public/cf-promo'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
+    | '/api/public/cf-webhook-integration'
     | '/api/public/cf-webhook-mp'
     | '/api/public/cf-webhook-psp'
     | '/api/v1/$'
+    | '/api/v2/$'
     | '/blog/categoria/$slug'
   id:
     | '__root__'
@@ -794,6 +828,7 @@ export interface FileRouteTypes {
     | '/desenvolvedor'
     | '/despesas'
     | '/equipe'
+    | '/executivo'
     | '/financeiro'
     | '/integracoes'
     | '/inteligencia'
@@ -837,9 +872,11 @@ export interface FileRouteTypes {
     | '/api/public/cf-promo'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
+    | '/api/public/cf-webhook-integration'
     | '/api/public/cf-webhook-mp'
     | '/api/public/cf-webhook-psp'
     | '/api/v1/$'
+    | '/api/v2/$'
     | '/blog/categoria/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -865,6 +902,7 @@ export interface RootRouteChildren {
   DesenvolvedorRoute: typeof DesenvolvedorRoute
   DespesasRoute: typeof DespesasRoute
   EquipeRoute: typeof EquipeRoute
+  ExecutivoRoute: typeof ExecutivoRoute
   FinanceiroRoute: typeof FinanceiroRoute
   IntegracoesRoute: typeof IntegracoesRoute
   InteligenciaRoute: typeof InteligenciaRoute
@@ -906,9 +944,11 @@ export interface RootRouteChildren {
   ApiPublicCfPromoRoute: typeof ApiPublicCfPromoRoute
   ApiPublicCfWebhookCommRoute: typeof ApiPublicCfWebhookCommRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
+  ApiPublicCfWebhookIntegrationRoute: typeof ApiPublicCfWebhookIntegrationRoute
   ApiPublicCfWebhookMpRoute: typeof ApiPublicCfWebhookMpRoute
   ApiPublicCfWebhookPspRoute: typeof ApiPublicCfWebhookPspRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
+  ApiV2SplatRoute: typeof ApiV2SplatRoute
   BlogCategoriaSlugRoute: typeof BlogCategoriaSlugRoute
 }
 
@@ -1059,6 +1099,13 @@ declare module '@tanstack/react-router' {
       path: '/equipe'
       fullPath: '/equipe'
       preLoaderRoute: typeof EquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/executivo': {
+      id: '/executivo'
+      path: '/executivo'
+      fullPath: '/executivo'
+      preLoaderRoute: typeof ExecutivoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/financeiro': {
@@ -1362,6 +1409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfWebhookEvoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cf-webhook-integration': {
+      id: '/api/public/cf-webhook-integration'
+      path: '/api/public/cf-webhook-integration'
+      fullPath: '/api/public/cf-webhook-integration'
+      preLoaderRoute: typeof ApiPublicCfWebhookIntegrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-webhook-mp': {
       id: '/api/public/cf-webhook-mp'
       path: '/api/public/cf-webhook-mp'
@@ -1381,6 +1435,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/$'
       fullPath: '/api/v1/$'
       preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/$': {
+      id: '/api/v2/$'
+      path: '/api/v2/$'
+      fullPath: '/api/v2/$'
+      preLoaderRoute: typeof ApiV2SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/categoria/$slug': {
@@ -1430,6 +1491,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesenvolvedorRoute: DesenvolvedorRoute,
   DespesasRoute: DespesasRoute,
   EquipeRoute: EquipeRoute,
+  ExecutivoRoute: ExecutivoRoute,
   FinanceiroRoute: FinanceiroRoute,
   IntegracoesRoute: IntegracoesRoute,
   InteligenciaRoute: InteligenciaRoute,
@@ -1471,9 +1533,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCfPromoRoute: ApiPublicCfPromoRoute,
   ApiPublicCfWebhookCommRoute: ApiPublicCfWebhookCommRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
+  ApiPublicCfWebhookIntegrationRoute: ApiPublicCfWebhookIntegrationRoute,
   ApiPublicCfWebhookMpRoute: ApiPublicCfWebhookMpRoute,
   ApiPublicCfWebhookPspRoute: ApiPublicCfWebhookPspRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
+  ApiV2SplatRoute: ApiV2SplatRoute,
   BlogCategoriaSlugRoute: BlogCategoriaSlugRoute,
 }
 export const routeTree = rootRouteImport

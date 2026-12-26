@@ -300,7 +300,7 @@ export async function maybeAutoIssueFiscal(
   }
 }
 
-export async function handleFiscal(ctx: AdvCtx): Promise<Response> {
+async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
   const { req, admin, auth, action, body, id } = ctx;
   assertCan(ctx.access, "finance", req.method === "GET" ? "view" : "edit");
 
@@ -454,4 +454,14 @@ export async function handleFiscal(ctx: AdvCtx): Promise<Response> {
   }
 
   return jsonResponse(req, { data: null, error: "Ação fiscal não encontrada." }, 404);
+}
+
+/** Fase 58 — envolve o handler com respostas HTTP padronizadas (código interno, sem segredos). */
+export async function handleFiscal(ctx: AdvCtx): Promise<Response> {
+  try {
+    return await handleFiscalInner(ctx);
+  } catch (err) {
+    const { errorResponse } = await import("../integrations/errors");
+    return errorResponse(ctx.req, err);
+  }
 }

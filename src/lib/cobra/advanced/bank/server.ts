@@ -130,6 +130,11 @@ async function importStatement(ctx: AdvCtx): Promise<Response> {
       total_rows: parsed.movements.length,
       status: parsed.errors.length > 0 ? "partial" : "processed",
       error: parsed.errors.slice(0, 5).join(" | ").slice(0, 500),
+      bank_code: parsed.bank_code ?? "",
+      bank_name: parsed.bank_name ?? "",
+      file_purpose: parsed.purpose ?? "extrato",
+      layout: parsed.layout ?? "",
+      line_errors: (parsed.line_errors ?? []).slice(0, 200),
       created_by: auth.userId,
     })
     .select("id")
@@ -187,10 +192,14 @@ async function importStatement(ctx: AdvCtx): Promise<Response> {
       statement_id: statement.id,
       format: parsed.format,
       layout: parsed.layout ?? null,
+      bank_code: parsed.bank_code ?? "",
+      bank_name: parsed.bank_name ?? "",
+      purpose: parsed.purpose ?? "extrato",
       total: rows.length,
       imported,
       duplicates,
       errors: parsed.errors.slice(0, 20),
+      line_errors: (parsed.line_errors ?? []).slice(0, 50),
     },
     error: null,
   });
@@ -352,7 +361,7 @@ async function manualMatch(ctx: AdvCtx): Promise<Response> {
   });
 }
 
-export async function handleBank(ctx: AdvCtx): Promise<Response> {
+async function handleBankInner(ctx: AdvCtx): Promise<Response> {
   const { req, admin, auth, url, action, body, id } = ctx;
   const isRead = req.method === "GET";
   assertCan(ctx.access, "finance", isRead ? "view" : "edit");
@@ -500,4 +509,14 @@ export async function handleBank(ctx: AdvCtx): Promise<Response> {
   }
 
   return jsonResponse(req, { data: null, error: "Ação de conciliação bancária não encontrada." }, 404);
+}
+
+/** Fase 58 — envolve o handler com respostas HTTP padronizadas (código interno, sem segredos). */
+export async function handleBank(ctx: AdvCtx): Promise<Response> {
+  try {
+    return await handleBankInner(ctx);
+  } catch (err) {
+    const { errorResponse } = await import("../integrations/errors");
+    return errorResponse(ctx.req, err);
+  }
 }

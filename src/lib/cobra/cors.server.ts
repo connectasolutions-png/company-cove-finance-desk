@@ -16,7 +16,7 @@ export function getCorsHeaders(req: Request): Record<string, string> {
 
 export function jsonResponse(
   req: Request,
-  body: { data: unknown; error: string | null },
+  body: { data: unknown; error: string | null; [key: string]: unknown },
   status = 200,
 ): Response {
   return new Response(JSON.stringify(body), {

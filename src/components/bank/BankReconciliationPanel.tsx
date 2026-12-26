@@ -147,8 +147,13 @@ export const BankReconciliationPanel: React.FC = () => {
         format: importFormat === "auto" ? undefined : importFormat,
         file_name: file.name,
       });
+      const bankInfo = res.bank_name ? ` · ${res.bank_name}` : "";
+      const purposeInfo = res.purpose && res.purpose !== "extrato" ? ` · finalidade: ${res.purpose}` : "";
+      const lineInfo = res.line_errors && res.line_errors.length > 0
+        ? ` · 1º erro na linha ${res.line_errors[0].line}: ${res.line_errors[0].message}`
+        : "";
       setImportResult(
-        `Formato ${res.format.toUpperCase()}${res.layout ? ` (${res.layout})` : ""}: ${res.imported} importada(s), ${res.duplicates} duplicada(s), ${res.errors.length} erro(s).`,
+        `Formato ${res.format.toUpperCase()}${res.layout ? ` (${res.layout})` : ""}${bankInfo}${purposeInfo}: ${res.imported} importada(s), ${res.duplicates} duplicada(s), ${res.errors.length} erro(s).${lineInfo}`,
       );
       notify(`${res.imported} movimentação(ões) importada(s).`, res.imported > 0 ? "good" : "info");
       await load();

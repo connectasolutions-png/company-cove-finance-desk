@@ -315,6 +315,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleBi } = await import("./advanced/bi/server");
         return await handleBi(advCtx);
       }
+      // Fase 58 — painel consolidado de status e homologação funcional das integrações.
+      if (sub === "homologation") {
+        const { handleHomologation } = await import("./advanced/integrations/homologation.server");
+        return await handleHomologation(advCtx);
+      }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
 

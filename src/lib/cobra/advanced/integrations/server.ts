@@ -716,9 +716,15 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
 
 export async function handleIntegrations(ctx: AdvCtx): Promise<Response> {
   const { req, url, action } = ctx;
-  assertCan(ctx.access, "developer", req.method === "GET" ? "view" : "edit");
-  const section = url.searchParams.get("section") ?? action;
-  if (section === "open-finance") return handleOpenFinance(ctx);
-  if (section === "erp") return handleErp(ctx);
-  return handleHub(ctx);
+  try {
+    assertCan(ctx.access, "developer", req.method === "GET" ? "view" : "edit");
+    const section = url.searchParams.get("section") ?? action;
+    if (section === "open-finance") return await handleOpenFinance(ctx);
+    if (section === "erp") return await handleErp(ctx);
+    return await handleHub(ctx);
+  } catch (err) {
+    // Fase 58 — respostas HTTP padronizadas com código interno, sem expor segredos.
+    const { errorResponse } = await import("./errors");
+    return errorResponse(req, err);
+  }
 }
