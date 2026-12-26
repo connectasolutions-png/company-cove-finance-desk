@@ -8,6 +8,7 @@ import { PlanCheckoutGate } from "./PlanCheckoutGate";
 import { NotificationCenter } from "./engagement/NotificationCenter";
 import { PwaInstallButton } from "./PwaInstallButton";
 import { OfflineQueueIndicator } from "./OfflineQueueIndicator";
+import { HelpButton } from "./HelpButton";
 import { SidebarNav } from "./sidebar/SidebarNav";
 import { MobileSidebarDrawer } from "./sidebar/MobileSidebarDrawer";
 import { PAGE_TITLES } from "./sidebar/navConfig";
@@ -159,6 +160,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <span>Buscar ou navegar...</span>
               <kbd className="cf-kbd">⌘K</kbd>
             </button>
+
+            <HelpButton />
 
             <PwaInstallButton />
 

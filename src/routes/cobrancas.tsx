@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { BellRing, CheckCircle2, MoreHorizontal, Plus, QrCode, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { api } from "../services/api";
+import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { useApp } from "../context/AppContext";
 import { Modal } from "../components/Modal";
 import { ChargeActionsModal } from "../components/ChargeActionsModal";
@@ -86,6 +87,9 @@ const ChargesPage: React.FC = () => {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // Etapa 73 — lista de cobranças atualiza sozinha quando um pagamento é confirmado.
+  useRealtimeRefresh(["cf_charges", "cf_charge_payments"], () => void loadAll());
 
   const filtered = charges;
 

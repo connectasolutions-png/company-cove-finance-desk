@@ -1,5 +1,12 @@
 # Connect Finance 2.0 — preparação inicial
 
+## Etapa 73 — Auditoria de melhoria: tempo real e ajuda contextual
+- [x] Atualização em tempo real (Supabase Realtime): novo hook `src/hooks/useRealtimeRefresh.ts` assina `cf_charges` e `cf_charge_payments` filtrados pela empresa atual, com debounce e falha silenciosa. Aplicado no painel inicial (`src/routes/index.tsx`) e na lista de cobranças (`src/routes/cobrancas.tsx`) — pagamentos confirmados aparecem sem recarregar a página.
+- [x] Nova migration `20261030120000_etapa73_realtime_ajuda_contextual.sql`: publica `cf_charges` e `cf_charge_payments` na publicação `supabase_realtime` e define `REPLICA IDENTITY FULL` (a RLS existente continua isolando por empresa).
+- [x] Central de ajuda contextual: novo `src/components/HelpButton.tsx` no cabeçalho (`Layout.tsx`) abre `/guia.html` já na seção do módulo atual (cobranças, clientes/financeiro, CRM/agenda, automação/IA, integrações, segurança ou primeiros passos).
+- [x] Auditoria de código: nenhum `TODO`/`FIXME`/`console.log` pendente em `src/`; roadmap revisado.
+- [ ] Pendências externas: Publish → Update no Lovable; chaves VAPID de produção; credenciais reais dos PSPs secundários; revisão jurídica dos documentos; backup verificado + teste de restauração.
+
 - [x] Inspecionar o CobraFlow e confirmar Vite/React Router e quatro migrações SQL como origem.
 - [x] Adaptar para TanStack Start com autorização do proprietário, preservando oito áreas e identidade visual.
 - [x] Conectar Lovable Cloud, aplicar seis migrações e verificar 18 tabelas públicas com RLS.

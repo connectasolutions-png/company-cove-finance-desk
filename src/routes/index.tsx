@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "../services/api";
+import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { useApp } from "../context/AppContext";
 import { PixChargeModal } from "../components/PixChargeModal";
 import { AnimatedCounter } from "../components/EditorialMotion";
@@ -146,6 +147,9 @@ const DashboardPage: React.FC = () => {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Etapa 73 — atualiza o painel em tempo real quando cobranças ou pagamentos mudam.
+  useRealtimeRefresh(["cf_charges", "cf_charge_payments"], () => void loadData(true));
 
   useEffect(() => {
     if (loading || isReducedMotion() || !rootRef.current) return;
