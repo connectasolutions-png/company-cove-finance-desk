@@ -14,6 +14,7 @@ interface ConnRow {
   config: Record<string, unknown> | null;
   credentials_ciphertext: string;
   is_active: boolean;
+  events?: string[] | null;
 }
 
 async function credsOf(sealed: string): Promise<Record<string, string>> {
@@ -65,7 +66,7 @@ export async function dispatchIntegrationEvent(
 ): Promise<{ delivered: number; failed: number; skipped: number }> {
   let q = admin
     .from("cf_integration_connections")
-    .select("id, provider, config, credentials_ciphertext, is_active")
+    .select("id, provider, config, credentials_ciphertext, is_active, events")
     .eq("workspace_id", workspaceId)
     .eq("is_active", true);
   if (onlyProvider) q = q.eq("provider", onlyProvider);
@@ -76,7 +77,9 @@ export async function dispatchIntegrationEvent(
   let skipped = 0;
   for (const conn of conns) {
     const config = (conn.config ?? {}) as Record<string, unknown>;
-    const events = Array.isArray(config["events"]) ? (config["events"] as unknown[]).map(String) : [];
+    const columnEvents = Array.isArray(conn.events) ? conn.events.map(String) : [];
+    const configEvents = Array.isArray(config["events"]) ? (config["events"] as unknown[]).map(String) : [];
+    const events = columnEvents.length > 0 ? columnEvents : configEvents;
     if (events.length > 0 && !events.includes(event) && !events.includes("*")) {
       skipped += 1;
       continue;

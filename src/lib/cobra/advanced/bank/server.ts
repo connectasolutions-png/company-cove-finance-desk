@@ -419,6 +419,30 @@ async function manualMatch(ctx: AdvCtx): Promise<Response> {
     difference_cents: diff,
     status,
   });
+  // Etapa 60 — evento de saída: recebimento conciliado.
+  try {
+    const payload = {
+      id: movementId,
+      movement_id: movementId,
+      charge_id: chargeId,
+      charge_code: String(charge.charge_code ?? ""),
+      amount_cents: toInt(movement.amount_cents),
+      difference_cents: diff,
+      status,
+    };
+    const { dispatchWorkspaceWebhook } = await import("../webhooks.server");
+    await dispatchWorkspaceWebhook({
+      admin,
+      workspaceId: auth.workspaceId,
+      event: "bank.reconciled",
+      dedupeKey: `bank.reconciled:${movementId}`,
+      data: payload,
+    });
+    const { dispatchIntegrationEvent } = await import("../integrations/dispatch.server");
+    await dispatchIntegrationEvent(admin, auth.workspaceId, "bank.divergence", payload);
+  } catch {
+    // best-effort
+  }
   return jsonResponse(ctx.req, {
     data: { matched: true, status, difference_cents: diff },
     error: null,

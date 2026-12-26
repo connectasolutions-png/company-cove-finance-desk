@@ -54,7 +54,7 @@ export async function handleIntegrationWebhook(req: Request): Promise<Response> 
   const admin = await createAdminClient();
   const { data: endpoint } = await admin
     .from("cf_inbound_endpoints")
-    .select("id, workspace_id, provider, secret_ciphertext, allowed_events, is_active")
+    .select("id, workspace_id, provider, secret_ciphertext, allowed_events, is_active, received_count")
     .eq("endpoint_key", endpointKey)
     .maybeSingle();
   if (!endpoint || endpoint.is_active !== true) {
@@ -215,7 +215,12 @@ export async function handleIntegrationWebhook(req: Request): Promise<Response> 
     .single();
   await admin
     .from("cf_inbound_endpoints")
-    .update({ last_received_at: new Date().toISOString() })
+    .update({
+      last_received_at: new Date().toISOString(),
+      received_count: Number(endpoint.received_count ?? 0) + 1,
+      last_error: status === "failed" ? error.slice(0, 300) : "",
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", endpoint.id);
   return jsonResponse(req, {
     data: { event_id: inserted?.id ?? null, status, detail: error || "Evento processado." },

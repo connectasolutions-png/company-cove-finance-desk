@@ -20,6 +20,11 @@ export const WEBHOOK_EVENTS = [
   "charge.overdue",
   "charge.cancelled",
   "payment.confirmed",
+  "payment.rejected",
+  "payment.refunded",
+  "client.created",
+  "contract.created",
+  "bank.reconciled",
   "negotiation.approved",
   "payable.paid",
 ];

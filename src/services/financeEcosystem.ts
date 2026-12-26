@@ -160,6 +160,22 @@ export interface IntegrationConnection {
   is_active: boolean;
   last_sync_at: string | null;
   last_error: string;
+  last_test_at?: string | null;
+  last_test_ok?: boolean | null;
+  last_test_message?: string;
+  events?: string[];
+}
+
+export interface InboundEndpointRow {
+  id: string;
+  provider: string;
+  endpoint_key: string;
+  allowed_events: string[];
+  is_active: boolean;
+  last_received_at: string | null;
+  received_count: number;
+  last_error: string;
+  created_at: string;
 }
 
 export interface IntegrationEvent {
@@ -467,6 +483,14 @@ export const financeEcosystemApi = {
         method: "POST",
         query: { action: "inbound-endpoint" },
         body: { provider, allowed_events },
+      }),
+    inboundEndpoints: () =>
+      call<InboundEndpointRow[]>("integrations", { query: { action: "inbound-endpoints" } }),
+    toggleInbound: (endpoint_id: string, is_active: boolean) =>
+      call<InboundEndpointRow>("integrations", {
+        method: "POST",
+        query: { action: "inbound-endpoint-toggle" },
+        body: { endpoint_id, is_active },
       }),
     openFinance: () =>
       call<{ connections: OpenFinanceConnection[]; providers: Array<{ key: string; label: string }> }>("integrations", {

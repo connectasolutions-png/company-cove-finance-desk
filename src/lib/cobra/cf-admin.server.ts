@@ -379,6 +379,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminLaunch } = await import("./advanced/admin-launch.server");
       return await handleAdminLaunch(admin, req, url, userId);
     }
+    // Etapa 60 — Relatório objetivo de prontidão para produção (evidências reais).
+    if (action === "central-readiness" || action === "central-readiness-run") {
+      const { handleAdminReadiness } = await import("./advanced/production-readiness.server");
+      return await handleAdminReadiness(admin, req, url, userId);
+    }
     // Etapa 33 — Matriz de planos, recursos e permissões (Central de Planos e Permissões).
     if (action.startsWith("central-features")) {
       const { handleAdminFeatures } = await import("./advanced/admin-features.server");

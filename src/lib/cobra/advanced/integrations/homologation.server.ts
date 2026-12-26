@@ -195,7 +195,11 @@ export async function runProviderTest(ctx: AdvCtx, provider: string): Promise<{ 
     url = `https://api.telegram.org/bot${creds.bot_token ?? ""}/getMe`;
   } else if (provider === "n8n" || provider === "make" || provider === "zapier") {
     url = String(config["url"] ?? "");
-    init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "integration.homologation_test", workspace_id: auth.workspaceId }) };
+    init = {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(creds.secret ? { "X-CF-Secret": creds.secret } : {}) },
+      body: JSON.stringify({ event: "integration.homologation_test", workspace_id: auth.workspaceId, sent_at: new Date().toISOString() }),
+    };
   } else if (provider === "google_sheets") {
     url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(String(config["spreadsheet_id"] ?? ""))}`;
     init = { headers: { Authorization: `Bearer ${creds.access_token ?? ""}` } };
@@ -217,6 +221,19 @@ export async function runProviderTest(ctx: AdvCtx, provider: string): Promise<{ 
   }
   if (!url) return { ok: false, message: "URL ou credencial obrigatória não configurada.", code: "CF-INT-409", evidence: {} };
   const r = await safeFetch(url, init);
+  const nowIso = new Date().toISOString();
+  await admin
+    .from("cf_integration_connections")
+    .update({
+      last_test_at: nowIso,
+      last_test_ok: r.ok,
+      last_test_message: (r.ok ? `${spec.label} respondeu com sucesso.` : r.error).slice(0, 400),
+      status: r.ok ? "connected" : "error",
+      last_error: r.ok ? "" : r.error.slice(0, 400),
+      updated_at: nowIso,
+    })
+    .eq("workspace_id", auth.workspaceId)
+    .eq("provider", provider);
   if (r.ok) return { ok: true, message: `${spec.label} respondeu com sucesso.`, code: "", evidence: { source: "hub", http: r.status } };
   const pe = providerError(r.status || null, r.error, spec.label);
   return { ok: false, message: pe.message, code: pe.code, evidence: { source: "hub", http: r.status } };

@@ -273,6 +273,29 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
     }
 
+    // Etapa 60 — pagamento recusado/cancelado no provedor gera evento de saída (sem alterar valores).
+    if (!synced.transitionedToPaid && ["rejected", "cancelled", "cancelled_by_user"].includes(String(synced.mpStatus ?? "").toLowerCase())) {
+      try {
+        const payload = {
+          id: String(charge.id),
+          charge_id: String(charge.id),
+          charge_code: String(charge.charge_code ?? ""),
+          mp_status: synced.mpStatus,
+          mp_status_detail: synced.mpStatusDetail,
+        };
+        const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
+        await dispatchWorkspaceWebhook({
+          admin,
+          workspaceId: String(charge.workspace_id),
+          event: "payment.rejected",
+          dedupeKey: `payment.rejected:${String(charge.id)}:${String(synced.mpStatus)}`,
+          data: payload,
+        });
+      } catch {
+        // best-effort
+      }
+    }
+
     await recordInboundWebhook(admin, {
       workspaceId: String(charge.workspace_id),
       provider: "mercadopago",

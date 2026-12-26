@@ -484,6 +484,29 @@ export async function handleRequest(req: Request): Promise<Response> {
             metadata: { amount_cents: amountCents, periodicity },
           });
         }
+        // Etapa 60 — evento de saída: contrato criado.
+        try {
+          const payload = {
+            id: String(data.id),
+            contract_id: String(data.id),
+            client_id: clientId,
+            name,
+            amount_cents: amountCents,
+            periodicity,
+          };
+          const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
+          await dispatchWorkspaceWebhook({
+            admin,
+            workspaceId: auth.workspaceId,
+            event: "contract.created",
+            dedupeKey: `contract.created:${String(data.id)}`,
+            data: payload,
+          });
+          const { dispatchIntegrationEvent } = await import("./advanced/integrations/dispatch.server");
+          await dispatchIntegrationEvent(admin, auth.workspaceId, "contract.created", payload);
+        } catch {
+          // falha de webhook nunca bloqueia o cadastro do contrato
+        }
         return jsonResponse(req, { data, error: null }, 201);
       }
 

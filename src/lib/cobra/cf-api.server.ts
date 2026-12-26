@@ -450,6 +450,23 @@ export async function handleRequest(req: Request): Promise<Response> {
             summary: `Cliente ${name} cadastrado.`,
           });
         }
+        // Etapa 60 — evento de saída: cliente cadastrado (webhooks assinados + integrações conectadas).
+        try {
+          const clientId = String((data as Record<string, unknown>)["id"] ?? "");
+          const payload = { id: clientId, client_id: clientId, name, email: String(body.email ?? "") };
+          const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
+          await dispatchWorkspaceWebhook({
+            admin,
+            workspaceId: auth.workspaceId,
+            event: "client.created",
+            dedupeKey: `client.created:${clientId}`,
+            data: payload,
+          });
+          const { dispatchIntegrationEvent } = await import("./advanced/integrations/dispatch.server");
+          await dispatchIntegrationEvent(admin, auth.workspaceId, "client.created", payload);
+        } catch {
+          // falha de webhook nunca bloqueia o cadastro
+        }
         return jsonResponse(
           req,
           { data: sanitizeClientOut(data as Record<string, unknown>), error: null },

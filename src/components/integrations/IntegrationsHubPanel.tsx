@@ -3,6 +3,7 @@ import { Activity, KeyRound, Plug, RefreshCw, Send, ShieldCheck } from "lucide-r
 import { useApp } from "@/context/AppContext";
 import {
   financeEcosystemApi,
+  type InboundEndpointRow,
   type IntegrationConnection,
   type IntegrationEvent,
   type IntegrationMonitor,
@@ -61,21 +62,25 @@ export const IntegrationsHubPanel: React.FC = () => {
   const [config, setConfig] = useState<Record<string, string>>({});
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [inbound, setInbound] = useState<{ url: string; secret: string; note: string } | null>(null);
+  const [inboundList, setInboundList] = useState<InboundEndpointRow[]>([]);
+  const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [dispatchEvent, setDispatchEvent] = useState("payment.confirmed");
   const [availableEvents, setAvailableEvents] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [hub, evs, mon] = await Promise.all([
+      const [hub, evs, mon, endpoints] = await Promise.all([
         financeEcosystemApi.integrations.hub(),
         financeEcosystemApi.integrations.events(),
         financeEcosystemApi.integrations.monitor(),
+        financeEcosystemApi.integrations.inboundEndpoints().catch(() => [] as InboundEndpointRow[]),
       ]);
       setConnections(hub.connections);
       setCatalog(hub.catalog.filter((c) => !["erp", "open_finance", "ai"].includes(c.provider)));
       setAvailableEvents(hub.events);
       setEvents(evs);
+      setInboundList(endpoints);
       setMonitor(mon);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao carregar integrações.", "bad");
@@ -93,7 +98,7 @@ export const IntegrationsHubPanel: React.FC = () => {
   async function save() {
     setBusy(true);
     try {
-      await financeEcosystemApi.integrations.save({ provider: selected, config, credentials: creds });
+      await financeEcosystemApi.integrations.save({ provider: selected, config, credentials: creds, events: selectedEvents });
       notify("Integração salva.", "good");
       setCreds({});
       await load();
@@ -138,6 +143,19 @@ export const IntegrationsHubPanel: React.FC = () => {
       notify("Endpoint de entrada criado. Copie o segredo agora: ele não será exibido novamente.", "good");
     } catch (err) {
       notify(err instanceof Error ? err.message : "Erro ao criar endpoint.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleInbound(id: string, isActive: boolean) {
+    setBusy(true);
+    try {
+      await financeEcosystemApi.integrations.toggleInbound(id, isActive);
+      notify(isActive ? "Endpoint reativado." : "Endpoint desativado.", "info");
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Erro ao atualizar endpoint.", "bad");
     } finally {
       setBusy(false);
     }
@@ -192,6 +210,7 @@ export const IntegrationsHubPanel: React.FC = () => {
                       setSelected(c.provider);
                       setConfig((conn?.config ?? {}) as Record<string, string>);
                       setCreds({});
+                      setSelectedEvents(Array.isArray(conn?.events) ? conn.events : []);
                       setInbound(null);
                     }}
                     className="w-full text-left px-3 py-2 rounded-lg border transition-colors"
@@ -237,6 +256,36 @@ export const IntegrationsHubPanel: React.FC = () => {
                   />
                 </label>
               ))}
+              <div className="space-y-1">
+                <p className="text-xs font-semibold" style={{ color: "var(--ink-2)" }}>
+                  Eventos assinados enviados para esta integração
+                </p>
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  Sem seleção, todos os eventos são enviados. Com seleção, apenas os marcados.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableEvents.map((ev) => {
+                    const active = selectedEvents.includes(ev);
+                    return (
+                      <button
+                        key={ev}
+                        type="button"
+                        onClick={() =>
+                          setSelectedEvents(active ? selectedEvents.filter((e) => e !== ev) : [...selectedEvents, ev])
+                        }
+                        className="text-[11px] px-2 py-1 rounded border transition-colors"
+                        style={{
+                          borderColor: active ? "var(--accent)" : "var(--line)",
+                          backgroundColor: active ? "var(--card-3)" : "transparent",
+                          color: active ? "var(--ink)" : "var(--ink-3)",
+                        }}
+                      >
+                        {ev}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={busy} onClick={() => void save()} className="cf-btn-primary px-3 py-1.5 text-xs disabled:opacity-60">Salvar integração</button>
                 {current ? (
@@ -249,6 +298,12 @@ export const IntegrationsHubPanel: React.FC = () => {
                 </button>
               </div>
               {current?.last_error ? <p className="text-[11px]" style={{ color: "var(--bad)" }}>Último erro: {current.last_error}</p> : null}
+              {current?.last_test_at ? (
+                <p className="text-[11px]" style={{ color: current.last_test_ok ? "var(--good)" : "var(--warn)" }}>
+                  Último teste em {new Date(current.last_test_at).toLocaleString("pt-BR")}:{" "}
+                  {current.last_test_ok ? "conexão validada" : current.last_test_message || "falhou"}
+                </p>
+              ) : null}
               {inbound ? (
                 <div className="p-2 rounded-lg text-[11px] space-y-1" style={{ backgroundColor: "var(--card-3)" }}>
                   <p><strong>URL:</strong> <code className="break-all">{inbound.url}</code></p>
@@ -271,6 +326,57 @@ export const IntegrationsHubPanel: React.FC = () => {
             <button type="button" disabled={busy} onClick={() => void load()} className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 disabled:opacity-60">
               <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} /> Atualizar
             </button>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold mb-2 flex items-center gap-1.5"><KeyRound className="w-3.5 h-3.5" /> Endpoints de webhook de entrada</p>
+            {inboundList.length === 0 ? (
+              <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                Nenhum endpoint de entrada criado. Selecione uma integração e clique em "Criar endpoint de entrada".
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b" style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}>
+                      <th className="py-2">Provedor</th>
+                      <th className="py-2">Chave</th>
+                      <th className="py-2">Eventos permitidos</th>
+                      <th className="py-2">Recebidos</th>
+                      <th className="py-2">Último recebimento</th>
+                      <th className="py-2">Status</th>
+                      <th className="py-2" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inboundList.map((ep) => (
+                      <tr key={ep.id} className="border-b last:border-b-0" style={{ borderColor: "var(--line)" }}>
+                        <td className="py-2">{ep.provider}</td>
+                        <td className="py-2 font-mono text-[11px]">{ep.endpoint_key}</td>
+                        <td className="py-2">{(ep.allowed_events ?? []).join(", ") || "todos"}</td>
+                        <td className="py-2">{ep.received_count ?? 0}</td>
+                        <td className="py-2 whitespace-nowrap">
+                          {ep.last_received_at ? new Date(ep.last_received_at).toLocaleString("pt-BR") : "—"}
+                        </td>
+                        <td className="py-2" style={{ color: ep.is_active ? "var(--good)" : "var(--ink-3)" }}>
+                          {ep.is_active ? "Ativo" : "Desativado"}
+                        </td>
+                        <td className="py-2 text-right">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void toggleInbound(ep.id, !ep.is_active)}
+                            className="cf-btn-secondary px-2 py-1 text-[11px]"
+                          >
+                            {ep.is_active ? "Desativar" : "Ativar"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           <div>

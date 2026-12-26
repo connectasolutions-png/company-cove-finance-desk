@@ -593,6 +593,40 @@ export const messageTemplatesApi = {
     adminRequest<{ saved: boolean }>("company-templates", { method: "PUT", workspaceId, body }),
 };
 
+export interface ReadinessItem {
+  key: string;
+  area: string;
+  label: string;
+  status: "passed" | "failed" | "pending_external" | "warning";
+  blocking: boolean;
+  detail: string;
+  evidence: Record<string, unknown>;
+}
+
+export interface ReadinessPayload {
+  generated_at: string;
+  overall_status: "ready" | "ready_with_pending" | "not_ready";
+  ready_for_production: boolean;
+  summary: {
+    total: number;
+    passed: number;
+    failed: number;
+    pending_external: number;
+    warning: number;
+    blockers: string[];
+  };
+  items: ReadinessItem[];
+  history?: Array<{
+    id: string;
+    overall_status: string;
+    ready_for_production: boolean;
+    summary: Record<string, unknown>;
+    executed_at: string;
+  }>;
+  run_id?: string | null;
+  executed_at?: string;
+}
+
 export const centralApi = {
   dashboard: () => adminRequest<CentralDashboard>("central-dashboard"),
   companies: (q: string) =>
@@ -685,6 +719,11 @@ export const centralApi = {
     notes?: string;
     evidence?: string;
   }) => adminRequest<LaunchPayload>("central-launch-check", { method: "POST", body }),
+
+  // Etapa 60 — Relatório objetivo de prontidão para produção
+  readiness: () => adminRequest<ReadinessPayload>("central-readiness"),
+  runReadiness: () =>
+    adminRequest<ReadinessPayload>("central-readiness-run", { method: "POST", body: {} }),
 
   // Etapa 39 — Validação de produção e testes controlados
   validation: () => adminRequest<ValidationPayload>("central-validation"),

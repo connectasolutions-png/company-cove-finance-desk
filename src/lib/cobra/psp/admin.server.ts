@@ -202,6 +202,28 @@ export async function handlePsp(ctx: PspCtx): Promise<Response> {
           .update({ status: "refunded", updated_at: new Date().toISOString() })
           .eq("id", String(record.charge_id))
           .eq("workspace_id", workspaceId);
+        // Etapa 60 — evento de saída: estorno realizado.
+        try {
+          const payload = {
+            id: String(record.charge_id),
+            charge_id: String(record.charge_id),
+            psp_key: String(record.psp_key ?? ""),
+            amount_cents: amountCents ?? null,
+            refund_id: result.refundId ?? "",
+          };
+          const { dispatchWorkspaceWebhook } = await import("../advanced/webhooks.server");
+          await dispatchWorkspaceWebhook({
+            admin,
+            workspaceId,
+            event: "payment.refunded",
+            dedupeKey: `payment.refunded:${recordId}`,
+            data: payload,
+          });
+          const { dispatchIntegrationEvent } = await import("../advanced/integrations/dispatch.server");
+          await dispatchIntegrationEvent(admin, workspaceId, "payment.refunded", payload);
+        } catch {
+          // best-effort
+        }
       }
       return jsonResponse(req, { data: result, error: null });
     }

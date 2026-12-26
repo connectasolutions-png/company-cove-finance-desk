@@ -125,13 +125,15 @@ function mapHub(rows: Array<Record<string, unknown>>): Map<string, SourceState> 
   for (const r of rows) {
     const cfg = (r["config"] ?? {}) as Record<string, unknown>;
     const hasConfig = Object.values(cfg).some((v) => str(v).trim().length > 0);
+    const lastTestOk = r["last_test_ok"] === true;
+    const rawStatus = str(r["status"]) || "disconnected";
     out.set(str(r["provider"]), {
       configured: Boolean(str(r["credentials_ciphertext"])) || hasConfig,
       enabled: r["is_active"] !== false,
       environment: "production",
-      status: str(r["status"]) || "disconnected",
-      last_verified_at: null,
-      last_verified_message: "",
+      status: lastTestOk ? "verified" : rawStatus,
+      last_verified_at: (r["last_test_at"] as string) ?? null,
+      last_verified_message: str(r["last_test_message"]),
       last_sync_at: (r["last_sync_at"] as string) ?? null,
       last_error: str(r["last_error"]),
     });

@@ -586,10 +586,34 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
       error: null,
     });
   }
+  if (req.method === "GET" && action === "inbound-endpoints") {
+    const { data } = await admin
+      .from("cf_inbound_endpoints")
+      .select("id, provider, endpoint_key, allowed_events, is_active, last_received_at, received_count, last_error, created_at")
+      .eq("workspace_id", auth.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return jsonResponse(req, { data: data ?? [], error: null });
+  }
+  if (req.method === "POST" && action === "inbound-endpoint-toggle") {
+    const endpointId = String(body.endpoint_id ?? id ?? "").trim();
+    if (!endpointId) throw new ResponseError("Informe o endpoint.", 400);
+    const isActive = body.is_active === true;
+    const { data, error } = await admin
+      .from("cf_inbound_endpoints")
+      .update({ is_active: isActive, updated_at: new Date().toISOString() })
+      .eq("id", endpointId)
+      .eq("workspace_id", auth.workspaceId)
+      .select("id, provider, endpoint_key, allowed_events, is_active")
+      .maybeSingle();
+    if (error || !data) throw new ResponseError("Endpoint não encontrado.", 404);
+    await audit(ctx, "integration.inbound.toggle", "cf_inbound_endpoints", endpointId, { is_active: isActive });
+    return jsonResponse(req, { data, error: null });
+  }
   if (req.method === "GET") {
     const { data } = await admin
       .from("cf_integration_connections")
-      .select("id, provider, category, name, status, config, is_active, last_sync_at, last_error, created_at")
+      .select("id, provider, category, name, status, config, is_active, last_sync_at, last_error, last_test_at, last_test_ok, last_test_message, events, created_at")
       .eq("workspace_id", auth.workspaceId);
     return jsonResponse(req, { data: { connections: data ?? [], catalog: INTEGRATION_CATALOG, events: INTEGRATION_EVENTS }, error: null });
   }
@@ -611,6 +635,12 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
       const check = validateSafeExternalUrl(config["url"]);
       if (!check.valid) throw new ResponseError(check.error ?? "URL inválida.", 400);
     }
+    const events = Array.isArray(body.events)
+      ? (body.events as unknown[])
+          .map(String)
+          .filter((e) => INTEGRATION_EVENTS.includes(e as (typeof INTEGRATION_EVENTS)[number]) || e === "*")
+          .slice(0, 30)
+      : [];
     const sealed = await sealCreds(merged);
     const { data, error } = await admin
       .from("cf_integration_connections")
@@ -622,6 +652,7 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
           name: String(body.name ?? provider).slice(0, 120),
           status: sealed || Object.keys(config).length > 0 ? "connected" : "disconnected",
           config,
+          events,
           credentials_ciphertext: sealed,
           is_active: body.is_active !== false,
           updated_at: new Date().toISOString(),
@@ -629,10 +660,10 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
         },
         { onConflict: "workspace_id,provider" },
       )
-      .select("id, provider, category, name, status, config, is_active, last_sync_at, last_error")
+      .select("id, provider, category, name, status, config, is_active, last_sync_at, last_error, last_test_at, last_test_ok, last_test_message, events")
       .single();
     if (error || !data) throw new ResponseError("Erro ao salvar integração.", 500);
-    await audit(ctx, "integration.save", "cf_integration_connections", String(data.id), { provider });
+    await audit(ctx, "integration.save", "cf_integration_connections", String(data.id), { provider, events });
     return jsonResponse(req, { data, error: null });
   }
   if (req.method === "POST" && action === "test") {
@@ -664,13 +695,18 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
       if (!url) {
         err = "Informe a URL do webhook.";
       } else {
-        const r = await safeFetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(creds.secret ? { "X-CF-Secret": creds.secret } : {}) },
-          body: JSON.stringify({ event: "integration.test", workspace_id: auth.workspaceId, sent_at: new Date().toISOString() }),
-        });
-        ok = r.ok;
-        err = r.error;
+        const check = validateSafeExternalUrl(url);
+        if (!check.valid) {
+          err = check.error ?? "URL inválida.";
+        } else {
+          const r = await safeFetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(creds.secret ? { "X-CF-Secret": creds.secret } : {}) },
+            body: JSON.stringify({ event: "integration.test", workspace_id: auth.workspaceId, sent_at: new Date().toISOString() }),
+          });
+          ok = r.ok;
+          err = r.error;
+        }
       }
     } else if (conn.provider === "google_sheets") {
       const sheetId = String(config["spreadsheet_id"] ?? "");
@@ -709,7 +745,14 @@ async function handleHub(ctx: AdvCtx): Promise<Response> {
     }
     await admin
       .from("cf_integration_connections")
-      .update({ status: ok ? "connected" : "error", last_error: err.slice(0, 400), updated_at: new Date().toISOString() })
+      .update({
+        status: ok ? "connected" : "error",
+        last_error: err.slice(0, 400),
+        last_test_at: new Date().toISOString(),
+        last_test_ok: ok,
+        last_test_message: (ok ? "Conexão validada com sucesso." : err).slice(0, 400),
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", connId);
     return jsonResponse(req, { data: { ok, error: err }, error: null });
   }

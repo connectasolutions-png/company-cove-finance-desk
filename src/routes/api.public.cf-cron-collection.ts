@@ -79,6 +79,10 @@ async function handle({ request }: { request: Request }) {
         const webhookRetry = await retryDueWebhookDeliveries({ admin, workspaceId }).catch((err) => ({
           error: err instanceof Error ? err.message : "erro",
         }));
+        // Etapa 60 — marca cobranças vencidas e dispara eventos de saída (charge.overdue / payment.overdue).
+        const overdue = await import("@/lib/cobra/advanced/overdue.server")
+          .then((m) => m.markOverdueCharges({ admin, workspaceId }))
+          .catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
         // Etapa 59 — fila de sincronização ERP com backoff progressivo.
         const erpQueue = await import("@/lib/cobra/advanced/integrations/erp-queue.server")
           .then((m) => m.processErpQueue({ admin, workspaceId, limit: 20 }))
@@ -127,6 +131,7 @@ async function handle({ request }: { request: Request }) {
               reason: "auto_send_disabled",
               contract_billing: billing,
               webhook_retry: webhookRetry,
+              overdue,
               pix_reconciliation: pixReconciliation,
               smart_dunning: smartDunning,
               erp_queue: erpQueue,
@@ -160,6 +165,7 @@ async function handle({ request }: { request: Request }) {
           ...res,
           contract_billing: billing,
           webhook_retry: webhookRetry,
+          overdue,
           pix_reconciliation: pixReconciliation,
           smart_dunning: smartDunning,
           erp_queue: erpQueue,

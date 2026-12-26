@@ -28,6 +28,7 @@ import { AdminPlatformFinancePanel } from "@/components/admin/AdminPlatformFinan
 import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
 import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
 import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
+import { AdminReadinessPanel } from "@/components/admin/AdminReadinessPanel";
 import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
 import { AdminHealthPanel } from "@/components/admin/AdminHealthPanel";
 import { AdminValidationPanel } from "@/components/admin/AdminValidationPanel";
@@ -59,6 +60,7 @@ const sections = [
   ["ops", "Observabilidade e alertas", Activity],
   ["opshub", "Operações e suporte", LifeBuoy],
   ["launch", "Prontidão para publicação", ShieldCheck],
+  ["readiness", "Homologação final", ShieldCheck],
   ["validation", "Validação de produção", ShieldCheck],
   ["functional", "Testes funcionais", ShieldCheck],
   ["diagnostics", "Diagnóstico da versão publicada", Activity],
@@ -135,6 +137,8 @@ function AdminPage() {
         <AdminOpsHubPanel />
       ) : current === "launch" ? (
         <AdminLaunchPanel />
+      ) : current === "readiness" ? (
+        <AdminReadinessPanel />
       ) : current === "validation" ? (
         <AdminValidationPanel />
       ) : current === "functional" ? (

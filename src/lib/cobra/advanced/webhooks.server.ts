@@ -70,6 +70,8 @@ export async function dispatchWorkspaceWebhook(params: {
 
     let statusCode = 0;
     let errorText = "";
+    let responseBody = "";
+    const startedAt = Date.now();
     try {
       const resp = await fetch(String(hook.url), {
         method: "POST",
@@ -83,10 +85,12 @@ export async function dispatchWorkspaceWebhook(params: {
         signal: AbortSignal.timeout(10_000),
       });
       statusCode = resp.status;
+      responseBody = (await resp.text().catch(() => "")).slice(0, 300);
       if (!resp.ok) errorText = `HTTP ${resp.status}`;
     } catch (err) {
       errorText = err instanceof Error ? err.message : "Falha de rede";
     }
+    const durationMs = Date.now() - startedAt;
 
     const ok = !errorText;
     if (ok) delivered += 1;
@@ -114,6 +118,8 @@ export async function dispatchWorkspaceWebhook(params: {
         attempts,
         last_status_code: statusCode || null,
         last_error: errorText,
+        response_body: responseBody,
+        duration_ms: durationMs,
         next_attempt_at: nextAttempt,
         delivered_at: ok ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
