@@ -74,7 +74,7 @@ export async function buildNotifications(
   const today = new Date().toISOString().slice(0, 10);
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
 
-  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes, referralsRes, rewardsRes, rewardAppsRes] =
+  const [overdueRes, paymentsRes, clientsRes, portalRes, opsRes, subRes, controlRes, referralsRes, rewardsRes, rewardAppsRes, oauthRes] =
     await Promise.all([
       admin
         .from("cf_charges")
@@ -147,6 +147,14 @@ export async function buildNotifications(
         .eq("workspace_id", workspaceId)
         .order("applied_at", { ascending: false })
         .limit(10),
+      // Etapa 61 — conexões OAuth que precisam de nova autorização do administrador.
+      admin
+        .from("cf_oauth_tokens")
+        .select("id, provider, connection_ref, last_refresh_error, updated_at")
+        .eq("workspace_id", workspaceId)
+        .eq("needs_reauth", true)
+        .order("updated_at", { ascending: false })
+        .limit(20),
     ]);
 
   const items: WorkspaceNotification[] = [];
@@ -368,6 +376,23 @@ export async function buildNotifications(
       severity: reversed ? "warn" : "good",
       entity_type: "referral_reward",
       entity_id: String(raw["reward_id"] ?? id),
+    });
+  }
+
+  // Etapa 61 — renovação OAuth: avisa o administrador quando é necessária nova autorização.
+  for (const raw of (oauthRes.data ?? []) as Array<Record<string, unknown>>) {
+    const id = String(raw["id"] ?? "");
+    const provider = String(raw["provider"] ?? "");
+    items.push({
+      key: `oauth-reauth:${id}:${String(raw["updated_at"] ?? "")}`,
+      category: "integration",
+      title: `Reconexão necessária: ${provider}`,
+      body: `A autorização OAuth expirou ou foi revogada${raw["last_refresh_error"] ? ` (${String(raw["last_refresh_error"])})` : ""}. Reconecte a integração em Integrações para retomar a sincronização.`,
+      link: "/integracoes",
+      created_at: String(raw["updated_at"] ?? new Date().toISOString()),
+      severity: "warn",
+      entity_type: "oauth_token",
+      entity_id: id,
     });
   }
 

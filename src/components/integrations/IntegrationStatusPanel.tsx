@@ -13,10 +13,11 @@ const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
   auth_error: { color: "var(--bad)", bg: "color-mix(in srgb, var(--bad) 12%, transparent)" },
   unavailable: { color: "var(--bad)", bg: "color-mix(in srgb, var(--bad) 12%, transparent)" },
   not_configured: { color: "var(--ink-2)", bg: "color-mix(in srgb, var(--ink-2) 10%, transparent)" },
+  not_implemented: { color: "var(--bad)", bg: "color-mix(in srgb, var(--bad) 10%, transparent)" },
   disabled: { color: "var(--ink-2)", bg: "color-mix(in srgb, var(--ink-2) 10%, transparent)" },
 };
 
-const CATEGORIES = ["financeiro", "fiscal", "erp", "comunicacao", "automacao", "produtividade", "crm"];
+const CATEGORIES = ["financeiro", "fiscal", "erp", "comunicacao", "automacao", "produtividade", "crm", "ia"];
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";

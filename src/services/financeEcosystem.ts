@@ -584,4 +584,143 @@ export const financeEcosystemApi = {
     analyze: (from?: string, to?: string) =>
       call<AiInsight>("bi", { method: "POST", query: { action: "analyze", from, to }, body: { kind: "executive_summary" } }),
   },
+  // Etapa 61 — eliminação de pendências técnicas das integrações.
+  etapa61: {
+    pendencies: () => call<PendenciesPayload>("etapa61", { query: { section: "pendencies" } }),
+    oauth: () => call<{ tokens: OAuthTokenRow[]; flows: Array<{ key: string; label: string; rotates_refresh_token: boolean }> }>("etapa61", { query: { section: "oauth" } }),
+    oauthLogs: () => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "oauth", action: "logs" } }),
+    oauthRefresh: (provider: string, connection_ref = "") =>
+      call<{ provider: string; refreshed: boolean; needs_reauth: boolean; error: string }>("etapa61", {
+        method: "POST",
+        query: { section: "oauth", action: "refresh" },
+        body: { provider, connection_ref },
+      }),
+    oauthReconnect: (payload: { provider: string; connection_ref?: string; access_token: string; refresh_token?: string; expires_in?: number }) =>
+      call<{ provider: string; reconnected: boolean }>("etapa61", { method: "POST", query: { section: "oauth", action: "reconnect" }, body: payload }),
+    whatsappTemplates: () => call<WhatsappTemplateRow[]>("etapa61", { query: { section: "whatsapp-templates" } }),
+    whatsappBindings: () => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "whatsapp-templates", action: "bindings" } }),
+    whatsappSaveTemplate: (payload: Record<string, unknown>) =>
+      call<WhatsappTemplateRow>("etapa61", { method: "PUT", query: { section: "whatsapp-templates" }, body: payload }),
+    whatsappSubmitTemplate: (id: string) =>
+      call<{ id: string; status: string; meta_template_id: string }>("etapa61", { method: "POST", query: { section: "whatsapp-templates", action: "submit" }, body: { id } }),
+    whatsappSyncStatus: () =>
+      call<{ checked: number; updated: number }>("etapa61", { method: "POST", query: { section: "whatsapp-templates", action: "sync-status" }, body: {} }),
+    whatsappBind: (template_id: string, rule_key: string) =>
+      call<{ bound: boolean }>("etapa61", { method: "POST", query: { section: "whatsapp-templates", action: "bind" }, body: { template_id, rule_key } }),
+    fiscalCertificates: () => call<{ certificates: FiscalCertificateRow[] }>("etapa61", { query: { section: "fiscal-certificates" } }),
+    fiscalSaveCertificate: (payload: { filename: string; content: string; password?: string; format: "pem" | "p12" }) =>
+      call<FiscalCertificateRow>("etapa61", { method: "POST", query: { section: "fiscal-certificates" }, body: payload }),
+    fiscalRevalidateCertificate: (id: string) =>
+      call<FiscalCertificateRow>("etapa61", { method: "POST", query: { section: "fiscal-certificates", action: "revalidate" }, body: { id } }),
+    pixAutoRecurrences: () => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "pix-auto" } }),
+    pixAutoGenerate: () => call<Record<string, unknown>>("etapa61", { method: "POST", query: { section: "pix-auto", action: "generate" }, body: {} }),
+    splitReport: () => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "split", action: "report" } }),
+    splitValidate: (sample_amount_cents?: number) =>
+      call<{ valid: boolean; errors: string[]; total_percentage: number; total_fixed_cents: number }>("etapa61", {
+        method: "POST",
+        query: { section: "split", action: "validate" },
+        body: { sample_amount_cents },
+      }),
+    openFinanceConsents: () => call<{ consents: Array<Record<string, unknown>>; expired_now: number }>("etapa61", { query: { section: "open-finance-consents" } }),
+    aiHealth: () => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "ai", action: "health" } }),
+    aiSaveFallback: (payload: Record<string, unknown>) =>
+      call<Record<string, unknown>>("etapa61", { method: "POST", query: { section: "ai", action: "save-fallback" }, body: payload }),
+    aiTestFallback: () =>
+      call<{ ok: boolean; provider: string; model: string; status: number; latency_ms: number; message: string }>("etapa61", {
+        method: "POST",
+        query: { section: "ai", action: "test-fallback" },
+        body: {},
+      }),
+    emailSummary: () => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "email", action: "summary" } }),
+    connectionEvents: (provider?: string) => call<Array<Record<string, unknown>>>("etapa61", { query: { section: "connection-events", provider } }),
+  },
 };
+
+export interface PendencyItem {
+  key: string;
+  label: string;
+  category: string;
+  category_label: string;
+  status: string;
+  status_label: string;
+  configured: boolean;
+  enabled: boolean;
+  technical_connected: boolean;
+  functional_homologated: boolean;
+  missing: string[];
+  owner: string;
+  technical_pending: string;
+  external_requirement: string;
+  limitations: string;
+  docs_url: string;
+  last_test_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_message: string;
+  last_test_code: string;
+  last_sync_at: string | null;
+  last_error: string;
+}
+
+export interface PendenciesPayload {
+  items: PendencyItem[];
+  summary: {
+    total: number;
+    homologated: number;
+    connected: number;
+    awaiting_client: number;
+    auth_error: number;
+    not_implemented: number;
+    pending_homologation: number;
+  };
+  certificate: Record<string, unknown> | null;
+}
+
+export interface OAuthTokenRow {
+  id: string;
+  provider: string;
+  connection_ref: string;
+  token_type: string;
+  scope: string;
+  expires_at: string | null;
+  next_refresh_at: string | null;
+  last_refresh_at: string | null;
+  last_refresh_error: string;
+  needs_reauth: boolean;
+  status: string;
+  refresh_attempts: number;
+  updated_at: string;
+}
+
+export interface WhatsappTemplateRow {
+  id: string;
+  name: string;
+  language: string;
+  category: string;
+  status: string;
+  header_text: string;
+  body_text: string;
+  footer_text: string;
+  variables: string[];
+  sample_values: Record<string, string>;
+  meta_template_id: string;
+  rejection_reason: string;
+  submitted_at: string | null;
+  approved_at: string | null;
+  updated_at: string;
+}
+
+export interface FiscalCertificateRow {
+  id: string;
+  filename: string;
+  format: string;
+  subject: string;
+  issuer: string;
+  serial_number: string;
+  cnpj: string;
+  valid_from: string | null;
+  valid_until: string | null;
+  validity_checked: boolean;
+  status: string;
+  last_checked_at: string | null;
+  created_at: string;
+}

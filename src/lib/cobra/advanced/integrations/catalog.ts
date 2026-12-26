@@ -15,6 +15,7 @@ export type IntegrationCategory =
   | "ia";
 
 export type IntegrationStatus =
+  | "not_implemented"
   | "not_configured"
   | "incomplete"
   | "awaiting_authorization"
@@ -26,6 +27,7 @@ export type IntegrationStatus =
   | "disabled";
 
 export const STATUS_LABEL: Record<IntegrationStatus, string> = {
+  not_implemented: "Não implementada",
   not_configured: "Não configurada",
   incomplete: "Configuração incompleta",
   awaiting_authorization: "Aguardando autorização",
@@ -60,6 +62,8 @@ export interface IntegrationSpec {
   externalRequirement: string;
   limitations: string;
   docsUrl: string;
+  /** Indica se o adaptador está implementado neste código (padrão: true). */
+  implemented?: boolean;
 }
 
 export const INTEGRATION_SPECS: IntegrationSpec[] = [

@@ -151,19 +151,31 @@ export async function handleCommWebhook(req: Request): Promise<Response> {
 
   if (providerKey === "email_sendgrid") {
     const events = Array.isArray(payload) ? (payload as Array<Record<string, unknown>>) : [payload];
+    const { recordEmailDeliveryEvent } = await import("../advanced/email-events.server");
     for (const ev of events) {
       const msgId = String(ev["sg_message_id"] ?? "").split(".")[0] ?? "";
       if (!msgId) continue;
+      const eventType = String(ev["event"] ?? "");
       await applyStatus({
         admin,
         workspaceId,
         providerKey,
         providerMessageId: msgId,
-        status: mapSendgridEvent(String(ev["event"] ?? "")),
-        eventType: `sendgrid.${String(ev["event"] ?? "")}`,
+        status: mapSendgridEvent(eventType),
+        eventType: `sendgrid.${eventType}`,
         providerEventId: String(ev["sg_event_id"] ?? ""),
         payload: ev,
       });
+      // Etapa 61 — registra o evento de entrega confirmado pelo provedor.
+      await recordEmailDeliveryEvent(admin, {
+        workspaceId,
+        providerKey,
+        providerMessageId: msgId,
+        eventType: eventType || "unknown",
+        recipient: String(ev["email"] ?? ""),
+        occurredAt: ev["timestamp"] ? new Date(Number(ev["timestamp"]) * 1000).toISOString() : undefined,
+        raw: ev,
+      }).catch(() => undefined);
     }
     return jsonResponse(req, { data: { received: true }, error: null });
   }
@@ -183,6 +195,18 @@ export async function handleCommWebhook(req: Request): Promise<Response> {
         providerEventId: String(payload["id"] ?? `${msgId}:${type}`),
         payload,
       });
+      // Etapa 61 — evento de entrega confirmado pelo Resend.
+      const { recordEmailDeliveryEvent } = await import("../advanced/email-events.server");
+      const toList = Array.isArray(data["to"]) ? (data["to"] as unknown[]).map(String) : [];
+      await recordEmailDeliveryEvent(admin, {
+        workspaceId,
+        providerKey,
+        providerMessageId: msgId,
+        eventType: type.replace(/^email\./, "") || "unknown",
+        recipient: toList[0] ?? "",
+        occurredAt: payload["created_at"] ? String(payload["created_at"]) : undefined,
+        raw: payload,
+      }).catch(() => undefined);
     }
     return jsonResponse(req, { data: { received: true }, error: null });
   }

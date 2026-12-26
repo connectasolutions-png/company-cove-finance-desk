@@ -205,6 +205,10 @@ async function handleOpenFinance(ctx: AdvCtx): Promise<Response> {
       .eq("workspace_id", auth.workspaceId)
       .maybeSingle();
     if (!conn) throw new ResponseError("Conexão não encontrada.", 404);
+    // Etapa 61 — só sincroniza com consentimento do titular autorizado e vigente.
+    const { hasActiveConsent } = await import("../open-finance-consents.server");
+    const consent = await hasActiveConsent(admin, auth.workspaceId, connId);
+    if (!consent.ok) throw new ResponseError(consent.reason, 409);
     if (!String(conn.item_id ?? "").trim()) {
       throw new ResponseError(
         "Informe o item_id da conexão (retornado pelo provedor após o consentimento) para sincronizar as contas.",
@@ -318,6 +322,13 @@ async function handleOpenFinance(ctx: AdvCtx): Promise<Response> {
       .from("cf_open_finance_connections")
       .update({ status: "revoked", credentials_ciphertext: "", last_error: "" })
       .eq("id", connId);
+    // Etapa 61 — revoga também o consentimento registrado.
+    await admin
+      .from("cf_open_finance_consents")
+      .update({ status: "revoked", revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("workspace_id", auth.workspaceId)
+      .eq("connection_id", connId)
+      .in("status", ["pending", "authorized"]);
     await audit(ctx, "openfinance.revoke", "cf_open_finance_connections", connId, {});
     return jsonResponse(req, { data: { revoked: true }, error: null });
   }

@@ -492,6 +492,32 @@ export async function dispatchComm(params: {
 
     for (const providerKey of candidates) {
       const meta = providerMeta(providerKey);
+      // Etapa 61 — WhatsApp Cloud: usa o template aprovado vinculado à régua (nunca template não aprovado).
+      let templateName: string | undefined;
+      let templateLanguage: string | undefined;
+      let templateParams: string[] | undefined;
+      if (providerKey === "whatsapp_cloud") {
+        const ruleKey = params.templateKey || params.eventType || "manual";
+        const { resolveApprovedTemplate } = await import("./whatsapp-templates.server");
+        const tpl = await resolveApprovedTemplate(admin, workspaceId, ruleKey);
+        if (tpl) {
+          templateName = tpl.name;
+          templateLanguage = tpl.language;
+          templateParams = tpl.variables.map((v) => tpl.sample_values[v] ?? "");
+        } else {
+          const { data: bindings } = await admin
+            .from("cf_whatsapp_template_bindings")
+            .select("id")
+            .eq("workspace_id", workspaceId)
+            .eq("rule_key", ruleKey)
+            .eq("is_active", true)
+            .limit(1);
+          if ((bindings ?? []).length > 0) {
+            attempts.push({ channel, providerKey, ok: false, error: "Template vinculado à régua não está aprovado pela Meta." });
+            continue;
+          }
+        }
+      }
       const input: CommSendInput = {
         to: recipient,
         subject: params.subject,
@@ -500,6 +526,9 @@ export async function dispatchComm(params: {
         imageBase64: params.imageBase64,
         imageCaption: params.imageCaption,
         clickUrl: params.clickUrl,
+        templateName,
+        templateLanguage,
+        templateParams,
         metadata: {
           workspace_id: workspaceId,
           client_id: params.clientId ?? "",

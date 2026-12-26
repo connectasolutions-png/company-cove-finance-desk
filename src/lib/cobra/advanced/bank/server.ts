@@ -118,6 +118,114 @@ async function buildSummary(ctx: AdvCtx, accountId?: string) {
   };
 }
 
+/**
+ * Etapa 61 — Pré-visualização da importação: identifica banco, layout e finalidade,
+ * valida estrutura, aponta duplicidades e transações já conciliadas antes de gravar.
+ * Nada é importado nesta etapa; o resultado fica em cf_bank_import_previews.
+ */
+async function previewStatement(ctx: AdvCtx): Promise<Response> {
+  const { body, admin, auth } = ctx;
+  const accountId = String(body.bank_account_id ?? "").trim();
+  if (!accountId) throw new ResponseError("Selecione a conta bancária.", 400);
+  const { data: account } = await admin
+    .from("cf_bank_accounts")
+    .select("id, name")
+    .eq("id", accountId)
+    .eq("workspace_id", auth.workspaceId)
+    .maybeSingle();
+  if (!account) throw new ResponseError("Conta bancária não encontrada.", 404);
+  const content = String(body.content ?? "");
+  if (content.trim().length < 10) throw new ResponseError("Envie o conteúdo do arquivo (CSV, OFX ou CNAB).", 400);
+  if (content.length > 4_000_000) throw new ResponseError("Arquivo acima de 4 MB. Divida o arquivo em partes.", 413);
+  const parsed = parseStatement(content, String(body.format ?? ""));
+  const fileHash = await sha256Hex(`${accountId}:${content}`);
+  const { data: priorStatement } = await admin
+    .from("cf_bank_statements")
+    .select("id, created_at")
+    .eq("workspace_id", auth.workspaceId)
+    .eq("bank_account_id", accountId)
+    .eq("file_hash", fileHash)
+    .maybeSingle();
+  const fingerprints = parsed.movements.map((m) => movementFingerprint(accountId, m));
+  let existingCount = 0;
+  let reconciledCount = 0;
+  if (fingerprints.length > 0) {
+    const { data: existing } = await admin
+      .from("cf_bank_movements")
+      .select("fingerprint, status")
+      .eq("workspace_id", auth.workspaceId)
+      .eq("bank_account_id", accountId)
+      .in("fingerprint", fingerprints.slice(0, 500));
+    const rows = (existing ?? []) as Array<Record<string, unknown>>;
+    existingCount = rows.length;
+    reconciledCount = rows.filter((r) => ["matched", "manual", "ignored"].includes(String(r["status"] ?? ""))).length;
+  }
+  const nowIso = new Date().toISOString();
+  const { data: preview, error } = await admin
+    .from("cf_bank_import_previews")
+    .insert({
+      workspace_id: auth.workspaceId,
+      bank_account_id: accountId,
+      filename: String(body.file_name ?? "").slice(0, 160),
+      file_hash: fileHash,
+      format: parsed.format,
+      layout: parsed.layout ?? "",
+      bank_code: parsed.bank_code ?? "",
+      bank_name: parsed.bank_name ?? "",
+      purpose: parsed.purpose ?? "extrato",
+      total_lines: parsed.movements.length + parsed.errors.length,
+      valid_count: parsed.movements.length,
+      rejected_count: parsed.errors.length,
+      duplicate_count: existingCount,
+      already_reconciled_count: reconciledCount,
+      movements: parsed.movements.slice(0, 300).map((m) => ({
+        date: m.date,
+        amount_cents: m.amount_cents,
+        direction: m.direction,
+        kind: m.kind,
+        description: m.description.slice(0, 160),
+        document: m.document,
+        end_to_end_id: m.end_to_end_id ?? "",
+        nosso_numero: m.nosso_numero ?? "",
+        barcode: m.barcode ?? "",
+        charge_reference: m.charge_reference ?? "",
+      })),
+      line_errors: (parsed.line_errors ?? []).slice(0, 200),
+      status: "preview",
+      created_by: auth.userId,
+    })
+    .select("id")
+    .single();
+  if (error || !preview) throw new ResponseError("Erro ao registrar a pré-visualização.", 500);
+  return jsonResponse(ctx.req, {
+    data: {
+      preview_id: preview.id,
+      format: parsed.format,
+      layout: parsed.layout ?? null,
+      bank_code: parsed.bank_code ?? "",
+      bank_name: parsed.bank_name ?? "",
+      purpose: parsed.purpose ?? "extrato",
+      total: parsed.movements.length,
+      valid: parsed.movements.length,
+      rejected: parsed.errors.length,
+      duplicates: existingCount,
+      already_reconciled: reconciledCount,
+      already_imported: Boolean(priorStatement),
+      errors: parsed.errors.slice(0, 20),
+      line_errors: (parsed.line_errors ?? []).slice(0, 50),
+      movements: parsed.movements.slice(0, 100).map((m) => ({
+        date: m.date,
+        amount_cents: m.amount_cents,
+        direction: m.direction,
+        kind: m.kind,
+        description: m.description.slice(0, 160),
+      })),
+      created_at: nowIso,
+    },
+    error: null,
+  });
+}
+
 async function importStatement(ctx: AdvCtx): Promise<Response> {
   const { body, admin, auth } = ctx;
   const accountId = String(body.bank_account_id ?? "").trim();
@@ -242,6 +350,15 @@ async function importStatement(ctx: AdvCtx): Promise<Response> {
     imported,
     duplicates,
   });
+  // Etapa 61 — marca a pré-visualização correspondente como importada (quando informada).
+  const previewId = String(body.preview_id ?? "").trim();
+  if (previewId) {
+    await admin
+      .from("cf_bank_import_previews")
+      .update({ status: "imported", imported_statement_id: statement.id, imported_at: new Date().toISOString() })
+      .eq("id", previewId)
+      .eq("workspace_id", auth.workspaceId);
+  }
   return jsonResponse(ctx.req, {
     data: {
       statement_id: statement.id,
@@ -488,6 +605,17 @@ async function handleBankInner(ctx: AdvCtx): Promise<Response> {
     return jsonResponse(req, { data: data ?? [], error: null });
   }
 
+  // Etapa 61 — histórico de arquivos importados e pré-visualizações.
+  if (isRead && action === "imports") {
+    const { data } = await admin
+      .from("cf_bank_import_previews")
+      .select("id, filename, format, layout, bank_code, bank_name, purpose, total_lines, valid_count, rejected_count, duplicate_count, already_reconciled_count, status, created_at, imported_at")
+      .eq("workspace_id", auth.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(60);
+    return jsonResponse(req, { data: data ?? [], error: null });
+  }
+
   if (isRead) {
     const [accounts, summary, statements] = await Promise.all([
       loadAccounts(ctx),
@@ -555,6 +683,7 @@ async function handleBankInner(ctx: AdvCtx): Promise<Response> {
     return jsonResponse(req, { data, error: null });
   }
 
+  if (req.method === "POST" && action === "preview") return previewStatement(ctx);
   if (req.method === "POST" && action === "import") return importStatement(ctx);
   if (req.method === "POST" && action === "auto-reconcile") return autoReconcile(ctx);
   if (req.method === "POST" && action === "manual-match") return manualMatch(ctx);

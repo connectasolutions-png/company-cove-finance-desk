@@ -18,6 +18,8 @@ import { OpenFinanceErpPanel } from "@/components/integrations/OpenFinanceErpPan
 import { IntegrationStatusPanel } from "@/components/integrations/IntegrationStatusPanel";
 import { CredentialsCenterPanel } from "@/components/integrations/CredentialsCenterPanel";
 import { PaymentHomologationPanel } from "@/components/integrations/PaymentHomologationPanel";
+import { IntegrationPendenciesPanel } from "@/components/integrations/IntegrationPendenciesPanel";
+import { IntegrationSetupPanel } from "@/components/integrations/IntegrationSetupPanel";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import type { EvolutionConfig, EvolutionInstance, MercadoPagoConfig, Workspace } from "../types";
@@ -934,6 +936,12 @@ const IntegrationsPage: React.FC = () => {
               </div>
             </form>
           </section>
+
+          {/* Etapa 61 — Painel de pendências: status real, o que falta, quem resolve e tokens OAuth. */}
+          <IntegrationPendenciesPanel />
+
+          {/* Etapa 61 — WhatsApp Cloud templates, certificado A1, fallback de IA e entregabilidade de e-mail. */}
+          <IntegrationSetupPanel />
 
           {/* Etapa 59 — Central de Credenciais: configuração, teste real e histórico por integração. */}
           <CredentialsCenterPanel />

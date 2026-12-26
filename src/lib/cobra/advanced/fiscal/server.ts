@@ -325,7 +325,20 @@ async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
           credentials_configured: Boolean(creds.token || creds.api_key),
         }
       : null;
-    return jsonResponse(req, { data: { settings: safe, providers: FISCAL_PROVIDERS }, error: null });
+    // Etapa 61 — certificado digital A1 e situação de prontidão para emissão real.
+    const { listFiscalCertificates, hasValidCertificate } = await import("./certificate.server");
+    const certificates = await listFiscalCertificates(admin, auth.workspaceId);
+    const certCheck = await hasValidCertificate(admin, auth.workspaceId, settings ? String(settings["certificate_id"] ?? "") || null : null);
+    return jsonResponse(req, {
+      data: {
+        settings: safe,
+        providers: FISCAL_PROVIDERS,
+        certificates,
+        certificate_check: certCheck,
+        services: ["nfse", "nfe", "nfce"],
+      },
+      error: null,
+    });
   }
 
   if (req.method === "PUT" || (req.method === "POST" && action === "settings")) {
@@ -354,6 +367,16 @@ async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
       serie: String(body.serie ?? "1").slice(0, 10),
       auto_issue_enabled: body.auto_issue_enabled === true,
       auto_issue_rules: (body.auto_issue_rules ?? {}) as Record<string, unknown>,
+      // Etapa 61 — dados fiscais completos: município/UF, serviços habilitados, certificado e ambiente.
+      municipality_code: String(body.municipality_code ?? "").replace(/\D/g, "").slice(0, 10),
+      municipality_name: String(body.municipality_name ?? "").slice(0, 120),
+      uf: String(body.uf ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2),
+      fiscal_services: Array.isArray(body.fiscal_services)
+        ? (body.fiscal_services as unknown[]).map(String).filter((s) => ["nfse", "nfe", "nfce"].includes(s)).slice(0, 3)
+        : [],
+      certificate_id: body.certificate_id ? String(body.certificate_id) : null,
+      provider_company_id: String(body.provider_company_id ?? "").slice(0, 120),
+      production_enabled: body.production_enabled === true,
       credentials_ciphertext: sealed,
       updated_by: auth.userId,
       updated_at: new Date().toISOString(),
@@ -369,6 +392,16 @@ async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
   }
 
   if (req.method === "POST" && action === "issue") {
+    // Etapa 61 — emissão em produção exige certificado A1 válido, credenciais e ambiente habilitado.
+    const settingsForIssue = await loadSettings(ctx);
+    if (settingsForIssue && String(settingsForIssue["environment"] ?? "homologation") === "production") {
+      if (settingsForIssue["production_enabled"] !== true) {
+        throw new ResponseError("Emissão em produção desativada. Ative o ambiente de produção nas configurações fiscais após validar certificado e credenciais.", 409);
+      }
+      const { hasValidCertificate } = await import("./certificate.server");
+      const certCheck = await hasValidCertificate(admin, auth.workspaceId, String(settingsForIssue["certificate_id"] ?? "") || null);
+      if (!certCheck.ok) throw new ResponseError(`Emissão em produção bloqueada: ${certCheck.reason}`, 409);
+    }
     const doc = await issueDocument(ctx, {
       charge_id: body.charge_id ? String(body.charge_id) : undefined,
       payment_id: body.payment_id ? String(body.payment_id) : undefined,

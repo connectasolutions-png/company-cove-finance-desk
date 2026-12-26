@@ -194,6 +194,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         integrations: ["int_public_api", "int_webhooks"],
         credentials: ["int_public_api", "int_webhooks"],
         "payment-homologation": ["int_mercadopago"],
+        // Etapa 61 — OAuth, templates WhatsApp Cloud, certificado fiscal, PIX Automático, split, Open Finance, IA, e-mail e pendências.
+        etapa61: ["int_public_api", "int_webhooks"],
         bi: ["fin_dashboard"],
       };
       const requiredFeatures = SUB_FEATURES[sub];
@@ -331,6 +333,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (sub === "payment-homologation") {
         const { handlePaymentHomologation } = await import("./advanced/payments/homologation.server");
         return await handlePaymentHomologation(advCtx);
+      }
+      // Etapa 61 — eliminação de pendências técnicas das integrações.
+      if (sub === "etapa61") {
+        const { handleEtapa61 } = await import("./advanced/etapa61.server");
+        return await handleEtapa61(advCtx);
       }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }

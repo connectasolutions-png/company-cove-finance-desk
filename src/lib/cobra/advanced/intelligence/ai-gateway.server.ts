@@ -225,6 +225,38 @@ export async function authorizeAiCall(
       `Limite mensal de ${config.monthly_request_limit} requisições de IA atingido.`,
     );
   }
+  // Etapa 61 — limite de consumo financeiro mensal (centavos) configurável por empresa.
+  try {
+    const { data: costRow } = await admin
+      .from("cf_ai_provider_config")
+      .select("monthly_limit_cents")
+      .eq("workspace_id", input.workspaceId)
+      .maybeSingle();
+    const limitCents = Math.round(Number((costRow as Record<string, unknown> | null)?.["monthly_limit_cents"] ?? 0));
+    if (limitCents > 0) {
+      const monthStart = new Date();
+      monthStart.setUTCDate(1);
+      monthStart.setUTCHours(0, 0, 0, 0);
+      const { data: usageRows } = await admin
+        .from("cf_ai_usage_logs")
+        .select("estimated_cost_cents")
+        .eq("workspace_id", input.workspaceId)
+        .gte("created_at", monthStart.toISOString())
+        .limit(5000);
+      const spent = ((usageRows ?? []) as Array<Record<string, unknown>>).reduce(
+        (sum, r) => sum + Number(r["estimated_cost_cents"] ?? 0),
+        0,
+      );
+      if (spent >= limitCents) {
+        return deny(
+          "limit_reached",
+          `Limite mensal de consumo de IA atingido (${(spent / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de ${(limitCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}).`,
+        );
+      }
+    }
+  } catch {
+    // Se o limite financeiro não puder ser verificado, mantém apenas o limite por requisições.
+  }
   const featureLimit = config.feature_limits[input.feature];
   if (typeof featureLimit === "number" && featureLimit > 0) {
     const usedFeature = await monthlyUsageCountForWorkspace(admin, input.workspaceId, input.feature);
@@ -512,6 +544,17 @@ export async function runCentralAiCall(
       const latency = Date.now() - started;
       const totalTokens = res.promptTokens + res.completionTokens;
       const cost = estimateCostCents(config, res.promptTokens, res.completionTokens);
+      // Etapa 61 — registra disponibilidade do provedor principal (best-effort).
+      const { recordProviderHealth } = await import("./ai-fallback.server");
+      await recordProviderHealth({
+        admin,
+        workspaceId: req.workspaceId,
+        provider: auth.provider,
+        model: auth.model,
+        ok: true,
+        latencyMs: latency,
+        message: "Chamada concluída com sucesso.",
+      });
       await logUsageForWorkspace(admin, req.workspaceId, req.userId ?? null, {
         feature: req.feature,
         provider: auth.provider,
@@ -563,6 +606,88 @@ export async function runCentralAiCall(
         consent_version: config.consent_version,
         data_sent_summary: dataSent,
       });
+      // Etapa 61 — monitoramento de disponibilidade do provedor principal.
+      const { recordProviderHealth, loadFallbackConfig, resolveFallbackKey } = await import("./ai-fallback.server");
+      await recordProviderHealth({
+        admin,
+        workspaceId: req.workspaceId,
+        provider: auth.provider,
+        model: auth.model,
+        ok: false,
+        latencyMs: latency,
+        message,
+      });
+      // Etapa 61 — fallback automático para o provedor alternativo, quando configurado.
+      const fb = await loadFallbackConfig(admin, req.workspaceId);
+      if (fb.fallback_enabled && fb.fallback_provider && fb.fallback_model) {
+        const fbKey = await resolveFallbackKey(admin, req.workspaceId);
+        if (fbKey) {
+          const fbStarted = Date.now();
+          try {
+            const fbRes = await callProvider({
+              provider: fb.fallback_provider as AiProviderName,
+              model: fb.fallback_model,
+              apiKey: fbKey,
+              systemPrompt: req.systemPrompt,
+              messages,
+              temperature: Number.isFinite(req.temperature) ? Number(req.temperature) : 0.2,
+              maxTokens: Math.max(64, Math.min(2000, Math.round(req.maxTokens ?? 400))),
+              timeoutMs: Math.max(3000, Math.min(60000, Math.round(req.timeoutMs ?? DEFAULT_TIMEOUT_MS))),
+            });
+            const fbLatency = Date.now() - fbStarted;
+            const fbTotal = fbRes.promptTokens + fbRes.completionTokens;
+            await logUsageForWorkspace(admin, req.workspaceId, req.userId ?? null, {
+              feature: req.feature,
+              provider: fb.fallback_provider,
+              model: fb.fallback_model,
+              status: "ok",
+              prompt_tokens: fbRes.promptTokens,
+              completion_tokens: fbRes.completionTokens,
+              total_tokens: fbTotal,
+              estimated_cost_cents: 0,
+              latency_ms: fbLatency,
+              cache_key: req.cacheKey ?? "",
+              consent_version: config.consent_version,
+              data_sent_summary: dataSent,
+            });
+            await recordProviderHealth({
+              admin,
+              workspaceId: req.workspaceId,
+              provider: fb.fallback_provider,
+              model: fb.fallback_model,
+              ok: true,
+              latencyMs: fbLatency,
+              message: "Resposta obtida pelo provedor alternativo (fallback).",
+            });
+            return {
+              ok: true,
+              cached: false,
+              text: fbRes.text,
+              provider: fb.fallback_provider,
+              model: fb.fallback_model,
+              reason: `Provedor principal indisponível (${message}). Resposta obtida pelo provedor alternativo.`,
+              code: "ok",
+              promptTokens: fbRes.promptTokens,
+              completionTokens: fbRes.completionTokens,
+              totalTokens: fbTotal,
+              estimatedCostCents: 0,
+              latencyMs: fbLatency,
+              dataSent,
+            };
+          } catch (fbErr) {
+            const fbMessage = sanitizeErrorText(fbErr instanceof Error ? fbErr.message : "Falha no provedor alternativo.");
+            await recordProviderHealth({
+              admin,
+              workspaceId: req.workspaceId,
+              provider: fb.fallback_provider,
+              model: fb.fallback_model,
+              ok: false,
+              latencyMs: Date.now() - fbStarted,
+              message: fbMessage,
+            });
+          }
+        }
+      }
       return {
         ok: false,
         cached: false,

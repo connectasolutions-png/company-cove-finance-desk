@@ -87,6 +87,14 @@ async function handle({ request }: { request: Request }) {
         const erpQueue = await import("@/lib/cobra/advanced/integrations/erp-queue.server")
           .then((m) => m.processErpQueue({ admin, workspaceId, limit: 20 }))
           .catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
+        // Etapa 61 — renovação automática de tokens OAuth (antecipada, com trava e backoff).
+        const oauthRefresh = await import("@/lib/cobra/advanced/integrations/oauth-tokens.server")
+          .then((m) => m.processDueOAuthRefreshes({ admin, workspaceId, limit: 20 }))
+          .catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
+        // Etapa 61 — geração de cobranças recorrentes do PIX Automático (idempotente).
+        const pixAuto = await import("@/lib/cobra/advanced/pix-auto.server")
+          .then((m) => m.generateDuePixAutomaticCharges({ admin, workspaceId }))
+          .catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
         // Fase 52 — conciliação automática PIX independente do webhook (backoff + claim atômico).
         const { runPixReconciliation } = await import("@/lib/cobra/advanced/pix-robustez.server");
         const pixReconciliation = await runPixReconciliation({
@@ -112,7 +120,7 @@ async function handle({ request }: { request: Request }) {
               workspaceId,
               origin,
               force: true,
-              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation, smart_dunning: smartDunning, erp_queue: erpQueue },
+              runDetails: { contract_billing: billing, webhook_retry: webhookRetry, pix_reconciliation: pixReconciliation, smart_dunning: smartDunning, erp_queue: erpQueue, oauth_refresh: oauthRefresh, pix_auto: pixAuto },
             }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }))),
           };
         } else {
@@ -135,6 +143,8 @@ async function handle({ request }: { request: Request }) {
               pix_reconciliation: pixReconciliation,
               smart_dunning: smartDunning,
               erp_queue: erpQueue,
+              oauth_refresh: oauthRefresh,
+              pix_auto: pixAuto,
             },
           });
         }
@@ -169,6 +179,8 @@ async function handle({ request }: { request: Request }) {
           pix_reconciliation: pixReconciliation,
           smart_dunning: smartDunning,
           erp_queue: erpQueue,
+          oauth_refresh: oauthRefresh,
+          pix_auto: pixAuto,
           duration_ms: durationMs,
         });
       } finally {
