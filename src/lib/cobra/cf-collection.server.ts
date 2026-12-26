@@ -253,6 +253,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         const { handleIntelligence } = await import("./advanced/intelligence/index.server");
         return await handleIntelligence(advCtx);
       }
+      // Etapa 79 — agente de ajuda (disponível para todos os planos; não exige int_ai).
+      if (sub === "help-agent") {
+        const { handleHelpAgent } = await import("./advanced/help-agent.server");
+        return await handleHelpAgent(advCtx);
+      }
       if (sub === "planning") {
         const { handlePlanning } = await import("./advanced/planning/index.server");
         return await handlePlanning(advCtx);

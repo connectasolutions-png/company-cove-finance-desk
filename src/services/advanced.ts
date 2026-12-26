@@ -848,6 +848,17 @@ export const advancedApi = {
     history: () => request<Array<Record<string, unknown>>>("ai", { query: { action: "history" } }),
   },
 
+  helpAgent: {
+    ask: (
+      question: string,
+      history?: Array<{ role: "user" | "assistant"; content: string }>,
+    ) =>
+      request<HelpAgentAnswer>("help-agent", {
+        method: "POST",
+        body: { question, history: history ?? [] },
+      }),
+  },
+
   intelligence: {
     analytics: (params: { from: string; to: string; client_id?: string; category?: string; status?: string }) =>
       request<IntelAnalytics>("intelligence", { query: { section: "analytics", ...params } }),
@@ -2106,6 +2117,16 @@ export interface IntelAlert {
   recommendation: string;
   status: "active" | "read" | "archived";
   last_seen_at: string;
+}
+
+export interface HelpAgentAnswer {
+  answer: string;
+  steps: string[];
+  links: Array<{ label: string; to: string }>;
+  topic: string;
+  source: "knowledge_base" | "ai";
+  suggestions: string[];
+  generated_at: string;
 }
 
 export interface IntelAnswer {
