@@ -13,6 +13,7 @@ import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
 import { LandingPlans } from "@/components/public/landing/LandingPlans";
 import { LandingFaq } from "@/components/public/landing/LandingFaq";
 import { LandingAi } from "@/components/public/landing/LandingAi";
+import { LandingBudgetRule } from "@/components/public/landing/LandingBudgetRule";
 import { LandingAuthCard, type AuthMode } from "@/components/public/landing/LandingAuthCard";
 import { PromoBanner } from "@/components/public/landing/PromoBanner";
 import { SUPPORT_EMAIL } from "@/components/public/landing/landingData";
@@ -213,6 +214,7 @@ export const SalesPage: React.FC = () => {
         <SalesSolution />
         <SalesSteps />
         <LandingAi onSignup={() => scrollToAccess("signup")} />
+        <LandingBudgetRule onSignup={() => scrollToAccess("signup")} />
         <SalesDifferentials />
 
         <div id="planos-venda">

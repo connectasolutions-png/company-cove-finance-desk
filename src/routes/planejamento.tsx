@@ -17,6 +17,9 @@ const CategoriesPanel = lazy(() =>
 const GoalsPanel = lazy(() =>
   import("@/components/planning/GoalsPanel").then((m) => ({ default: m.GoalsPanel })),
 );
+const BudgetRulePanel = lazy(() =>
+  import("@/components/planning/BudgetRulePanel").then((m) => ({ default: m.BudgetRulePanel })),
+);
 const GoalsIntelPanel = lazy(() =>
   import("@/components/goals/GoalsIntelPanel").then((m) => ({ default: m.GoalsIntelPanel })),
 );
@@ -39,6 +42,7 @@ const TABS = [
   { key: "cost-centers", label: "Centros de custo" },
   { key: "categories", label: "Categorias e regras" },
   { key: "goals", label: "Metas" },
+  { key: "budget-rule", label: "Regra 50/30/20" },
   { key: "goals-intel", label: "Metas e indicadores" },
   { key: "profitability", label: "Rentabilidade" },
   { key: "scenarios", label: "Cenários" },
@@ -76,6 +80,7 @@ function PlanningPage() {
         {tab === "cost-centers" ? <CostCentersPanel /> : null}
         {tab === "categories" ? <CategoriesPanel /> : null}
         {tab === "goals" ? <GoalsPanel /> : null}
+        {tab === "budget-rule" ? <BudgetRulePanel /> : null}
         {tab === "goals-intel" ? <GoalsIntelPanel /> : null}
         {tab === "profitability" ? <ProfitabilityPanel /> : null}
         {tab === "scenarios" ? <ScenariosPanel /> : null}

@@ -1009,6 +1009,16 @@ export const advancedApi = {
         query: { section: "categories", action: "history" },
       }),
     goals: () => request<PlanningGoalsPayload>("planning", { query: { section: "goals" } }),
+    budgetRule: (month?: string) =>
+      request<PlanningBudgetRulePayload>("planning", {
+        query: { section: "budget-rule", month },
+      }),
+    saveBudgetRule: (payload: Record<string, unknown>, month?: string) =>
+      request<PlanningBudgetRulePayload>("planning", {
+        method: "POST",
+        query: { section: "budget-rule", month },
+        body: payload,
+      }),
     createGoal: (payload: Record<string, unknown>) =>
       request<Record<string, unknown>>("planning", {
         method: "POST",
@@ -2404,6 +2414,65 @@ export interface PlanningGoalsPayload {
   goals: PlanningGoalRow[];
   kinds: Array<{ key: string; label: string }>;
   history: Array<{ month: string; income_cents: number; expense_cents: number; result_cents: number }>;
+}
+
+// ── Etapa 80 — Regra 50/30/20 e ajuda para economizar ──
+export type BudgetRuleBucketKey = "needs" | "wants" | "savings";
+
+export interface PlanningBudgetRuleBucket {
+  key: BudgetRuleBucketKey;
+  label: string;
+  description: string;
+  target_pct: number;
+  target_cents: number;
+  actual_cents: number;
+  actual_pct: number;
+  diff_cents: number;
+  status: "ok" | "warn" | "over" | "below" | "no_base";
+}
+
+export interface PlanningBudgetRuleCategory {
+  category: string;
+  total_cents: number;
+  bucket: BudgetRuleBucketKey;
+  share_pct: number;
+  overridden: boolean;
+}
+
+export interface PlanningBudgetRulePayload {
+  config: {
+    needs_pct: number;
+    wants_pct: number;
+    savings_pct: number;
+    income_target_cents: number;
+    category_overrides: Record<string, BudgetRuleBucketKey>;
+    notes: string;
+  };
+  month: string;
+  month_label: string;
+  base_cents: number;
+  base_source: "income" | "target" | "none";
+  income_cents: number;
+  expense_cents: number;
+  leftover_cents: number;
+  buckets: PlanningBudgetRuleBucket[];
+  categories: PlanningBudgetRuleCategory[];
+  history: Array<{
+    month: string;
+    label: string;
+    income_cents: number;
+    needs_cents: number;
+    wants_cents: number;
+    savings_cents: number;
+    needs_pct: number;
+    wants_pct: number;
+    savings_pct: number;
+  }>;
+  tips: string[];
+  score: number;
+  score_label: string;
+  rule_reference: string;
+  disclaimer: string;
 }
 
 export interface PlanningProfitRow {

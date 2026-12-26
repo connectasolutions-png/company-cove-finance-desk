@@ -240,6 +240,11 @@ export const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
       "Sim. O sistema tem duas camadas de IA: o Agente de ajuda, um chat dentro do sistema que responde dúvidas de uso com passo a passo e link para a tela certa (disponível em todos os planos pela base de conhecimento oficial), e a Inteligência financeira, que analisa MRR, inadimplência, ticket médio, tendências e padrões de recebimento. A IA generativa é opcional: a partir do plano Pro, a empresa pode conectar OpenAI, Gemini ou Anthropic com a própria chave, dentro dos limites mensais do plano e com consentimento registrado.",
   },
   {
+    question: "O Connect Finance ajuda a economizar com a regra 50/30/20?",
+    answer:
+      "Sim. Em Planejamento → Regra 50/30/20 o sistema divide a renda em 50% para necessidades essenciais, 30% para desejos e crescimento e 20% para reserva, investimentos e dívidas. O painel compara a regra com as receitas e despesas reais do mês, mostra a aderência de cada faixa, classifica as categorias (e permite reclassificar), apresenta a evolução dos últimos 6 meses, sugere ações práticas para economizar e cria uma meta de reserva com um clique. O agente de ajuda com IA também explica a regra e dá dicas.",
+  },
+  {
     question: "Posso automatizar cobranças pelo WhatsApp?",
     answer:
       "Sim. Com a sua instância Evolution API configurada, a régua de cobrança e as campanhas enviam mensagens respeitando consentimento, opt-out e limites de envio do seu plano.",

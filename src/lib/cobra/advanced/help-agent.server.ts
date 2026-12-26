@@ -175,6 +175,25 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "regra_50_30_20",
+    title: "Regra 50/30/20 e ajuda para economizar",
+    keywords: ["50/30/20", "50 30 20", "regra 50", "regra do orcamento", "economizar", "economia", "poupar", "poupanca", "reserva de emergencia", "guardar dinheiro", "necessidades", "desejos", "dividir renda", "orcamento pessoal", "orcamento familiar", "educacao financeira", "reduzir gastos", "cortar gastos", "como economizar"],
+    answer:
+      "O Connect Finance tem a aba Planejamento → Regra 50/30/20, que aplica a regra popularizada por Elizabeth Warren e Amelia Warren Tyagi (livro 'All Your Worth', 2005): 50% da renda para necessidades essenciais (aluguel, folha, impostos, fornecedores, energia, internet, contabilidade), 30% para desejos e crescimento (lazer, eventos, marketing discricionário, equipamentos, assinaturas opcionais) e 20% para reserva, investimentos e pagamento de dívidas. O painel usa as receitas e despesas reais do mês (ou uma renda de referência que você informar), mostra a aderência em cada faixa, classifica as categorias automaticamente e permite reclassificar cada categoria entre Necessidades, Desejos e Reserva. Também traz uma lista de ações práticas para economizar, a evolução dos últimos 6 meses e o botão 'Criar meta de reserva', que gera uma meta na aba Metas. Para economizar mais: reduza a inadimplência com a régua de cobrança e o PIX com baixa automática, renegocie custos fixos, defina teto mensal para desejos e separe a reserva logo que o dinheiro entra.",
+    steps: [
+      "Abra Planejamento → Regra 50/30/20.",
+      "Confira a base de cálculo: receitas do mês ou informe uma renda de referência.",
+      "Veja a aderência de Necessidades (50%), Desejos (30%) e Reserva (20%).",
+      "Reclassifique as categorias que estiverem no grupo errado e clique em Salvar regra.",
+      "Siga as dicas de economia e clique em Criar meta de reserva para acompanhar a meta na aba Metas.",
+    ],
+    links: [
+      { label: "Planejamento", to: "/planejamento" },
+      { label: "Financeiro", to: "/financeiro" },
+      { label: "Metas", to: "/planejamento" },
+    ],
+  },
+  {
     id: "conciliacao",
     title: "Conciliação de pagamentos",
     keywords: ["conciliacao", "conciliar", "divergencia", "extrato", "ofx", "cnab", "baixa", "pagamento nao identificado"],
@@ -330,15 +349,21 @@ export const GUIDE_SECTIONS: Array<{ id: string; title: string; content: string 
     content:
       "Planos oficiais: Gratuito (7 dias), Básico, Pro, Business e Vitalício. Cada plano define limites de clientes, cobranças, mensagens, usuários, instâncias de WhatsApp e consumo de IA por mês. A IA está incluída a partir do Pro; API pública, webhooks e White Label (mediante liberação) a partir do Business; o Vitalício inclui tudo sem mensalidade. Na Administração, contas com White Label ativo têm acesso completo (usuários, planos, assinaturas, parceiros, campanhas, licenças, backup, publicação, SEO); as demais têm acesso básico à configuração da plataforma (visão geral, configurações gerais, integrações, suporte, auditoria, acessos, saúde e diagnóstico).",
   },
+  {
+    id: "regra-50-30-20",
+    title: "Regra 50/30/20 e Ajuda para Economizar",
+    content:
+      "Em Planejamento → Regra 50/30/20 o sistema aplica a regra 50/30/20 (Elizabeth Warren e Amelia Warren Tyagi, 'All Your Worth', 2005): 50% da renda para necessidades essenciais, 30% para desejos e crescimento e 20% para reserva, investimentos e dívidas. O cálculo usa as receitas e despesas reais do mês selecionado ou uma renda de referência informada. O painel mostra a aderência de cada faixa (Dentro da meta, Atenção, Acima/Abaixo da meta), a classificação automática das categorias por palavras-chave (aluguel, folha, impostos e fornecedores em Necessidades; lazer, eventos, marketing e equipamentos em Desejos; reserva, investimento, aplicação e dívidas em Reserva), permite reclassificar cada categoria e salvar a regra por empresa. A sobra do mês (receitas menos despesas) é somada à Reserva. Há ainda uma lista de ações práticas para economizar, a evolução dos últimos 6 meses e o botão 'Criar meta de reserva', que cria uma meta do tipo Reserva financeira na aba Metas. O percentual pode ser ajustado (desde que a soma seja 100%) e o botão 'Restaurar 50/30/20' volta ao padrão.",
+  },
 ];
 
 const DEFAULT_SUGGESTIONS = [
   "Como criar minha primeira cobrança PIX?",
   "Como conectar o WhatsApp?",
   "Como ativar a inteligência artificial?",
+  "Como usar a regra 50/30/20 para economizar?",
   "Quais são os planos e limites?",
   "Como funciona o portal do cliente?",
-  "Como convidar alguém para a equipe?",
 ];
 
 function normalize(text: string): string {
@@ -369,7 +394,7 @@ function buildKnowledgeAnswer(question: string): HelpAgentAnswer {
   if (matches.length === 0) {
     return {
       answer:
-        "Não encontrei um assunto específico na base de ajuda. Posso orientar sobre cobranças PIX, clientes, WhatsApp, automação, inteligência artificial, planos, portal do cliente, financeiro, conciliação, contratos, CRM, relatórios, integrações, equipe, segurança e White Label. Reformule a pergunta, escolha uma sugestão abaixo ou abra o Guia de Uso completo do sistema.",
+        "Não encontrei um assunto específico na base de ajuda. Posso orientar sobre cobranças PIX, clientes, WhatsApp, automação, inteligência artificial, regra 50/30/20 e economia, planos, portal do cliente, financeiro, conciliação, contratos, CRM, relatórios, integrações, equipe, segurança e White Label. Reformule a pergunta, escolha uma sugestão abaixo ou abra o Guia de Uso completo do sistema.",
       steps: [],
       links: [{ label: "Guia do usuário", to: "/guia.html" }],
       topic: "geral",
@@ -401,7 +426,7 @@ function buildKnowledgeAnswer(question: string): HelpAgentAnswer {
 }
 
 const HELP_SYSTEM_PROMPT =
-  "Você é o agente de ajuda oficial do Connect Finance, um sistema brasileiro de gestão financeira, cobranças PIX, automação de cobrança no WhatsApp (Evolution API), CRM, contratos, portal do cliente e inteligência artificial. Responda em português do Brasil, de forma objetiva e cordial, em no máximo 6 frases, explicando o passo a passo dentro do sistema e citando os nomes exatos dos menus e botões. Use SOMENTE as informações fornecidas no contexto (base de ajuda + Guia de Uso oficial do sistema); se não souber, diga que não encontrou e indique o botão de ajuda (?) no topo da tela, o Guia do usuário (/guia.html) ou Ajuda e suporte. Nunca invente telas, botões, integrações ou valores de planos. Nunca prometa executar ações: você apenas orienta. Quando a pergunta envolver configuração, integração, PIX, WhatsApp, automação, CRM, financeiro, segurança, planos ou acesso administrativo, priorize o conteúdo do Guia de Uso oficial.";
+  "Você é o agente de ajuda oficial do Connect Finance, um sistema brasileiro de gestão financeira, cobranças PIX, automação de cobrança no WhatsApp (Evolution API), CRM, contratos, portal do cliente e inteligência artificial. Responda em português do Brasil, de forma objetiva e cordial, em no máximo 6 frases, explicando o passo a passo dentro do sistema e citando os nomes exatos dos menus e botões. Use SOMENTE as informações fornecidas no contexto (base de ajuda + Guia de Uso oficial do sistema); se não souber, diga que não encontrou e indique o botão de ajuda (?) no topo da tela, o Guia do usuário (/guia.html) ou Ajuda e suporte. Nunca invente telas, botões, integrações ou valores de planos. Nunca prometa executar ações: você apenas orienta. Quando a pergunta envolver configuração, integração, PIX, WhatsApp, automação, CRM, financeiro, segurança, planos ou acesso administrativo, priorize o conteúdo do Guia de Uso oficial. Quando a pergunta for sobre economia, orçamento ou regra 50/30/20, explique a regra (50% necessidades, 30% desejos, 20% reserva) e indique Planejamento → Regra 50/30/20, onde o sistema calcula a aderência com os dados reais da empresa e oferece dicas para economizar.";
 
 export async function handleHelpAgent(ctx: AdvCtx): Promise<Response> {
   const { req, admin, auth, body } = ctx;

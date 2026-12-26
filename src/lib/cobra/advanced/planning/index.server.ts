@@ -7,6 +7,7 @@ import { handleBudgets } from "./budgets.server";
 import { handleCostCenterResults } from "./cost-centers.server";
 import { handleCategories } from "./categories.server";
 import { handleGoals } from "./goals.server";
+import { handleBudgetRule } from "./budget-rule.server";
 import { handleScenarios } from "./scenarios.server";
 import { handlePlanningReports } from "./reports.server";
 
@@ -18,6 +19,7 @@ export async function handlePlanning(ctx: AdvCtx): Promise<Response> {
   if (section === "cost-centers") return handleCostCenterResults(ctx);
   if (section === "categories") return handleCategories(ctx);
   if (section === "goals") return handleGoals(ctx);
+  if (section === "budget-rule") return handleBudgetRule(ctx);
   if (section === "scenarios") return handleScenarios(ctx);
   if (section === "reports") return handlePlanningReports(ctx);
 

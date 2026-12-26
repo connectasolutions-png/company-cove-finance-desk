@@ -15,7 +15,7 @@ interface ChatMessage {
 const QUICK_QUESTIONS = [
   "Como criar minha primeira cobrança PIX?",
   "Como conectar o WhatsApp?",
-  "Como ativar a inteligência artificial?",
+  "Como usar a regra 50/30/20 para economizar?",
   "Quais são os planos e limites?",
 ];
 

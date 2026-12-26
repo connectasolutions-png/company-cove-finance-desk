@@ -8,6 +8,7 @@ import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
 import { LandingBenefits, LandingFeatures } from "./LandingBenefits";
 import { LandingAi } from "./LandingAi";
+import { LandingBudgetRule } from "./LandingBudgetRule";
 import { LandingPortal } from "./LandingPortal";
 import { LandingIntegrations } from "./LandingIntegrations";
 import { LandingPartners } from "./LandingPartners";
@@ -89,6 +90,7 @@ export const LandingPage: React.FC = () => {
         <LandingBenefits />
         <LandingFeatures />
         <LandingAi onSignup={() => scrollToAccess("signup")} />
+        <LandingBudgetRule onSignup={() => scrollToAccess("signup")} />
         <LandingPortal />
         <LandingIntegrations />
         <LandingPartners />
