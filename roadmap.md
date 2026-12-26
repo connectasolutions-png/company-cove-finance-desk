@@ -149,5 +149,5 @@
 - [x] Remover credencial central do código, exigir token original no reaproveitamento de compra e proteger listagem global de empresas.
 - [x] Impedir que licença suspensa seja reativada pelo fallback de aprovação.
 - [x] Verificar 31 testes das correções, compilação e permissões reais; atualizar somente os achados selecionados corrigidos.
-- [ ] Revisão independente em andamento; testes antigos fora do escopo apresentaram 14 falhas e não foram alterados.
+- [x] Revisão independente concluída sem achados críticos ou altos; testes antigos fora do escopo apresentaram 14 falhas e não foram alterados.
 - [ ] Proprietário: substituir a credencial central da Evolution exposta anteriormente.
