@@ -468,7 +468,26 @@ describe("Etapa 18 — checkout autenticado e idempotência", () => {
 });
 
 describe("Etapa 18 — compra pública idempotente e webhook", () => {
-  it("reaproveita compra pública pendente do mesmo e-mail e plano", async () => {
+  it.each([undefined, "invalid", "b".repeat(64)])("does not retrieve another buyer's checkout without their token: %s", async (token) => {
+    const db = fakeDb((table, ops) => {
+      if (table === "cf_platform_plans") return { data: { id: "plan-pro", slug: "pro", name: "Pro", billing_type: "monthly", monthly_price_cents: 3990 } };
+      if (table === "cf_plan_purchases" && ops.some((op) => op.method === "gt")) {
+        const hashFilter = ops.find((op) => op.method === "eq" && op.args[0] === "access_token_hash");
+        if (!hashFilter) return { data: { id: "victim", pix_qr_code: "private-pix" } };
+      }
+      return { data: null, error: null };
+    });
+    adminHolder.client = db.client;
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const response = await publicCheckout(new Request("https://app.example/api/public/cf-plan-checkout?action=create", {
+      method: "POST", body: JSON.stringify({ plan_slug: "pro", name: "Maria Silva", email: "maria@example.com", access_token: token }),
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private-pix");
+    expect(db.calls.some((call) => call.table === "cf_plan_purchases" && call.ops.some((op) => op.method === "update"))).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+  it("reaproveita compra pública somente com o token original sem substituí-lo", async () => {
     const db = fakeDb((table, ops) => {
       if (table === "cf_platform_plans") {
         return { data: { id: "plan-pro", slug: "pro", name: "Pro", billing_type: "monthly", monthly_price_cents: 3990 } };
@@ -502,14 +521,16 @@ describe("Etapa 18 — compra pública idempotente e webhook", () => {
     const res = await publicCheckout(
       new Request("https://app.example/api/public/cf-plan-checkout?action=create", {
         method: "POST",
-        body: JSON.stringify({ plan_slug: "pro", name: "Maria Silva", email: "maria@example.com" }),
+        body: JSON.stringify({ plan_slug: "pro", name: "Maria Silva", email: "maria@example.com", access_token: "a".repeat(64) }),
       }),
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { purchase_id: string; reused: boolean; access_token: string } };
     expect(body.data.purchase_id).toBe("purchase-old");
     expect(body.data.reused).toBe(true);
-    expect(body.data.access_token.length).toBeGreaterThan(20);
+    expect(body.data.access_token).toBe("a".repeat(64));
+    expect(db.calls.some((call) => call.ops.some((op) => op.method === "eq" && op.args[0] === "access_token_hash"))).toBe(true);
+    expect(db.calls.some((call) => call.table === "cf_plan_purchases" && call.ops.some((op) => op.method === "update"))).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

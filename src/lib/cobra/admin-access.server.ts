@@ -49,10 +49,11 @@ export async function hasActiveWhiteLabel(admin: SupabaseClient, userId: string)
   if (partnerIds.length === 0) return false;
 
   const nowIso = new Date().toISOString();
-  const { data: licenses } = await admin
+  const { data: licenses, error: licenseError } = await admin
     .from("cf_wl_licenses")
     .select("partner_id, status, expires_at, trial_ends_at")
     .in("partner_id", partnerIds);
+  if (licenseError) return false;
   for (const raw of licenses ?? []) {
     const row = raw as Record<string, unknown>;
     const status = String(row["status"] ?? "");
@@ -62,11 +63,15 @@ export async function hasActiveWhiteLabel(admin: SupabaseClient, userId: string)
     if (status === "trial" && (!trialEnds || trialEnds >= nowIso)) return true;
   }
 
+  const licensedPartnerIds = new Set((licenses ?? []).map((row) => String(row.partner_id)));
+  const unlicensedPartnerIds = partnerIds.filter((id) => !licensedPartnerIds.has(id));
+  if (!unlicensedPartnerIds.length) return false;
+
   // Fallback: parceiro aprovado para White Label mesmo sem linha de licença criada.
   const { data: partners } = await admin
     .from("cf_partners")
     .select("id, status, approval_status, white_label_approved")
-    .in("id", partnerIds);
+    .in("id", unlicensedPartnerIds);
   return (partners ?? []).some((raw) => {
     const p = raw as Record<string, unknown>;
     const approved = String(p["approval_status"] ?? "approved") === "approved";
@@ -97,7 +102,7 @@ export async function resolveAdminAccess(req: Request): Promise<AdminAccess> {
   const identity = await requireAuthenticatedUser(req);
   const client = createUserClient(req);
   const admin = identity.admin;
-  const isGlobalAdmin = await checkGlobalAdmin(admin, identity.userId);
+  const isGlobalAdmin = await checkGlobalAdmin(client, identity.userId);
   const whiteLabelActive = isGlobalAdmin ? true : await hasActiveWhiteLabel(admin, identity.userId);
   let tier: AdminTier = "none";
   if (isGlobalAdmin || whiteLabelActive) {

@@ -57,6 +57,13 @@
       "when": 1797936938469,
       "tag": "0007_phase0_integration_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798319217396,
+      "tag": "0008_restrict_selected_financial_rpcs_and_payment_writes",
+      "breakpoints": true
     }
   ]
 }

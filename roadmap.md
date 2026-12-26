@@ -143,3 +143,11 @@
 - [x] Área administrativa reformulada: menu lateral agrupado por tema (Visão geral, Clientes e planos, Comercial e parceiros, White Label, Operação e suporte, Publicação e qualidade, Sistema) em `src/components/admin/adminSections.ts`, com busca visual mais limpa, cabeçalho da seção ativa e atalhos rápidos no dashboard global.
 - [x] Seção "Planos e funcionalidades" (`section=plans`) concentra edição de preços, limites e recursos dos planos; "Assinaturas" mantém a gestão por empresa.
 - [ ] Pendências externas: Publish → Update no Lovable para publicar a nova área administrativa.
+
+## Correções de segurança selecionadas
+- [x] Restringir cinco funções financeiras e alterações diretas de pagamentos ao servidor.
+- [x] Remover credencial central do código, exigir token original no reaproveitamento de compra e proteger listagem global de empresas.
+- [x] Impedir que licença suspensa seja reativada pelo fallback de aprovação.
+- [x] Verificar 31 testes das correções, compilação e permissões reais; atualizar somente os achados selecionados corrigidos.
+- [ ] Revisão independente em andamento; testes antigos fora do escopo apresentaram 14 falhas e não foram alterados.
+- [ ] Proprietário: substituir a credencial central da Evolution exposta anteriormente.

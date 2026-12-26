@@ -57,6 +57,9 @@ export async function handleRequest(req: Request) {
         },
         error: null,
       });
+    if (action === "companies" && !access.isGlobalAdmin) {
+      throw new ResponseError("Acesso exclusivo do administrador global.", 403);
+    }
     // Etapa 77 — contas sem White Label ativo ficam restritas à configuração básica da plataforma.
     if (!canRunAdminAction(tier, action)) {
       throw new ResponseError(FULL_ACCESS_REQUIRED_MESSAGE, 403);

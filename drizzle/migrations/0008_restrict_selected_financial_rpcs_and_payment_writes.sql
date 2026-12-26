@@ -1,0 +1,12 @@
+REVOKE EXECUTE ON FUNCTION public.cf_apply_mp_payment_status(uuid,text,text,text,text,bigint,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cf_apply_mp_payment_status(uuid,text,text,text,text,bigint,text) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.cf_apply_mp_payment_status_v2(uuid,text,text,text,text,bigint,text,bigint,bigint,text,date,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cf_apply_mp_payment_status_v2(uuid,text,text,text,text,bigint,text,bigint,bigint,text,date,text) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.cf_privacy_export_client(uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cf_privacy_export_client(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.cf_pix_recon_claim(uuid,text,integer,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cf_pix_recon_claim(uuid,text,integer,integer) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.cf_recovery_campaign_claim(uuid,uuid,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cf_recovery_campaign_claim(uuid,uuid,integer) TO service_role;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.cf_charge_payments FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.cf_charge_payments TO service_role;

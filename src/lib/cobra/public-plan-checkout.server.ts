@@ -396,35 +396,31 @@ export async function handleRequest(req: Request): Promise<Response> {
         });
       }
 
-      // Etapa 18 — idempotência: reaproveita PIX pendente e ainda válido do mesmo e-mail/plano
-      // (evita cobranças duplicadas quando o visitante abandona o checkout e tenta de novo).
-      const { data: reusable } = await admin
+      // Somente quem possui o token original pode recuperar esta compra.
+      const reuseToken = String(body.access_token ?? "");
+      const reuseHash = /^[a-f0-9]{64}$/.test(reuseToken) ? await sha256Hex(reuseToken) : null;
+      const { data: reusable } = reuseHash ? await admin
         .from("cf_plan_purchases")
         .select(
           "id,plan_slug,plan_name,billing_type,amount_cents,discount_cents,coupon_code,pix_qr_code,pix_qr_code_base64,pix_ticket_url,pix_expires_at,partner_id,partner_offer_id",
         )
         .eq("payer_email", email)
+        .eq("access_token_hash", reuseHash)
         .eq("plan_slug", slug)
         .eq("status", "pending")
         .gt("pix_expires_at", new Date().toISOString())
         .order("created_at", { ascending: false })
         .limit(1)
-        .maybeSingle();
+        .maybeSingle() : { data: null };
       const sameAttribution =
         String(reusable?.partner_id ?? "") === String(attribution.partner?.id ?? "") &&
         String(reusable?.partner_offer_id ?? "") === String(attribution.offer?.id ?? "");
       if (reusable && reusable.pix_qr_code && sameAttribution) {
-        const freshToken = generateToken();
-        const freshHash = await sha256Hex(freshToken);
-        await admin
-          .from("cf_plan_purchases")
-          .update({ access_token_hash: freshHash, updated_at: new Date().toISOString() })
-          .eq("id", reusable.id);
         return jsonResponse(req, {
           data: {
             mode: "checkout",
             purchase_id: reusable.id,
-            access_token: freshToken,
+            access_token: reuseToken,
             plan_slug: reusable.plan_slug,
             plan_name: reusable.plan_name,
             billing_type: reusable.billing_type,

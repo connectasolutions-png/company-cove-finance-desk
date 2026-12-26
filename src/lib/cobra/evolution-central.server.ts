@@ -10,12 +10,11 @@ import { validateEvolutionBaseUrl } from "./advanced/evolution-wl-rules";
 /** Infraestrutura Evolution API central pré-cadastrada do Connect Finance. */
 export const FIXED_CENTRAL_EVOLUTION = {
   baseUrl: "https://evo.sysautomatic.com.br",
-  apiKey: "c83d6b0404b72d11aa06b801ef27455e",
 } as const;
 
 /**
  * Credenciais fixas da infraestrutura central.
- * Prioridade: secrets de ambiente (quando definidos) → constantes pré-cadastradas.
+ * A chave vem exclusivamente dos secrets; nunca há uma chave de fallback no código.
  */
 export function fixedCentralEvolution(): { baseUrl: string; apiKey: string } | null {
   const envUrl =
@@ -27,7 +26,7 @@ export function fixedCentralEvolution(): { baseUrl: string; apiKey: string } | n
       ? String(process.env["EVOLUTION_API_KEY"] ?? process.env["EVOLUTION_APIKEY"] ?? "").trim()
       : "";
   const rawUrl = envUrl || FIXED_CENTRAL_EVOLUTION.baseUrl;
-  const apiKey = envKey || FIXED_CENTRAL_EVOLUTION.apiKey;
+  const apiKey = envKey;
   if (!rawUrl || !apiKey) return null;
   const check = validateEvolutionBaseUrl(rawUrl);
   if (!check.valid) return null;
