@@ -110,18 +110,7 @@ export const SalesPage: React.FC = () => {
             <span className="font-display font-bold text-lg tracking-tight">{brandName}</span>
           </a>
 
-          <nav aria-label="Navegação da página de vendas" className="hidden lg:flex items-center gap-6 text-sm font-semibold">
-            {NAV_LINKS.map((item) => (
-              <a key={item.href} href={item.href} className="cf-landing-navlink">
-                {item.label}
-              </a>
-            ))}
-            <Link to="/site" className="cf-landing-navlink">
-              Site institucional
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <PwaInstallButton />
             <button
               type="button"
@@ -135,14 +124,14 @@ export const SalesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollToAccess("login")}
-              className="cf-btn-secondary px-4 py-2 text-sm hidden sm:inline-flex"
+              className="cf-btn-secondary whitespace-nowrap px-4 py-2 text-sm hidden sm:inline-flex"
             >
               Entrar
             </button>
             <button
               type="button"
               onClick={() => scrollToAccess("signup")}
-              className="cf-btn-primary px-4 py-2 text-sm hidden sm:inline-flex items-center gap-1.5"
+              className="cf-btn-primary whitespace-nowrap px-4 py-2 text-sm hidden sm:inline-flex items-center gap-1.5"
             >
               Começar agora <ArrowRight className="w-4 h-4" />
             </button>
@@ -151,17 +140,19 @@ export const SalesPage: React.FC = () => {
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
               aria-expanded={menuOpen}
-              className="lg:hidden w-9 h-9 rounded-lg border flex items-center justify-center"
+              aria-controls="sales-navigation"
+              className="h-9 px-2.5 sm:px-3 rounded-lg border flex items-center justify-center gap-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               style={{ borderColor: "var(--line-2)", color: "var(--ink)" }}
             >
               {menuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              <span className="hidden sm:inline text-sm font-semibold">Menu</span>
             </button>
           </div>
         </div>
 
         {menuOpen && (
-          <div className="lg:hidden cf-landing-mobile-menu">
-            <nav aria-label="Navegação mobile" className="cf-landing-container flex flex-col gap-1 py-3">
+          <div id="sales-navigation" className="cf-landing-mobile-menu max-h-[calc(100dvh-90px)] overflow-y-auto">
+            <nav aria-label="Navegação da página de vendas" className="cf-landing-container grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-1 py-3">
               {NAV_LINKS.map((item) => (
                 <a
                   key={item.href}
@@ -175,7 +166,7 @@ export const SalesPage: React.FC = () => {
               <Link to="/site" onClick={() => setMenuOpen(false)} className="cf-landing-mobile-link">
                 Site institucional
               </Link>
-              <div className="flex gap-2 pt-3">
+              <div className="flex gap-2 pt-3 sm:hidden">
                 <button
                   type="button"
                   onClick={() => {
