@@ -332,7 +332,21 @@ function PayablesPage() {
 
           {tab === "payables" ? (
             data.payables.length === 0 ? (
-              <EmptyState icon={<Receipt className="w-8 h-8" />} title="Nenhuma conta a pagar cadastrada" hint="Cadastre sua primeira despesa para acompanhar vencimentos e pagamentos." />
+              <EmptyState
+                icon={<Receipt className="w-8 h-8" />}
+                title="Nenhuma conta a pagar cadastrada"
+                hint="Cadastre sua primeira despesa para acompanhar vencimentos, recorrências e pagamentos."
+                action={
+                  <button
+                    type="button"
+                    onClick={openNew}
+                    className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Cadastrar primeira conta
+                  </button>
+                }
+              />
             ) : (
               <div className="cf-card p-5 overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
@@ -420,7 +434,21 @@ function PayablesPage() {
 
           {tab === "suppliers" ? (
             data.suppliers.length === 0 ? (
-              <EmptyState icon={<Building2 className="w-8 h-8" />} title="Nenhum fornecedor cadastrado" />
+              <EmptyState
+                icon={<Building2 className="w-8 h-8" />}
+                title="Nenhum fornecedor cadastrado"
+                hint="Cadastre fornecedores para vincular contas a pagar e manter o histórico organizado."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setSupplierModal(true)}
+                    className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Cadastrar fornecedor
+                  </button>
+                }
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {data.suppliers.map((s) => (
@@ -450,7 +478,20 @@ function PayablesPage() {
 
           {tab === "centers" ? (
             data.cost_centers.length === 0 ? (
-              <EmptyState title="Nenhum centro de custo cadastrado" />
+              <EmptyState
+                title="Nenhum centro de custo cadastrado"
+                hint="Crie centros de custo para separar despesas por área, projeto ou unidade de negócio."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setCenterModal(true)}
+                    className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Criar centro de custo
+                  </button>
+                }
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {data.cost_centers.map((c) => (

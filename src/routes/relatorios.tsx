@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/FeatureGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { BarChart3, Download, FileSpreadsheet, RefreshCw } from "lucide-react";
@@ -156,7 +156,15 @@ function ReportsPage() {
               </div>
               <div className="cf-card p-5 overflow-x-auto">
                 {data.receipts.items.length === 0 ? (
-                  <EmptyState title="Nenhum recebimento no período" />
+                  <EmptyState
+                    title="Nenhum recebimento no período"
+                    hint="Amplie o período ou registre cobranças pagas para ver os recebimentos aqui."
+                    action={
+                      <Link to="/cobrancas" className="cf-btn-primary px-4 py-2 text-xs">
+                        Ir para cobranças
+                      </Link>
+                    }
+                  />
                 ) : (
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
@@ -194,7 +202,15 @@ function ReportsPage() {
               </div>
               <div className="cf-card p-5 overflow-x-auto">
                 {data.delinquency.items.length === 0 ? (
-                  <EmptyState title="Nenhuma cobrança vencida" />
+                  <EmptyState
+                    title="Nenhuma cobrança vencida"
+                    hint="Ótimo sinal: não há cobranças em atraso no período selecionado."
+                    action={
+                      <Link to="/cobrancas" className="cf-btn-secondary px-4 py-2 text-xs">
+                        Ver cobranças
+                      </Link>
+                    }
+                  />
                 ) : (
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
@@ -372,7 +388,15 @@ function ReportsPage() {
               </div>
               <div className="cf-card p-5 overflow-x-auto">
                 {data.collection_ruler.by_template.length === 0 ? (
-                  <EmptyState title="Nenhum agendamento da régua ainda" />
+                  <EmptyState
+                    title="Nenhum agendamento da régua ainda"
+                    hint="Ative a régua automática em Mensagens para que os lembretes sejam agendados."
+                    action={
+                      <Link to="/mensagens" className="cf-btn-primary px-4 py-2 text-xs">
+                        Configurar régua
+                      </Link>
+                    }
+                  />
                 ) : (
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>

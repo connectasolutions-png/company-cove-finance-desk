@@ -465,12 +465,43 @@ const FinancialPage: React.FC = () => {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="py-10 text-center text-sm"
-                    style={{ color: "var(--ink-3)" }}
-                  >
-                    Nenhum lançamento encontrado.
+                  <td colSpan={6} className="py-10 text-center">
+                    <div className="mx-auto max-w-sm space-y-2">
+                      <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+                        {search.trim() || typeFilter !== "all"
+                          ? "Nenhum lançamento encontrado com esses filtros."
+                          : "Seu livro caixa ainda está vazio."}
+                      </p>
+                      <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                        {search.trim() || typeFilter !== "all"
+                          ? "Ajuste a busca ou volte para todos os lançamentos."
+                          : "Registre a primeira entrada ou saída para acompanhar fluxo de caixa, DRE e margem operacional."}
+                      </p>
+                      <div className="pt-2">
+                        {search.trim() || typeFilter !== "all" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearch("");
+                              setTypeFilter("all");
+                              setPage(1);
+                            }}
+                            className="cf-btn-secondary px-4 py-2 text-xs"
+                          >
+                            Limpar filtros
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openNewModal("income")}
+                            className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Registrar primeira entrada
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ) : (

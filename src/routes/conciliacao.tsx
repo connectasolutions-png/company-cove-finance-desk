@@ -1,14 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/FeatureGate";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { lazy, useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Link2, RefreshCw, Scale, Unlink } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { advancedApi, type ReconciliationPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
-import { PixRobustezPanel } from "@/components/pix/PixRobustezPanel";
-import { PspCenterPanel } from "@/components/psp/PspCenterPanel";
-import { BankReconciliationPanel } from "@/components/bank/BankReconciliationPanel";
-import { FiscalPanel } from "@/components/fiscal/FiscalPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — painéis pesados carregados sob demanda para acelerar a primeira pintura.
+const PixRobustezPanel = lazy(() =>
+  import("@/components/pix/PixRobustezPanel").then((m) => ({ default: m.PixRobustezPanel })),
+);
+const PspCenterPanel = lazy(() =>
+  import("@/components/psp/PspCenterPanel").then((m) => ({ default: m.PspCenterPanel })),
+);
+const BankReconciliationPanel = lazy(() =>
+  import("@/components/bank/BankReconciliationPanel").then((m) => ({
+    default: m.BankReconciliationPanel,
+  })),
+);
+const FiscalPanel = lazy(() =>
+  import("@/components/fiscal/FiscalPanel").then((m) => ({ default: m.FiscalPanel })),
+);
 import { formatCurrencyBRL, formatDateBR } from "@/utils/validators";
 
 function ReconciliationPage() {
@@ -137,16 +150,24 @@ function ReconciliationPage() {
       ) : (
         <>
           {/* Fase 52 — PIX robusto: conciliação automática, taxas, antifraude, disputas e configurações. */}
-          <PixRobustezPanel />
+          <LazyBoundary label="Carregando PIX robusto...">
+            <PixRobustezPanel />
+          </LazyBoundary>
 
           {/* Fase 54 — Multi-PSP: provedores, dashboard, PIX Automático e split. */}
-          <PspCenterPanel />
+          <LazyBoundary label="Carregando multi-PSP...">
+            <PspCenterPanel />
+          </LazyBoundary>
 
           {/* Fase 55 — Conciliação bancária (CSV/OFX/CNAB), contas e movimentações. */}
-          <BankReconciliationPanel />
+          <LazyBoundary label="Carregando conciliação bancária...">
+            <BankReconciliationPanel />
+          </LazyBoundary>
 
           {/* Fase 55 — Emissão fiscal (Focus NFe, PlugNotas, eNotas). */}
-          <FiscalPanel />
+          <LazyBoundary label="Carregando emissão fiscal...">
+            <FiscalPanel />
+          </LazyBoundary>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard

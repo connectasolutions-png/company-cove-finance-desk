@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import {
   Building2,
@@ -14,13 +14,44 @@ import {
 } from "lucide-react";
 import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
 import { PartnerManagedWhatsApp } from "@/components/PartnerManagedWhatsApp";
-import { IntegrationsHubPanel } from "@/components/integrations/IntegrationsHubPanel";
-import { OpenFinanceErpPanel } from "@/components/integrations/OpenFinanceErpPanel";
-import { IntegrationStatusPanel } from "@/components/integrations/IntegrationStatusPanel";
-import { CredentialsCenterPanel } from "@/components/integrations/CredentialsCenterPanel";
-import { PaymentHomologationPanel } from "@/components/integrations/PaymentHomologationPanel";
-import { IntegrationPendenciesPanel } from "@/components/integrations/IntegrationPendenciesPanel";
-import { IntegrationSetupPanel } from "@/components/integrations/IntegrationSetupPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — painéis avançados de integração carregados sob demanda.
+const IntegrationsHubPanel = lazy(() =>
+  import("@/components/integrations/IntegrationsHubPanel").then((m) => ({
+    default: m.IntegrationsHubPanel,
+  })),
+);
+const OpenFinanceErpPanel = lazy(() =>
+  import("@/components/integrations/OpenFinanceErpPanel").then((m) => ({
+    default: m.OpenFinanceErpPanel,
+  })),
+);
+const IntegrationStatusPanel = lazy(() =>
+  import("@/components/integrations/IntegrationStatusPanel").then((m) => ({
+    default: m.IntegrationStatusPanel,
+  })),
+);
+const CredentialsCenterPanel = lazy(() =>
+  import("@/components/integrations/CredentialsCenterPanel").then((m) => ({
+    default: m.CredentialsCenterPanel,
+  })),
+);
+const PaymentHomologationPanel = lazy(() =>
+  import("@/components/integrations/PaymentHomologationPanel").then((m) => ({
+    default: m.PaymentHomologationPanel,
+  })),
+);
+const IntegrationPendenciesPanel = lazy(() =>
+  import("@/components/integrations/IntegrationPendenciesPanel").then((m) => ({
+    default: m.IntegrationPendenciesPanel,
+  })),
+);
+const IntegrationSetupPanel = lazy(() =>
+  import("@/components/integrations/IntegrationSetupPanel").then((m) => ({
+    default: m.IntegrationSetupPanel,
+  })),
+);
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import type { EvolutionConfig, EvolutionInstance, MercadoPagoConfig, Workspace } from "../types";
@@ -954,25 +985,39 @@ const IntegrationsPage: React.FC = () => {
           </section>
 
           {/* Etapa 61 — Painel de pendências: status real, o que falta, quem resolve e tokens OAuth. */}
-          <IntegrationPendenciesPanel />
+          <LazyBoundary label="Carregando pendências de integração...">
+            <IntegrationPendenciesPanel />
+          </LazyBoundary>
 
           {/* Etapa 61 — WhatsApp Cloud templates, certificado A1, fallback de IA e entregabilidade de e-mail. */}
-          <IntegrationSetupPanel />
+          <LazyBoundary label="Carregando configuração de integrações...">
+            <IntegrationSetupPanel />
+          </LazyBoundary>
 
           {/* Etapa 59 — Central de Credenciais: configuração, teste real e histórico por integração. */}
-          <CredentialsCenterPanel />
+          <LazyBoundary label="Carregando central de credenciais...">
+            <CredentialsCenterPanel />
+          </LazyBoundary>
 
           {/* Etapa 59 — Homologação técnica dos meios de pagamento (matriz recurso × provedor). */}
-          <PaymentHomologationPanel />
+          <LazyBoundary label="Carregando homologação de pagamentos...">
+            <PaymentHomologationPanel />
+          </LazyBoundary>
 
           {/* Fase 58 — Painel consolidado de status e homologação das integrações. */}
-          <IntegrationStatusPanel />
+          <LazyBoundary label="Carregando status das integrações...">
+            <IntegrationStatusPanel />
+          </LazyBoundary>
 
           {/* Fase 56 — Central de Integrações: n8n, Make, Zapier, CRM, Slack, Telegram, Calendar, Sheets. */}
-          <IntegrationsHubPanel />
+          <LazyBoundary label="Carregando central de integrações...">
+            <IntegrationsHubPanel />
+          </LazyBoundary>
 
           {/* Fase 55 — Open Finance (Pluggy, Belvo, Quanto) e conectores ERP. */}
-          <OpenFinanceErpPanel />
+          <LazyBoundary label="Carregando Open Finance e ERP...">
+            <OpenFinanceErpPanel />
+          </LazyBoundary>
         </div>
       )}
     </div>

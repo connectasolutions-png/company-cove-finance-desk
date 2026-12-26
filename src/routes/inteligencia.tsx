@@ -1,22 +1,51 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/FeatureGate";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { lazy, useCallback, useEffect, useState } from "react";
 import { Lightbulb, RefreshCw, Send, Sparkles } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { advancedApi, type AiPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
-import { AnalyticsPanel } from "@/components/intelligence/AnalyticsPanel";
-import { AssistantPanel } from "@/components/intelligence/AssistantPanel";
-import { ForecastPanel } from "@/components/intelligence/ForecastPanel";
-import { RiskPanel } from "@/components/intelligence/RiskPanel";
-import { AlertsPanel } from "@/components/intelligence/AlertsPanel";
-import { ReportsPanel } from "@/components/intelligence/ReportsPanel";
-import { ProviderPanel } from "@/components/intelligence/ProviderPanel";
-import { PatternsPanel } from "@/components/intelligence/PatternsPanel";
-import { IndicatorsPanel } from "@/components/intelligence/IndicatorsPanel";
-import { BehaviorPanel } from "@/components/intelligence/BehaviorPanel";
-import { PredictivePanel } from "@/components/intelligence/PredictivePanel";
-import { IntelligenceHubPanel } from "@/components/intelligence/IntelligenceHubPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — painéis de inteligência carregados sob demanda conforme a aba ativa.
+const AnalyticsPanel = lazy(() =>
+  import("@/components/intelligence/AnalyticsPanel").then((m) => ({ default: m.AnalyticsPanel })),
+);
+const AssistantPanel = lazy(() =>
+  import("@/components/intelligence/AssistantPanel").then((m) => ({ default: m.AssistantPanel })),
+);
+const ForecastPanel = lazy(() =>
+  import("@/components/intelligence/ForecastPanel").then((m) => ({ default: m.ForecastPanel })),
+);
+const RiskPanel = lazy(() =>
+  import("@/components/intelligence/RiskPanel").then((m) => ({ default: m.RiskPanel })),
+);
+const AlertsPanel = lazy(() =>
+  import("@/components/intelligence/AlertsPanel").then((m) => ({ default: m.AlertsPanel })),
+);
+const ReportsPanel = lazy(() =>
+  import("@/components/intelligence/ReportsPanel").then((m) => ({ default: m.ReportsPanel })),
+);
+const ProviderPanel = lazy(() =>
+  import("@/components/intelligence/ProviderPanel").then((m) => ({ default: m.ProviderPanel })),
+);
+const PatternsPanel = lazy(() =>
+  import("@/components/intelligence/PatternsPanel").then((m) => ({ default: m.PatternsPanel })),
+);
+const IndicatorsPanel = lazy(() =>
+  import("@/components/intelligence/IndicatorsPanel").then((m) => ({ default: m.IndicatorsPanel })),
+);
+const BehaviorPanel = lazy(() =>
+  import("@/components/intelligence/BehaviorPanel").then((m) => ({ default: m.BehaviorPanel })),
+);
+const PredictivePanel = lazy(() =>
+  import("@/components/intelligence/PredictivePanel").then((m) => ({ default: m.PredictivePanel })),
+);
+const IntelligenceHubPanel = lazy(() =>
+  import("@/components/intelligence/IntelligenceHubPanel").then((m) => ({
+    default: m.IntelligenceHubPanel,
+  })),
+);
 
 const INTEL_TABS = [
   { key: "hub", label: "Visão integrada" },
@@ -124,18 +153,20 @@ function AiPage() {
         ))}
       </div>
 
-      {tab === "hub" ? <IntelligenceHubPanel /> : null}
-      {tab === "predictive" ? <PredictivePanel /> : null}
-      {tab === "indicators" ? <IndicatorsPanel /> : null}
-      {tab === "behavior" ? <BehaviorPanel /> : null}
-      {tab === "analytics" ? <AnalyticsPanel /> : null}
-      {tab === "assistant" ? <AssistantPanel /> : null}
-      {tab === "forecast" ? <ForecastPanel /> : null}
-      {tab === "risk" ? <RiskPanel /> : null}
-      {tab === "patterns" ? <PatternsPanel /> : null}
-      {tab === "alerts" ? <AlertsPanel /> : null}
-      {tab === "reports" ? <ReportsPanel /> : null}
-      {tab === "provider" ? <ProviderPanel /> : null}
+      <LazyBoundary label="Carregando painel de inteligência...">
+        {tab === "hub" ? <IntelligenceHubPanel /> : null}
+        {tab === "predictive" ? <PredictivePanel /> : null}
+        {tab === "indicators" ? <IndicatorsPanel /> : null}
+        {tab === "behavior" ? <BehaviorPanel /> : null}
+        {tab === "analytics" ? <AnalyticsPanel /> : null}
+        {tab === "assistant" ? <AssistantPanel /> : null}
+        {tab === "forecast" ? <ForecastPanel /> : null}
+        {tab === "risk" ? <RiskPanel /> : null}
+        {tab === "patterns" ? <PatternsPanel /> : null}
+        {tab === "alerts" ? <AlertsPanel /> : null}
+        {tab === "reports" ? <ReportsPanel /> : null}
+        {tab === "provider" ? <ProviderPanel /> : null}
+      </LazyBoundary>
 
       {tab === "insights" ? (
       <>

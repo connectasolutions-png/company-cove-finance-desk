@@ -1,35 +1,120 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type InputHTMLAttributes } from "react";
+import { lazy, useState, type InputHTMLAttributes } from "react";
 import { Menu, X, ArrowLeft } from "lucide-react";
 import { adminRequest, centralApi, type AdminList, type AdminRow } from "@/services/admin";
-import { AdminSupportPanel } from "@/components/AdminSupportPanel";
-import { AdminCommercialPanel } from "@/components/AdminCommercialPanel";
-import { AdminOpsPanel } from "@/components/AdminOpsPanel";
-import { AdminSeoPanel } from "@/components/AdminSeoPanel";
-import { AdminPartnersPanel } from "@/components/AdminPartnersPanel";
-import { AdminGlobalDashboard } from "@/components/admin/AdminGlobalDashboard";
-import { AdminCompaniesPanel } from "@/components/admin/AdminCompaniesPanel";
-import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
-import { AdminPartnersHub } from "@/components/admin/AdminPartnersHub";
-import { AdminSubscriptionsPanel } from "@/components/admin/AdminSubscriptionsPanel";
-import { AdminPlatformFinancePanel } from "@/components/admin/AdminPlatformFinancePanel";
-import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
-import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
-import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
-import { AdminReadinessPanel } from "@/components/admin/AdminReadinessPanel";
-import { AdminFinalAuditPanel } from "@/components/admin/AdminFinalAuditPanel";
-import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
-import { AdminHealthPanel } from "@/components/admin/AdminHealthPanel";
-import { AdminValidationPanel } from "@/components/admin/AdminValidationPanel";
-import { AdminFunctionalTestsPanel } from "@/components/admin/AdminFunctionalTestsPanel";
-import { AdminDiagnosticsPanel } from "@/components/admin/AdminDiagnosticsPanel";
-import { AdminBackupPanel } from "@/components/admin/AdminBackupPanel";
-import { AdminAiUsagePanel } from "@/components/admin/AdminAiUsagePanel";
-import { AdminCampaignsPanel } from "@/components/admin/AdminCampaignsPanel";
-import { AdminMessageTemplatesPanel } from "@/components/admin/AdminMessageTemplatesPanel";
-import { WhiteLabelManagerPanel } from "@/components/white-label/WhiteLabelManagerPanel";
-import { WlLicensingPanel } from "@/components/white-label/WlLicensingPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — cada seção administrativa é carregada sob demanda (só o painel ativo é baixado).
+const AdminSupportPanel = lazy(() =>
+  import("@/components/AdminSupportPanel").then((m) => ({ default: m.AdminSupportPanel })),
+);
+const AdminCommercialPanel = lazy(() =>
+  import("@/components/AdminCommercialPanel").then((m) => ({ default: m.AdminCommercialPanel })),
+);
+const AdminOpsPanel = lazy(() =>
+  import("@/components/AdminOpsPanel").then((m) => ({ default: m.AdminOpsPanel })),
+);
+const AdminSeoPanel = lazy(() =>
+  import("@/components/AdminSeoPanel").then((m) => ({ default: m.AdminSeoPanel })),
+);
+const AdminPartnersPanel = lazy(() =>
+  import("@/components/AdminPartnersPanel").then((m) => ({ default: m.AdminPartnersPanel })),
+);
+const AdminGlobalDashboard = lazy(() =>
+  import("@/components/admin/AdminGlobalDashboard").then((m) => ({
+    default: m.AdminGlobalDashboard,
+  })),
+);
+const AdminCompaniesPanel = lazy(() =>
+  import("@/components/admin/AdminCompaniesPanel").then((m) => ({
+    default: m.AdminCompaniesPanel,
+  })),
+);
+const AdminUsersPanel = lazy(() =>
+  import("@/components/admin/AdminUsersPanel").then((m) => ({ default: m.AdminUsersPanel })),
+);
+const AdminPartnersHub = lazy(() =>
+  import("@/components/admin/AdminPartnersHub").then((m) => ({ default: m.AdminPartnersHub })),
+);
+const AdminSubscriptionsPanel = lazy(() =>
+  import("@/components/admin/AdminSubscriptionsPanel").then((m) => ({
+    default: m.AdminSubscriptionsPanel,
+  })),
+);
+const AdminPlatformFinancePanel = lazy(() =>
+  import("@/components/admin/AdminPlatformFinancePanel").then((m) => ({
+    default: m.AdminPlatformFinancePanel,
+  })),
+);
+const AdminWhiteLabelPanel = lazy(() =>
+  import("@/components/admin/AdminWhiteLabelPanel").then((m) => ({
+    default: m.AdminWhiteLabelPanel,
+  })),
+);
+const AdminOpsHubPanel = lazy(() =>
+  import("@/components/admin/AdminOpsHubPanel").then((m) => ({ default: m.AdminOpsHubPanel })),
+);
+const AdminLaunchPanel = lazy(() =>
+  import("@/components/admin/AdminLaunchPanel").then((m) => ({ default: m.AdminLaunchPanel })),
+);
+const AdminReadinessPanel = lazy(() =>
+  import("@/components/admin/AdminReadinessPanel").then((m) => ({
+    default: m.AdminReadinessPanel,
+  })),
+);
+const AdminFinalAuditPanel = lazy(() =>
+  import("@/components/admin/AdminFinalAuditPanel").then((m) => ({
+    default: m.AdminFinalAuditPanel,
+  })),
+);
+const AdminFeaturesPanel = lazy(() =>
+  import("@/components/admin/AdminFeaturesPanel").then((m) => ({ default: m.AdminFeaturesPanel })),
+);
+const AdminHealthPanel = lazy(() =>
+  import("@/components/admin/AdminHealthPanel").then((m) => ({ default: m.AdminHealthPanel })),
+);
+const AdminValidationPanel = lazy(() =>
+  import("@/components/admin/AdminValidationPanel").then((m) => ({
+    default: m.AdminValidationPanel,
+  })),
+);
+const AdminFunctionalTestsPanel = lazy(() =>
+  import("@/components/admin/AdminFunctionalTestsPanel").then((m) => ({
+    default: m.AdminFunctionalTestsPanel,
+  })),
+);
+const AdminDiagnosticsPanel = lazy(() =>
+  import("@/components/admin/AdminDiagnosticsPanel").then((m) => ({
+    default: m.AdminDiagnosticsPanel,
+  })),
+);
+const AdminBackupPanel = lazy(() =>
+  import("@/components/admin/AdminBackupPanel").then((m) => ({ default: m.AdminBackupPanel })),
+);
+const AdminAiUsagePanel = lazy(() =>
+  import("@/components/admin/AdminAiUsagePanel").then((m) => ({ default: m.AdminAiUsagePanel })),
+);
+const AdminCampaignsPanel = lazy(() =>
+  import("@/components/admin/AdminCampaignsPanel").then((m) => ({
+    default: m.AdminCampaignsPanel,
+  })),
+);
+const AdminMessageTemplatesPanel = lazy(() =>
+  import("@/components/admin/AdminMessageTemplatesPanel").then((m) => ({
+    default: m.AdminMessageTemplatesPanel,
+  })),
+);
+const WhiteLabelManagerPanel = lazy(() =>
+  import("@/components/white-label/WhiteLabelManagerPanel").then((m) => ({
+    default: m.WhiteLabelManagerPanel,
+  })),
+);
+const WlLicensingPanel = lazy(() =>
+  import("@/components/white-label/WlLicensingPanel").then((m) => ({
+    default: m.WlLicensingPanel,
+  })),
+);
 import { ADMIN_GROUPS, findAdminSection } from "@/components/admin/adminSections";
 
 export const Route = createFileRoute("/administracao/")({
@@ -141,7 +226,9 @@ function AdminPage() {
               <span className="text-xs text-muted-foreground hidden sm:inline">· {currentDef.hint}</span>
             </div>
           ) : null}
-          <AdminSectionContent current={current} page={page} />
+          <LazyBoundary label="Carregando seção administrativa...">
+            <AdminSectionContent current={current} page={page} />
+          </LazyBoundary>
         </main>
       </div>
     </div>

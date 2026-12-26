@@ -446,6 +446,19 @@ export const OnboardingChecklistCard: React.FC = () => {
     try {
       const res = await engagementApi.onboarding.get();
       setState(res);
+      // Etapa 76 — no primeiro acesso, abre o assistente de configuração automaticamente
+      // (uma única vez por navegador) enquanto a implantação não estiver concluída.
+      if (!res.dismissed && res.progress_pct < 100 && typeof window !== "undefined") {
+        try {
+          const key = "cf_onboarding_autoshown_v1";
+          if (!window.localStorage.getItem(key)) {
+            window.localStorage.setItem(key, "1");
+            setOpen(true);
+          }
+        } catch {
+          // armazenamento indisponível: segue sem abrir automaticamente
+        }
+      }
     } catch {
       // silencioso
     } finally {
@@ -458,7 +471,7 @@ export const OnboardingChecklistCard: React.FC = () => {
   }, [load]);
 
   if (loading || !state) return null;
-  if (state.dismissed && state.progress_pct >= 100) return null;
+  if (state.dismissed) return null;
 
   const doneCount = state.checklist.filter((c) => c.done).length;
 
@@ -484,6 +497,18 @@ export const OnboardingChecklistCard: React.FC = () => {
               <Rocket className="w-3.5 h-3.5" />
               {state.progress_pct >= 100 ? "Revisar configuração" : "Continuar configuração"}
             </button>
+            {state.progress_pct < 100 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void engagementApi.onboarding.dismiss().then(setState).catch(() => undefined);
+                }}
+                className="cf-btn-secondary px-3 py-2 text-xs"
+                title="Ocultar o checklist do painel inicial"
+              >
+                Ocultar
+              </button>
+            ) : null}
             {state.progress_pct >= 100 ? (
               <button
                 type="button"

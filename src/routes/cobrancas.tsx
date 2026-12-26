@@ -1,14 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { lazy, useCallback, useEffect, useState } from "react";
 import { BellRing, CheckCircle2, MoreHorizontal, Plus, QrCode, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { api } from "../services/api";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { useApp } from "../context/AppContext";
 import { Modal } from "../components/Modal";
-import { ChargeActionsModal } from "../components/ChargeActionsModal";
 import { Pagination } from "../components/Pagination";
-import { PixChargeModal } from "../components/PixChargeModal";
-import { SmartCollectionPanel } from "@/components/collection/SmartCollectionPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — modais e painel pesado carregados sob demanda (só quando abertos).
+const ChargeActionsModal = lazy(() =>
+  import("../components/ChargeActionsModal").then((m) => ({ default: m.ChargeActionsModal })),
+);
+const PixChargeModal = lazy(() =>
+  import("../components/PixChargeModal").then((m) => ({ default: m.PixChargeModal })),
+);
+const SmartCollectionPanel = lazy(() =>
+  import("@/components/collection/SmartCollectionPanel").then((m) => ({
+    default: m.SmartCollectionPanel,
+  })),
+);
 import type { Charge, Client } from "../types";
 import { isChargeOverdue } from "../utils/finance";
 import { formatCurrencyBRL, formatDateBR, parseCurrencyToCents } from "../utils/validators";
@@ -219,7 +230,11 @@ const ChargesPage: React.FC = () => {
         </div>
       </div>
 
-      {showSmart ? <SmartCollectionPanel /> : null}
+      {showSmart ? (
+        <LazyBoundary label="Carregando cobrança inteligente...">
+          <SmartCollectionPanel />
+        </LazyBoundary>
+      ) : null}
 
       {/* Barra de controles */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -329,12 +344,43 @@ const ChargesPage: React.FC = () => {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={7}
-                    className="py-12 text-center text-sm"
-                    style={{ color: "var(--ink-3)" }}
-                  >
-                    Nenhuma cobrança encontrada neste filtro.
+                  <td colSpan={7} className="py-12 text-center">
+                    <div className="mx-auto max-w-sm space-y-2">
+                      <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+                        {search.trim() || filter !== "all"
+                          ? "Nenhuma cobrança encontrada neste filtro."
+                          : "Você ainda não criou nenhuma cobrança."}
+                      </p>
+                      <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                        {search.trim() || filter !== "all"
+                          ? "Ajuste a busca ou volte para todas as cobranças."
+                          : "Crie a primeira cobrança PIX para gerar QR Code, copia e cola e enviar pelo WhatsApp."}
+                      </p>
+                      <div className="pt-2">
+                        {search.trim() || filter !== "all" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearch("");
+                              setFilter("all");
+                              setPage(1);
+                            }}
+                            className="cf-btn-secondary px-4 py-2 text-xs"
+                          >
+                            Limpar filtros
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setCreateOpen(true)}
+                            className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Criar primeira cobrança PIX
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -679,26 +725,34 @@ const ChargesPage: React.FC = () => {
       </Modal>
 
       {/* Modal PIX + WhatsApp */}
-      <PixChargeModal
-        charge={selectedPix}
-        open={Boolean(selectedPix)}
-        onClose={() => setSelectedPix(null)}
-        onUpdated={(updated) => {
-          setCharges((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-          setSelectedPix(updated);
-        }}
-      />
+      {selectedPix ? (
+        <LazyBoundary label="Carregando PIX...">
+          <PixChargeModal
+            charge={selectedPix}
+            open={Boolean(selectedPix)}
+            onClose={() => setSelectedPix(null)}
+            onUpdated={(updated) => {
+              setCharges((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+              setSelectedPix(updated);
+            }}
+          />
+        </LazyBoundary>
+      ) : null}
 
-      <ChargeActionsModal
-        charge={actionsCharge}
-        open={Boolean(actionsCharge)}
-        onClose={() => setActionsCharge(null)}
-        onUpdated={(updated) => {
-          setCharges((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
-          setActionsCharge(updated);
-        }}
-        onNotify={notify}
-      />
+      {actionsCharge ? (
+        <LazyBoundary label="Carregando ações da cobrança...">
+          <ChargeActionsModal
+            charge={actionsCharge}
+            open={Boolean(actionsCharge)}
+            onClose={() => setActionsCharge(null)}
+            onUpdated={(updated) => {
+              setCharges((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
+              setActionsCharge(updated);
+            }}
+            onNotify={notify}
+          />
+        </LazyBoundary>
+      ) : null}
     </div>
   );
 };

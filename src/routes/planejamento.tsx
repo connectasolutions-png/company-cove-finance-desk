@@ -1,15 +1,38 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/FeatureGate";
-import React, { useState } from "react";
+import React, { lazy, useState } from "react";
 import { PageHeader } from "@/components/advanced/PageHeader";
-import { BudgetsPanel } from "@/components/planning/BudgetsPanel";
-import { CostCentersPanel } from "@/components/planning/CostCentersPanel";
-import { CategoriesPanel } from "@/components/planning/CategoriesPanel";
-import { GoalsPanel } from "@/components/planning/GoalsPanel";
-import { GoalsIntelPanel } from "@/components/goals/GoalsIntelPanel";
-import { ProfitabilityPanel } from "@/components/planning/ProfitabilityPanel";
-import { ScenariosPanel } from "@/components/planning/ScenariosPanel";
-import { PlanningReportsPanel } from "@/components/planning/PlanningReportsPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — painéis carregados sob demanda conforme a aba ativa.
+const BudgetsPanel = lazy(() =>
+  import("@/components/planning/BudgetsPanel").then((m) => ({ default: m.BudgetsPanel })),
+);
+const CostCentersPanel = lazy(() =>
+  import("@/components/planning/CostCentersPanel").then((m) => ({ default: m.CostCentersPanel })),
+);
+const CategoriesPanel = lazy(() =>
+  import("@/components/planning/CategoriesPanel").then((m) => ({ default: m.CategoriesPanel })),
+);
+const GoalsPanel = lazy(() =>
+  import("@/components/planning/GoalsPanel").then((m) => ({ default: m.GoalsPanel })),
+);
+const GoalsIntelPanel = lazy(() =>
+  import("@/components/goals/GoalsIntelPanel").then((m) => ({ default: m.GoalsIntelPanel })),
+);
+const ProfitabilityPanel = lazy(() =>
+  import("@/components/planning/ProfitabilityPanel").then((m) => ({
+    default: m.ProfitabilityPanel,
+  })),
+);
+const ScenariosPanel = lazy(() =>
+  import("@/components/planning/ScenariosPanel").then((m) => ({ default: m.ScenariosPanel })),
+);
+const PlanningReportsPanel = lazy(() =>
+  import("@/components/planning/PlanningReportsPanel").then((m) => ({
+    default: m.PlanningReportsPanel,
+  })),
+);
 
 const TABS = [
   { key: "budgets", label: "Orçamento" },
@@ -48,14 +71,16 @@ function PlanningPage() {
         ))}
       </div>
 
-      {tab === "budgets" ? <BudgetsPanel /> : null}
-      {tab === "cost-centers" ? <CostCentersPanel /> : null}
-      {tab === "categories" ? <CategoriesPanel /> : null}
-      {tab === "goals" ? <GoalsPanel /> : null}
-      {tab === "goals-intel" ? <GoalsIntelPanel /> : null}
-      {tab === "profitability" ? <ProfitabilityPanel /> : null}
-      {tab === "scenarios" ? <ScenariosPanel /> : null}
-      {tab === "reports" ? <PlanningReportsPanel /> : null}
+      <LazyBoundary label="Carregando painel de planejamento...">
+        {tab === "budgets" ? <BudgetsPanel /> : null}
+        {tab === "cost-centers" ? <CostCentersPanel /> : null}
+        {tab === "categories" ? <CategoriesPanel /> : null}
+        {tab === "goals" ? <GoalsPanel /> : null}
+        {tab === "goals-intel" ? <GoalsIntelPanel /> : null}
+        {tab === "profitability" ? <ProfitabilityPanel /> : null}
+        {tab === "scenarios" ? <ScenariosPanel /> : null}
+        {tab === "reports" ? <PlanningReportsPanel /> : null}
+      </LazyBoundary>
     </div>
   );
 }

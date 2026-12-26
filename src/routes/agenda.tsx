@@ -443,11 +443,38 @@ const AgendaPage: React.FC = () => {
             <div className="cf-card p-8 text-center space-y-2">
               <CalendarIcon className="w-8 h-8 mx-auto" style={{ color: "var(--ink-4)" }} />
               <p className="font-semibold text-sm" style={{ color: "var(--ink)" }}>
-                Nenhum compromisso encontrado
+                {selectedDayIso || statusFilter !== "all"
+                  ? "Nenhum compromisso encontrado"
+                  : "Sua agenda ainda está livre"}
               </p>
               <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-                Agende um retorno com um lead ou cliente para manter seu funil em movimento.
+                {selectedDayIso || statusFilter !== "all"
+                  ? "Escolha outro dia ou volte para todos os compromissos."
+                  : "Agende um retorno com um lead ou cliente para manter seu funil em movimento."}
               </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                {selectedDayIso || statusFilter !== "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDayIso(null);
+                      setStatusFilter("all");
+                    }}
+                    className="cf-btn-secondary px-4 py-2 text-xs"
+                  >
+                    Limpar filtros
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(true)}
+                    className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Criar primeiro agendamento
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <>

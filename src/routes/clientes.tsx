@@ -388,12 +388,43 @@ const ClientsPage: React.FC = () => {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={7}
-                    className="py-12 text-center text-sm"
-                    style={{ color: "var(--ink-3)" }}
-                  >
-                    Nenhum cliente encontrado.
+                  <td colSpan={7} className="py-12 text-center">
+                    <div className="mx-auto max-w-sm space-y-2">
+                      <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+                        {search.trim() || statusFilter !== "all"
+                          ? "Nenhum cliente encontrado com esses filtros."
+                          : "Você ainda não cadastrou nenhum cliente."}
+                      </p>
+                      <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                        {search.trim() || statusFilter !== "all"
+                          ? "Ajuste a busca ou volte para todos os clientes."
+                          : "Cadastre o primeiro cliente para começar a emitir cobranças PIX e acompanhar pagamentos."}
+                      </p>
+                      <div className="pt-2">
+                        {search.trim() || statusFilter !== "all" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearch("");
+                              setStatusFilter("all");
+                              setPage(1);
+                            }}
+                            className="cf-btn-secondary px-4 py-2 text-xs"
+                          >
+                            Limpar filtros
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={openNew}
+                            className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Cadastrar primeiro cliente
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ) : (

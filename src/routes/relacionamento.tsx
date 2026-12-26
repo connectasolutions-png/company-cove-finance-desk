@@ -1,13 +1,34 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState } from "react";
+import React, { lazy, useState } from "react";
 import { PageHeader } from "@/components/advanced/PageHeader";
-import { CrmOverviewPanel } from "@/components/crm/CrmOverviewPanel";
-import { CrmClientsPanel } from "@/components/crm/CrmClientsPanel";
-import { CrmJourneyPanel } from "@/components/crm/CrmJourneyPanel";
-import { CrmTimelinePanel } from "@/components/crm/CrmTimelinePanel";
-import { ContractTemplatesPanel } from "@/components/contracts/ContractTemplatesPanel";
-import { ContractDocumentsPanel } from "@/components/contracts/ContractDocumentsPanel";
-import { ServiceDeskPanel } from "@/components/service/ServiceDeskPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — painéis carregados sob demanda conforme a aba ativa.
+const CrmOverviewPanel = lazy(() =>
+  import("@/components/crm/CrmOverviewPanel").then((m) => ({ default: m.CrmOverviewPanel })),
+);
+const CrmClientsPanel = lazy(() =>
+  import("@/components/crm/CrmClientsPanel").then((m) => ({ default: m.CrmClientsPanel })),
+);
+const CrmJourneyPanel = lazy(() =>
+  import("@/components/crm/CrmJourneyPanel").then((m) => ({ default: m.CrmJourneyPanel })),
+);
+const CrmTimelinePanel = lazy(() =>
+  import("@/components/crm/CrmTimelinePanel").then((m) => ({ default: m.CrmTimelinePanel })),
+);
+const ContractTemplatesPanel = lazy(() =>
+  import("@/components/contracts/ContractTemplatesPanel").then((m) => ({
+    default: m.ContractTemplatesPanel,
+  })),
+);
+const ContractDocumentsPanel = lazy(() =>
+  import("@/components/contracts/ContractDocumentsPanel").then((m) => ({
+    default: m.ContractDocumentsPanel,
+  })),
+);
+const ServiceDeskPanel = lazy(() =>
+  import("@/components/service/ServiceDeskPanel").then((m) => ({ default: m.ServiceDeskPanel })),
+);
 
 const TABS = [
   { key: "overview", label: "Relacionamento e retenção" },
@@ -45,13 +66,15 @@ function RelationshipPage() {
         ))}
       </div>
 
-      {tab === "overview" ? <CrmOverviewPanel /> : null}
-      {tab === "clients" ? <CrmClientsPanel /> : null}
-      {tab === "journey" ? <CrmJourneyPanel /> : null}
-      {tab === "timeline" ? <CrmTimelinePanel /> : null}
-      {tab === "templates" ? <ContractTemplatesPanel /> : null}
-      {tab === "documents" ? <ContractDocumentsPanel /> : null}
-      {tab === "service" ? <ServiceDeskPanel /> : null}
+      <LazyBoundary label="Carregando painel de relacionamento...">
+        {tab === "overview" ? <CrmOverviewPanel /> : null}
+        {tab === "clients" ? <CrmClientsPanel /> : null}
+        {tab === "journey" ? <CrmJourneyPanel /> : null}
+        {tab === "timeline" ? <CrmTimelinePanel /> : null}
+        {tab === "templates" ? <ContractTemplatesPanel /> : null}
+        {tab === "documents" ? <ContractDocumentsPanel /> : null}
+        {tab === "service" ? <ServiceDeskPanel /> : null}
+      </LazyBoundary>
     </div>
   );
 }

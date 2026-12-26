@@ -228,9 +228,23 @@ function ContractsPage() {
       ) : contracts.length === 0 ? (
         <div className="cf-card p-8 text-center space-y-2">
           <FileText className="w-8 h-8 mx-auto" style={{ color: "var(--ink-3)" }} />
-          <p className="text-sm" style={{ color: "var(--ink-2)" }}>
+          <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
             Nenhum contrato cadastrado ainda.
           </p>
+          <p className="text-xs max-w-md mx-auto" style={{ color: "var(--ink-3)" }}>
+            Cadastre um contrato recorrente para gerar cobranças mensais automaticamente e acompanhar
+            competências vencidas sem duplicidade.
+          </p>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={openNew}
+              className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Criar primeiro contrato
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

@@ -603,9 +603,33 @@ function MessagesPage() {
         <section className="cf-card p-5 overflow-x-auto">
           <h2 className="font-display font-bold text-lg mb-3">Histórico de agendamentos e envios</h2>
           {scheduled.length === 0 ? (
-            <p className="text-sm" style={{ color: "var(--ink-3)" }}>
-              Nenhum agendamento gerado ainda. Crie cobranças ou clique em "Recalcular agendamentos".
-            </p>
+            <div className="py-6 text-center space-y-2">
+              <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+                Nenhum agendamento gerado ainda.
+              </p>
+              <p className="text-xs max-w-md mx-auto" style={{ color: "var(--ink-3)" }}>
+                Crie cobranças com vencimento futuro ou recalcule os agendamentos para que a régua
+                automática prepare os lembretes.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => void handleRescheduleAll()}
+                  disabled={processing}
+                  className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${processing ? "animate-spin" : ""}`} />
+                  Recalcular agendamentos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("rules")}
+                  className="cf-btn-secondary px-4 py-2 text-xs"
+                >
+                  Ver regras da régua
+                </button>
+              </div>
+            </div>
           ) : (
             <table className="w-full text-sm">
               <thead>

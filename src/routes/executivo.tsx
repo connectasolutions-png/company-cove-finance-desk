@@ -1,11 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { FeatureGate } from "@/components/FeatureGate";
 import { PageHeader } from "@/components/advanced/PageHeader";
-import { ExecutiveBiPanel } from "@/components/bi/ExecutiveBiPanel";
-import { ExecutiveCommandPanel } from "@/components/executive/ExecutiveCommandPanel";
-import { GoalsIntelPanel } from "@/components/goals/GoalsIntelPanel";
-import { IntelligenceHubPanel } from "@/components/intelligence/IntelligenceHubPanel";
+import { LazyBoundary } from "@/components/LazyPanel";
+
+// Etapa 76 — painéis carregados sob demanda conforme a aba ativa.
+const ExecutiveBiPanel = lazy(() =>
+  import("@/components/bi/ExecutiveBiPanel").then((m) => ({ default: m.ExecutiveBiPanel })),
+);
+const ExecutiveCommandPanel = lazy(() =>
+  import("@/components/executive/ExecutiveCommandPanel").then((m) => ({
+    default: m.ExecutiveCommandPanel,
+  })),
+);
+const GoalsIntelPanel = lazy(() =>
+  import("@/components/goals/GoalsIntelPanel").then((m) => ({ default: m.GoalsIntelPanel })),
+);
+const IntelligenceHubPanel = lazy(() =>
+  import("@/components/intelligence/IntelligenceHubPanel").then((m) => ({
+    default: m.IntelligenceHubPanel,
+  })),
+);
 
 const TABS = [
   { key: "command", label: "Centro de comando" },
@@ -37,14 +52,16 @@ function ExecutivePage() {
         ))}
       </div>
       <FeatureGate featureKey="fin_dashboard">
-        {tab === "command" ? (
-          <>
-            <ExecutiveCommandPanel />
-            <ExecutiveBiPanel />
-          </>
-        ) : null}
-        {tab === "goals" ? <GoalsIntelPanel /> : null}
-        {tab === "hub" ? <IntelligenceHubPanel /> : null}
+        <LazyBoundary label="Carregando painel executivo...">
+          {tab === "command" ? (
+            <>
+              <ExecutiveCommandPanel />
+              <ExecutiveBiPanel />
+            </>
+          ) : null}
+          {tab === "goals" ? <GoalsIntelPanel /> : null}
+          {tab === "hub" ? <IntelligenceHubPanel /> : null}
+        </LazyBoundary>
       </FeatureGate>
     </div>
   );

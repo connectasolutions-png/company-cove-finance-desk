@@ -1,5 +1,11 @@
 # Connect Finance 2.0 — preparação inicial
 
+## Etapa 76 — Ganhos rápidos de produto: onboarding no primeiro acesso, estados vazios com CTA e rotas mais leves
+- [x] **Onboarding no primeiro acesso** — `src/components/engagement/OnboardingWizard.tsx`: o assistente de configuração abre automaticamente uma única vez por navegador quando a implantação ainda não foi concluída (`progress_pct < 100` e não dispensado), com botão "Ocultar" para quem quiser fechar o checklist antes de terminar.
+- [x] **Estados vazios com CTA** — `src/components/advanced/PageHeader.tsx`: `EmptyState` agora aceita `action` (botões/links). Aplicado em Clientes, Cobranças, Financeiro, CRM (lista), Agenda, Contratos, Despesas (contas, fornecedores, centros de custo), Relatórios (recebimentos, inadimplência, régua) e Mensagens (agendamentos): quando não há filtro ativo, o texto orienta o primeiro passo e oferece o botão de ação; quando há filtro, oferece "Limpar filtros".
+- [x] **Rotas mais leves (carregamento sob demanda)** — novo `src/components/LazyPanel.tsx` (`LazyBoundary` + esqueleto de carregamento). Painéis pesados passaram a ser baixados só quando a aba/painel é exibido: Conciliação (`PixRobustezPanel`, `PspCenterPanel`, `BankReconciliationPanel`, `FiscalPanel`), Executivo, Relacionamento, Planejamento, Inteligência (12 painéis), Integrações (7 painéis), Administração (27 seções) e os modais/painel de Cobranças (`PixChargeModal`, `ChargeActionsModal`, `SmartCollectionPanel`).
+- [ ] **Pendente** — dividir `src/routes/automacao.tsx` (1.907 linhas) em componentes por aba; a rota já é `ssr: false` e o carregamento inicial não é bloqueado pelas demais telas.
+
 ## Etapa 75 — Auditoria de segurança, SEO e alinhamento do site institucional
 - [x] **Segurança** — `src/lib/cobra/cors.server.ts`: CORS restritivo (apenas a própria origem e domínios configurados; localhost só fora de produção) e cabeçalhos `nosniff`/`Referrer-Policy` nas respostas JSON.
 - [x] **Segurança** — `src/server.ts`: cabeçalhos de segurança globais em todas as respostas (CSP `frame-ancestors`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `HSTS`).

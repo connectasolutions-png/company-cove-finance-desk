@@ -53,19 +53,21 @@ export const StatCard: React.FC<{
   );
 };
 
-export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; hint?: string }> = ({
-  icon,
-  title,
-  hint,
-}) => (
+export const EmptyState: React.FC<{
+  icon?: React.ReactNode;
+  title: string;
+  hint?: string;
+  action?: React.ReactNode;
+}> = ({ icon, title, hint, action }) => (
   <div className="cf-card p-8 text-center space-y-2">
     {icon ? <div className="flex justify-center" style={{ color: "var(--ink-3)" }}>{icon}</div> : null}
     <p className="text-sm font-semibold">{title}</p>
     {hint ? (
-      <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+      <p className="text-xs max-w-md mx-auto" style={{ color: "var(--ink-3)" }}>
         {hint}
       </p>
     ) : null}
+    {action ? <div className="flex flex-wrap justify-center gap-2 pt-2">{action}</div> : null}
   </div>
 );
 
