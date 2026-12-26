@@ -1369,6 +1369,110 @@ export const advancedApi = {
         note?: string;
       }>("executive-command", { query: { action: "consolidated", ...params } }),
   },
+
+  // Etapa 64 — Relatórios automáticos: modelos, agendamentos, execução, histórico e download.
+  reportsAuto: {
+    meta: () => request<ReportsAutoMeta>("reports-auto", { query: { action: "meta" } }),
+    templates: () => request<Array<Record<string, unknown>>>("reports-auto", { query: { action: "templates" } }),
+    saveTemplate: (payload: Record<string, unknown>, id?: string) =>
+      request<{ saved: boolean; id: string }>("reports-auto", {
+        method: "POST",
+        query: { action: "template-save", id },
+        body: payload,
+      }),
+    schedules: () => request<ReportScheduleRow[]>("reports-auto", { query: { action: "schedules" } }),
+    saveSchedule: (payload: Record<string, unknown>, id?: string) =>
+      request<{ saved: boolean; id: string; next_run_at: string }>("reports-auto", {
+        method: "POST",
+        query: { action: "schedule-save", id },
+        body: payload,
+      }),
+    toggleSchedule: (id: string, enabled: boolean) =>
+      request<{ saved: boolean; enabled: boolean; next_run_at: string | null }>("reports-auto", {
+        method: "POST",
+        query: { action: "schedule-toggle", id },
+        body: { enabled },
+      }),
+    deleteSchedule: (id: string) =>
+      request<{ deleted: boolean }>("reports-auto", { method: "DELETE", query: { id } }),
+    runNow: (id: string) =>
+      request<{ run_id: string; status: string; sent: number; failed: number }>("reports-auto", {
+        method: "POST",
+        query: { action: "run-now", id },
+        body: {},
+      }),
+    retryRun: (id: string) =>
+      request<{ retried: number; sent: number; failed: number }>("reports-auto", {
+        method: "POST",
+        query: { action: "retry-run", id },
+        body: {},
+      }),
+    runs: () => request<ReportRunRow[]>("reports-auto", { query: { action: "runs" } }),
+    deliveries: (run_id: string) =>
+      request<ReportDeliveryRow[]>("reports-auto", { query: { action: "deliveries", id: run_id } }),
+    preview: (kind: string, from: string, to: string) =>
+      request<ReportPreview>("reports-auto", { query: { action: "preview", kind, from, to } }),
+    downloadUrl: (artifactId: string) => {
+      const url = new URL("/api/cf-collection", window.location.origin);
+      url.searchParams.set("resource", "advanced");
+      url.searchParams.set("sub", "reports-auto");
+      url.searchParams.set("action", "download");
+      url.searchParams.set("id", artifactId);
+      return url.toString();
+    },
+    downloadArtifact: async (artifactId: string, filename: string) => {
+      const url = new URL("/api/cf-collection", window.location.origin);
+      url.searchParams.set("resource", "advanced");
+      url.searchParams.set("sub", "reports-auto");
+      url.searchParams.set("action", "download");
+      url.searchParams.set("id", artifactId);
+      const resp = await fetch(url.toString(), { headers: await authHeaders() });
+      if (!resp.ok) throw new Error("Não foi possível baixar o arquivo do relatório.");
+      const blob = await resp.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+    },
+  },
+
+  // Etapa 65 — Indicadores de desempenho e metas empresariais.
+  goalsIntel: {
+    overview: () => request<GoalsIntelOverview>("goals-intel", { query: { action: "overview" } }),
+    save: (payload: Record<string, unknown>, id?: string) =>
+      request<{ saved: boolean; id: string }>("goals-intel", {
+        method: "POST",
+        query: { action: "save", id },
+        body: payload,
+      }),
+    evaluate: () =>
+      request<{ evaluated: number; alerts: number }>("goals-intel", {
+        method: "POST",
+        query: { action: "evaluate" },
+        body: {},
+      }),
+    ackAlert: (id: string) =>
+      request<{ acknowledged: boolean }>("goals-intel", {
+        method: "POST",
+        query: { action: "ack-alert", id },
+        body: {},
+      }),
+    history: (goal_id: string) =>
+      request<Array<{ goal_id: string; snapshot_date: string; current_value: number; target_value: number; progress_pct: number }>>(
+        "goals-intel",
+        { query: { action: "history", id: goal_id } },
+      ),
+  },
+
+  // Etapa 66 — Integração geral da inteligência financeira.
+  intelligenceHub: {
+    get: (from?: string, to?: string) =>
+      request<IntelligenceHubPayload>("intelligence-hub", { query: { from, to } }),
+  },
 };
 
 export interface OpsOverview {
@@ -2558,4 +2662,164 @@ export interface ExecutiveCommandPayload {
   indicators: Record<string, { value_cents?: number; previous_cents?: number; change_pct?: number | null; value_pct?: number | null }>;
   alerts: Array<{ severity: string; title: string; detail: string }>;
   reports: Array<{ key: string; label: string }>;
+}
+
+// Etapa 64 — Relatórios automáticos
+export interface ReportsAutoMeta {
+  kinds: Array<{ key: string; label: string; description: string; default_period: string }>;
+  indicators: Array<{ key: string; label: string }>;
+  branding: { company_name: string; primary_color: string; logo_url: string };
+}
+
+export interface ReportScheduleRow {
+  id: string;
+  template_id: string | null;
+  name: string;
+  report_kind: string;
+  frequency: "daily" | "weekly" | "monthly";
+  weekday: number;
+  day_of_month: number;
+  send_time: string;
+  timezone: string;
+  period_mode: string;
+  format: "pdf" | "csv" | "xlsx";
+  recipients: Array<{ email: string; name?: string }>;
+  indicators: string[];
+  enabled: boolean;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string;
+  last_error: string;
+  created_at: string;
+}
+
+export interface ReportRunRow {
+  id: string;
+  schedule_id: string | null;
+  report_kind: string;
+  format: string;
+  period_from: string;
+  period_to: string;
+  status: string;
+  recipients_total: number;
+  recipients_sent: number;
+  recipients_failed: number;
+  error: string;
+  triggered_by: string;
+  created_at: string;
+  finished_at: string | null;
+  artifact_id: string | null;
+}
+
+export interface ReportDeliveryRow {
+  id: string;
+  run_id: string;
+  recipient_email: string;
+  recipient_name: string;
+  status: string;
+  attempts: number;
+  last_error: string;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface ReportPreview {
+  title: string;
+  subtitle: string;
+  summary: string;
+  sections: Array<{ heading: string; lines: string[] }>;
+  columns: string[];
+  rows: Array<Record<string, string | number>>;
+}
+
+// Etapa 65 — Metas e indicadores empresariais
+export interface GoalIntelRow {
+  id: string;
+  kind: string;
+  label: string;
+  description: string;
+  title: string;
+  target_cents: number;
+  target_pct: number;
+  period_start: string;
+  period_end: string;
+  status: string;
+  notes: string;
+  scope_type: string;
+  scope_ref: string;
+  responsible_user_id: string | null;
+  alert_threshold_pct: number;
+  alert_enabled: boolean;
+  baseline_cents: number;
+  current_value: number;
+  target_value: number;
+  unit: "cents" | "pct";
+  higher_is_better: boolean;
+  progress_pct: number;
+  expected_pct: number;
+  remaining: number;
+  days_left: number;
+  achieved: boolean;
+  at_risk: boolean;
+  mrr_cents: number;
+}
+
+export interface GoalAlertRow {
+  id: string;
+  goal_id: string;
+  alert_type: string;
+  severity: string;
+  message: string;
+  metadata: Record<string, unknown>;
+  acknowledged_at: string | null;
+  created_at: string;
+}
+
+export interface GoalsIntelOverview {
+  goals: GoalIntelRow[];
+  kinds: Array<{ key: string; label: string; unit: string; higher_is_better: boolean; description: string }>;
+  alerts: GoalAlertRow[];
+  history: Array<{ goal_id: string; snapshot_date: string; current_value: number; target_value: number; progress_pct: number }>;
+  scopes: Array<{ type: string; ref: string; label: string }>;
+  members: Array<{ user_id: string; display_name: string; role: string }>;
+  generated_at: string;
+}
+
+// Etapa 66 — Integração geral da inteligência financeira
+export interface IntelligenceHubPayload {
+  generated_at: string;
+  data_loaded_at: string;
+  period: { from: string; to: string };
+  kpis: {
+    balance_cents: number;
+    received_cents: number;
+    forecast_revenue_cents: number;
+    expenses_cents: number;
+    result_cents: number;
+    delinquency_rate_pct: number;
+    overdue_cents: number;
+    recovered_cents: number;
+    mrr_cents: number;
+    margin_cents: number;
+    margin_pct: number | null;
+  };
+  forecast: {
+    confidence: string;
+    confidence_reason: string;
+    disclaimer: string;
+    horizons: Array<{ days: number; conservative_cents: number; probable_cents: number; optimistic_cents: number; at_risk_cents: number }>;
+  };
+  indicators: {
+    confidence: string;
+    confidence_reason: string;
+    cards: Array<{ key: string; label: string; value_cents?: number; value_pct?: number; value_text?: string; confidence: string; insufficient_data: boolean }>;
+  };
+  collection: { overdue_count: number; overdue_cents: number; recovered_cents: number; recovery_rate_pct: number | null };
+  budget: { id: string; name: string; planned_cents: number; actual_cents: number; usage_pct: number | null; over_budget_count: number } | null;
+  goals: Array<{ id: string; kind: string; title: string; progress_pct: number; achieved: boolean; at_risk: boolean; days_left: number }>;
+  alerts: Array<{ id: string; alert_type: string; severity: string; message: string; created_at: string }>;
+  recent_reports: Array<{ id: string; report_kind: string; status: string; created_at: string; period_from: string; period_to: string }>;
+  shortcuts: Array<{ key: string; label: string; to: string; hint: string }>;
+  consistency: Array<{ key: string; label: string; ok: boolean; detail: string }>;
+  empty: boolean;
 }

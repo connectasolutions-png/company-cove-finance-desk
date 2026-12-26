@@ -32,6 +32,14 @@ async function handle({ request }: { request: Request }) {
       campaigns_closed: 0,
       rewards_notified: 0,
     }));
+    // Etapa 64 — relatórios automáticos agendados (envio pelos provedores de comunicação existentes).
+    const reportSchedules = await import("@/lib/cobra/advanced/reports.server")
+      .then((m) => m.runDueReportSchedules(admin, origin))
+      .catch((err) => ({ processed: 0, failed: 0, error: err instanceof Error ? err.message : "erro" }));
+    // Etapa 65 — avaliação de metas e geração de alertas de desempenho.
+    const goalAlerts = await import("@/lib/cobra/advanced/goals-intel.server")
+      .then((m) => m.evaluateAllWorkspaceGoals(admin))
+      .catch((err) => ({ evaluated: 0, alerts: 0, error: err instanceof Error ? err.message : "erro" }));
     for (const ws of workspaces ?? []) {
       const workspaceId = String(ws.id);
       const startedAt = Date.now();
@@ -198,6 +206,8 @@ async function handle({ request }: { request: Request }) {
           processed_workspaces: results.length,
           executed_at: new Date().toISOString(),
           promo_maintenance: promoMaintenance,
+          report_schedules: reportSchedules,
+          goal_alerts: goalAlerts,
           results,
         },
         error: null,

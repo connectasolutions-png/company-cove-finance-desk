@@ -6,6 +6,7 @@ import { useApp } from "@/context/AppContext";
 import { advancedApi, type ReportsPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard, Tabs } from "@/components/advanced/PageHeader";
 import { CashflowPanel } from "@/components/advanced/CashflowPanel";
+import { ReportSchedulesPanel } from "@/components/reports/ReportSchedulesPanel";
 import { downloadPdf, downloadXlsx } from "@/utils/exportFiles";
 import { formatCurrencyBRL, formatDateBR } from "@/utils/validators";
 
@@ -20,6 +21,7 @@ const REPORT_TABS = [
   { key: "ruler", label: "Régua de cobrança" },
   { key: "messages", label: "Mensagens enviadas" },
   { key: "subscription", label: "Assinatura e utilização" },
+  { key: "auto", label: "Relatórios automáticos" },
 ];
 
 const EXPORT_KIND: Record<string, string> = {
@@ -135,7 +137,9 @@ function ReportsPage() {
 
       <Tabs tabs={REPORT_TABS} active={tab} onChange={setTab} />
 
-      {loading || !data ? (
+      {tab === "auto" ? (
+        <ReportSchedulesPanel />
+      ) : loading || !data ? (
         <div className="cf-card p-6 h-64 animate-pulse" />
       ) : (
         <>

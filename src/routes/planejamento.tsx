@@ -6,6 +6,7 @@ import { BudgetsPanel } from "@/components/planning/BudgetsPanel";
 import { CostCentersPanel } from "@/components/planning/CostCentersPanel";
 import { CategoriesPanel } from "@/components/planning/CategoriesPanel";
 import { GoalsPanel } from "@/components/planning/GoalsPanel";
+import { GoalsIntelPanel } from "@/components/goals/GoalsIntelPanel";
 import { ProfitabilityPanel } from "@/components/planning/ProfitabilityPanel";
 import { ScenariosPanel } from "@/components/planning/ScenariosPanel";
 import { PlanningReportsPanel } from "@/components/planning/PlanningReportsPanel";
@@ -15,6 +16,7 @@ const TABS = [
   { key: "cost-centers", label: "Centros de custo" },
   { key: "categories", label: "Categorias e regras" },
   { key: "goals", label: "Metas" },
+  { key: "goals-intel", label: "Metas e indicadores" },
   { key: "profitability", label: "Rentabilidade" },
   { key: "scenarios", label: "Cenários" },
   { key: "reports", label: "Relatórios" },
@@ -50,6 +52,7 @@ function PlanningPage() {
       {tab === "cost-centers" ? <CostCentersPanel /> : null}
       {tab === "categories" ? <CategoriesPanel /> : null}
       {tab === "goals" ? <GoalsPanel /> : null}
+      {tab === "goals-intel" ? <GoalsIntelPanel /> : null}
       {tab === "profitability" ? <ProfitabilityPanel /> : null}
       {tab === "scenarios" ? <ScenariosPanel /> : null}
       {tab === "reports" ? <PlanningReportsPanel /> : null}

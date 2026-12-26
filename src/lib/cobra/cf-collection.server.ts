@@ -202,6 +202,12 @@ export async function handleRequest(req: Request): Promise<Response> {
         predictive: ["int_ai"],
         "smart-collection": ["col_recovery", "col_dunning"],
         "executive-command": ["fin_dashboard"],
+        // Etapa 64 — relatórios automáticos (modelos, agendamentos, distribuição e histórico).
+        "reports-auto": ["fin_reports_advanced"],
+        // Etapa 65 — indicadores de desempenho e metas empresariais.
+        "goals-intel": ["fin_cashflow", "fin_dashboard"],
+        // Etapa 66 — integração geral da inteligência financeira.
+        "intelligence-hub": ["fin_dashboard", "int_ai"],
       };
       const requiredFeatures = SUB_FEATURES[sub];
       if (requiredFeatures) {
@@ -363,6 +369,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (sub === "executive-command") {
         const { handleExecutiveCommand } = await import("./advanced/executive-command.server");
         return await handleExecutiveCommand(advCtx);
+      }
+      // Etapa 64 — relatórios automáticos: modelos, agendamentos, geração, distribuição e histórico.
+      if (sub === "reports-auto") {
+        const { handleReportsAuto } = await import("./advanced/reports.server");
+        return await handleReportsAuto(advCtx);
+      }
+      // Etapa 65 — indicadores de desempenho e metas empresariais (alertas, histórico e tendência).
+      if (sub === "goals-intel") {
+        const { handleGoalsIntel } = await import("./advanced/goals-intel.server");
+        return await handleGoalsIntel(advCtx);
+      }
+      // Etapa 66 — integração geral da inteligência financeira (visão unificada e atalhos).
+      if (sub === "intelligence-hub") {
+        const { handleIntelligenceHub } = await import("./advanced/intelligence-hub.server");
+        return await handleIntelligenceHub(advCtx);
       }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
