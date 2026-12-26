@@ -1,9 +1,8 @@
 /**
- * Etapa 30 — Estrutura inicial dos documentos jurídicos.
- * Estes textos são MODELOS DE ESTRUTURA, não declarações jurídicas prontas:
- * não definem bases legais, prazos de retenção, compromissos contratuais nem
- * afirmam conformidade automática. Cada empresa deve revisar com profissional
- * habilitado antes de publicar.
+ * Etapa 30 / Etapa 69 — Documentos jurídicos da plataforma (LGPD e Termos de Uso).
+ * Textos vigentes com papéis controlador/operadora, bases legais, segurança, incidentes (ANPD)
+ * e limites de responsabilidade. A empresa contratante pode complementar com dados próprios
+ * (canal do titular, prazos internos e política comercial) no módulo de Privacidade.
  */
 
 export const LEGAL_DOC_LABEL: Record<string, string> = {
@@ -20,15 +19,15 @@ export interface LegalDocumentTemplate {
   content: string;
 }
 
-const REVIEW_NOTE =
-  "AVISO DE REVISÃO: este documento é um modelo estrutural. A empresa deve completar as informações aplicáveis ao seu negócio e submetê-lo a revisão por profissional jurídico antes de publicar.";
+const EFFECTIVE_NOTE =
+  "VIGÊNCIA: documento vigente na plataforma Connect Finance. A empresa contratante pode complementar as informações específicas do seu negócio (canal do titular, prazos internos e política comercial) no módulo de Privacidade.";
 
 export const DEFAULT_LEGAL_DOCUMENTS: Record<string, LegalDocumentTemplate> = {
   privacy_policy: {
     doc_key: "privacy_policy",
     title: "Política de Privacidade",
-    version: "1.1",
-    content: `${REVIEW_NOTE}
+    version: "1.2",
+    content: `${EFFECTIVE_NOTE}
 
 1. Quem somos e papéis na LGPD
 Esta Política de Privacidade descreve como os dados pessoais são tratados na plataforma Connect Finance, utilizada pela empresa contratante para gestão financeira, cobranças, automação de mensagens e Portal do Cliente. A empresa contratante é a CONTROLADORA dos dados de seus clientes; o Connect Finance atua como OPERADORA, tratando os dados conforme as instruções da contratante e a Lei nº 13.709/2018 (LGPD).
@@ -51,17 +50,20 @@ Os dados são mantidos pelo período necessário às finalidades informadas e à
 7. Segurança e incidentes
 A plataforma adota medidas técnicas e administrativas para proteger os dados, incluindo controle de acesso por perfil, isolamento entre empresas, criptografia de credenciais e registro de auditoria. Em caso de incidente de segurança relevante, a empresa contratante será comunicada para que avalie a notificação à Autoridade Nacional de Proteção de Dados (ANPD) e aos titulares afetados.
 
-8. Canal de contato
+8. Notificações push e uso offline
+Quando o usuário ativa as notificações push do aplicativo (PWA), o navegador gera uma assinatura técnica (endpoint e chaves públicas) armazenada para o envio de avisos de cobrança, vencimento e mensagens. Ações registradas sem conexão ficam temporariamente no próprio dispositivo (IndexedDB) e são enviadas ao servidor quando a internet retorna. O usuário pode desativar as notificações e limpar a fila offline a qualquer momento nas configurações do aplicativo.
+
+9. Canal de contato
 As solicitações relacionadas à privacidade devem ser encaminhadas pelo canal informado pela empresa contratante na plataforma.
 
-9. Atualizações
+10. Atualizações
 Esta política pode ser atualizada para refletir mudanças na legislação ou nas funcionalidades da plataforma. A versão vigente é identificada no documento.`,
   },
   terms_of_use: {
     doc_key: "terms_of_use",
     title: "Termos de Uso",
-    version: "1.1",
-    content: `${REVIEW_NOTE}
+    version: "1.2",
+    content: `${EFFECTIVE_NOTE}
 
 1. Objeto
 Estes Termos de Uso descrevem as condições de acesso e utilização da plataforma Connect Finance, sistema de gestão financeira, cobranças, automação de mensagens, contratos e Portal do Cliente.
@@ -84,8 +86,8 @@ A plataforma fornece o software de gestão e automação, respondendo pela dispo
 7. Responsabilidade sobre dados pessoais (LGPD)
 A empresa contratante atua como controladora dos dados pessoais de seus clientes inseridos na plataforma e responde pela base legal, pelo consentimento e pelo atendimento aos titulares. A plataforma atua como operadora, tratando os dados conforme as instruções da contratante, adotando medidas técnicas de segurança e comunicando incidentes relevantes. A empresa contratante obriga-se a não inserir dados sensíveis ou de terceiros sem autorização e a manter política de privacidade própria quando aplicável.
 
-8. Disponibilidade
-A plataforma adota medidas técnicas de segurança e backup, sem garantia de operação ininterrupta. Manutenções programadas podem ser comunicadas previamente.
+8. Disponibilidade e uso offline
+A plataforma adota medidas técnicas de segurança e backup, sem garantia de operação ininterrupta. Manutenções programadas podem ser comunicadas previamente. O aplicativo instalável (PWA) pode registrar ações localmente quando o dispositivo estiver sem conexão; essas ações são sincronizadas automaticamente ao restabelecer a internet e a empresa contratante deve conferir os lançamentos após a sincronização.
 
 9. Encerramento
 O acesso pode ser encerrado por solicitação da empresa contratante ou por descumprimento destes Termos. Dados financeiros e históricos podem ser mantidos pelo período exigido por obrigações legais de guarda.
@@ -97,7 +99,7 @@ Estes Termos são regidos pela legislação brasileira. Eventuais controvérsias
     doc_key: "cookie_policy",
     title: "Política de Cookies",
     version: "1.0",
-    content: `${REVIEW_NOTE}
+    content: `${EFFECTIVE_NOTE}
 
 1. O que são cookies
 Cookies e tecnologias semelhantes são pequenos arquivos armazenados no navegador para manter sessões, preferências e segurança.
@@ -118,7 +120,7 @@ Esta política pode ser atualizada para refletir mudanças técnicas ou legais. 
     doc_key: "data_processing",
     title: "Informações sobre Tratamento de Dados",
     version: "1.0",
-    content: `${REVIEW_NOTE}
+    content: `${EFFECTIVE_NOTE}
 
 1. Papéis no tratamento
 A empresa contratante atua como controladora dos dados de seus clientes inseridos na plataforma. A plataforma atua como operadora, tratando esses dados conforme as instruções e configurações da empresa contratante.

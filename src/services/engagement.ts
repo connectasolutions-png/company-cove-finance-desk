@@ -182,4 +182,32 @@ export const engagementApi = {
         body: {},
       }),
   },
+  // Etapa 69 — Web Push do PWA (assinaturas por dispositivo do usuário).
+  push: {
+    status: () =>
+      request<{ configured: boolean; public_key: string; active_subscriptions: number }>("push"),
+    subscribe: (payload: {
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+      user_agent?: string;
+    }) =>
+      request<{ saved: boolean }>("push", {
+        method: "POST",
+        query: { action: "subscribe" },
+        body: payload,
+      }),
+    unsubscribe: (endpoint: string) =>
+      request<{ removed: boolean }>("push", {
+        method: "POST",
+        query: { action: "unsubscribe" },
+        body: { endpoint },
+      }),
+    test: () =>
+      request<{ sent: number; total: number }>("push", {
+        method: "POST",
+        query: { action: "test" },
+        body: {},
+      }),
+  },
 };

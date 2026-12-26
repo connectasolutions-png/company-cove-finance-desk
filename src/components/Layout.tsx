@@ -7,6 +7,7 @@ import { CommandPalette } from "./CommandPalette";
 import { PlanCheckoutGate } from "./PlanCheckoutGate";
 import { NotificationCenter } from "./engagement/NotificationCenter";
 import { PwaInstallButton } from "./PwaInstallButton";
+import { OfflineQueueIndicator } from "./OfflineQueueIndicator";
 import { SidebarNav } from "./sidebar/SidebarNav";
 import { MobileSidebarDrawer } from "./sidebar/MobileSidebarDrawer";
 import { PAGE_TITLES } from "./sidebar/navConfig";
@@ -214,6 +215,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <PlanCheckoutGate />
+      <OfflineQueueIndicator />
 
       {/* Toasts */}
       <div

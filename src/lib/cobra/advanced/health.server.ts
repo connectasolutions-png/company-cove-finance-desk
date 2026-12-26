@@ -124,6 +124,8 @@ export async function buildWorkspaceHealth(
     opsErrRes,
     launchRes,
     bucketsRes,
+    pushSubsRes,
+    pushSentRes,
   ] = await Promise.all([
     admin.from("cf_workspaces").select("id").eq("id", workspaceId).maybeSingle(),
     admin
@@ -206,6 +208,18 @@ export async function buildWorkspaceHealth(
       (r) => ({ data: r.data ?? null, error: r.error }),
       (err: unknown) => ({ data: null, error: { message: String(err) } }),
     ),
+    // Etapa 69 — saúde do PWA/notificações: assinaturas ativas e envios de push.
+    admin
+      .from("cf_push_subscriptions")
+      .select("id, active, last_seen_at")
+      .eq("workspace_id", workspaceId)
+      .limit(500),
+    admin
+      .from("cf_push_sent")
+      .select("id, sent_at")
+      .eq("workspace_id", workspaceId)
+      .gte("sent_at", since24)
+      .limit(500),
   ]);
   const dbLatency = Date.now() - dbStart;
 
@@ -519,6 +533,28 @@ export async function buildWorkspaceHealth(
       ? "Envio de e-mails transacionais conferido no checklist de prontidão."
       : "Envio de e-mails é feito pelo provedor de autenticação; sem confirmação registrada no checklist de prontidão.",
     evidence: { launch_check: launchMap.get("email_delivery") ?? "pending" },
+  });
+
+  // 8.1) PWA e notificações push (Etapa 69)
+  const pushSubs = (pushSubsRes.data ?? []) as Array<Record<string, unknown>>;
+  const pushActive = pushSubs.filter((s) => s["active"] !== false).length;
+  const pushSent24h = (pushSentRes.data ?? []).length;
+  const vapidReady =
+    String(process.env["VAPID_PUBLIC_KEY"] ?? "").trim().length > 0 &&
+    String(process.env["VAPID_PRIVATE_KEY"] ?? "").trim().length > 0;
+  push({
+    key: "pwa_push",
+    label: "PWA e notificações push",
+    group: "Comunicação",
+    status: !vapidReady
+      ? "not_configured"
+      : pushActive > 0
+        ? "operational"
+        : "attention",
+    detail: !vapidReady
+      ? "Chaves VAPID não configuradas no servidor: o app usa apenas notificações locais."
+      : `${pushActive} dispositivo(s) inscrito(s) · ${pushSent24h} notificação(ões) enviada(s) nas últimas 24h.`,
+    evidence: { active_subscriptions: pushActive, sent_24h: pushSent24h, vapid_configured: vapidReady },
   });
 
   // 9) Domínios e SSL

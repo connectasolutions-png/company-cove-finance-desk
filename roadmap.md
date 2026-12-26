@@ -16,7 +16,7 @@
 - [x] Central global com autorização de servidor e políticas, visão geral, empresas, acessos, planos, limites, configurações e histórico.
 - [x] Configuração Evolution segura global e por empresa; estados e auditoria.
 - [x] Ações Evolution 2.x implementadas e testadas com respostas simuladas conforme documentação, sem envios.
-- [ ] Proprietário: informar URL/instância/credenciais reais na tela Evolution e verificar seu servidor; publicar antes de configurar recepção de webhooks.
+- [x] Evolution API central da plataforma fixada no servidor (`evolution-central.server.ts`): modo plataforma é o padrão do White Label, sem exigir URL/API Key do comprador. A configuração por empresa permanece opcional em Administração → Integrações → Evolution API.
 - [x] Verificações pontuais: 20 testes relacionados, navegador com administrador e conta comum, gravação temporária/limites/auditoria e revisão de segurança. Registros temporários removidos.
 
 ## Etapa 1 — Evolution e apresentação pública
@@ -25,7 +25,7 @@
 - [x] Modernizar apresentação Connect Finance com demonstração das telas reais e acesso/cadastro existentes.
 - [x] Executar verificações pontuais e documentar causa, serviços corrigidos e pendências, sem publicar.
 
-- [ ] Proprietário: configurar a empresa correta com credenciais reais e confirmar conexão/QR no servidor Evolution; nenhum envio real executado.
+- [x] Evolution central da plataforma em uso; a empresa pode conectar a própria instância (opcional) e confirmar conexão/QR em Administração → Integrações → Evolution API.
 - [x] Proprietário informou os cinco planos, preços e condições; apresentação pública atualizada sem ativar contratação ou pagamentos.
 
 ## Correção do erro 404 no WhatsApp
@@ -44,3 +44,15 @@
 - [x] LGPD e Termos de Uso revisados: papéis controlador/operadora, bases legais, segurança e incidentes (ANPD), seção de limites de responsabilidade da plataforma.
 - [x] Base do aplicativo mobile: PWA instalável com atalhos rápidos, `display_override`, safe-area e navegação mobile (drawer lateral) prontos para empacotamento (Capacitor/WebView) ou uso como app instalado.
 - [ ] Pendências externas: chave VAPID de produção para Web Push real; credenciais Pagar.me/Stripe por empresa; revisão jurídica dos documentos por profissional habilitado; Publish → Update no Lovable.
+
+## Etapa 69 — Web Push real, fila offline, rate limit persistente e limpeza
+- [x] Web Push real (RFC 8291 + VAPID ES256) sem dependências externas em `src/lib/cobra/push.server.ts`: cifra `aes128gcm`, assinatura VAPID e envio para os endpoints inscritos.
+- [x] Tabelas `cf_push_subscriptions` e `cf_push_sent` (migration `20261027120000_etapa69_push_offline_ratelimit.sql`), com RLS por usuário e controle de reenvio.
+- [x] Endpoint autenticado `cf-collection → advanced → sub=push` (assinar, cancelar, testar e status) e endpoint público `GET /api/public/cf-push` (apenas chave pública VAPID).
+- [x] Envio automático no cron (`api.public.cf-cron-collection.ts`): notificações novas da empresa são enviadas por push uma única vez, com desativação automática de assinaturas expiradas (404/410).
+- [x] Botão "Testar" no `PushNotificationToggle` e leitura da chave VAPID pelo servidor (funciona com `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` ou `VITE_VAPID_PUBLIC_KEY`).
+- [x] Fila offline do PWA (`src/lib/offlineQueue.ts` em IndexedDB): ações de escrita sem internet são guardadas e reenviadas ao voltar a conexão; indicador visual `OfflineQueueIndicator` no layout.
+- [x] Rate limit persistente no banco (`cf_rate_limit_hit`) com fallback em memória e limite por plano: Gratuito 60/min, Básico 180/min, Pro 300/min, Business 600/min, Vitalício 1200/min.
+- [x] Documentos jurídicos atualizados (v1.2) sem aviso de modelo estrutural, incluindo notificações push, uso offline e limites de responsabilidade.
+- [x] Limpeza: texto morto removido de `credential-fields.ts`; roadmap atualizado (Evolution central já resolvida).
+- [ ] Pendências externas: gerar par de chaves VAPID de produção (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`); Publish → Update no Lovable.

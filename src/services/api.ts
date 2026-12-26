@@ -262,6 +262,23 @@ async function invokeEdge<T>(
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new ApiError("O servidor demorou para responder. Tente novamente.", 408);
     }
+    // Etapa 69 — fila offline do PWA: ações de escrita sem internet ficam guardadas
+    // em IndexedDB e são reenviadas automaticamente quando a conexão volta.
+    const method = (options.method ?? "GET").toUpperCase();
+    if (method !== "GET" && !options.formData && typeof navigator !== "undefined" && navigator.onLine === false) {
+      const { enqueueAction } = await import("@/lib/offlineQueue");
+      await enqueueAction({
+        label: `${fnName}${options.query?.["resource"] ? ` · ${options.query["resource"]}` : ""}`,
+        url: url.toString(),
+        method,
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      });
+      throw new ApiError(
+        "Sem conexão. A ação foi salva na fila offline e será enviada automaticamente quando a internet voltar.",
+        0,
+      );
+    }
     throw new ApiError("Não foi possível conectar ao servidor. Verifique sua conexão.", 0);
   } finally {
     window.clearTimeout(timer);

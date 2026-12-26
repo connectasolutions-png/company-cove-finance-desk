@@ -11,8 +11,11 @@ async function handle({ request }: { request: Request }) {
   };
   if (request.method === "POST") {
     // Rate limiting por IP para conter abuso em endpoints públicos de indicação.
-    const { checkRateLimit, rateLimitKey } = await import("@/lib/cobra/rate-limit.server");
-    const rl = checkRateLimit(rateLimitKey(request, "cf-promo"), { limit: 60, windowMs: 60_000 });
+    const { checkRateLimitPersistent, rateLimitKey } = await import("@/lib/cobra/rate-limit.server");
+    const rl = await checkRateLimitPersistent(null, rateLimitKey(request, "cf-promo"), {
+      limit: 60,
+      windowMs: 60_000,
+    });
     if (!rl.allowed) {
       return new Response(
         JSON.stringify({ data: null, error: "Muitas requisições. Tente novamente em instantes." }),

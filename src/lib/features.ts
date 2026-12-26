@@ -98,6 +98,12 @@ export const FEATURE_CATALOG: FeatureDef[] = [
   { key: "adm_audit", category: "Administração", label: "Auditoria", description: "Histórico de ações e acessos da empresa.", special: false, dependsOn: [] },
   { key: "adm_exports", category: "Administração", label: "Exportações", description: "Exportação de relatórios e dados da empresa.", special: false, dependsOn: [] },
   { key: "adm_advanced_settings", category: "Administração", label: "Configurações avançadas", description: "Configurações avançadas de operação da empresa.", special: false, dependsOn: [] },
+
+  // Etapa 69 — PWA, segurança e API v2.
+  { key: "pwa_push", category: "Comunicação", label: "Notificações push (PWA)", description: "Avisos de cobrança, vencimento e mensagens no aplicativo instalado, mesmo com o app fechado.", special: false, dependsOn: [] },
+  { key: "pwa_offline", category: "Cobranças e automação", label: "Modo offline (PWA)", description: "Registro de ações sem internet com sincronização automática ao reconectar.", special: false, dependsOn: [] },
+  { key: "sec_2fa", category: "Administração", label: "Autenticação em dois fatores (2FA)", description: "Proteção adicional por código TOTP para administradores e donos de empresa.", special: false, dependsOn: [] },
+  { key: "int_api_v2", category: "Integrações", label: "API pública v2", description: "Acesso programático à API pública v2 com chaves e limites por plano.", special: false, dependsOn: [] },
 ];
 
 export const FEATURE_KEYS: string[] = FEATURE_CATALOG.map((f) => f.key);

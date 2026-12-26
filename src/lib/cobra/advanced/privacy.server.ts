@@ -185,6 +185,105 @@ export async function handlePrivacy(ctx: AdvCtx): Promise<Response> {
   if (req.method === "POST") {
     const action = String(body.action ?? "create");
 
+    // Etapa 69 — LGPD self-service: o próprio usuário baixa seus dados (portabilidade).
+    if (action === "self-export") {
+      const [memberRes, wsRes, subRes] = await Promise.all([
+        admin
+          .from("cf_workspace_members")
+          .select("workspace_id, role, job_role, display_name, status, created_at")
+          .eq("user_id", auth.userId)
+          .eq("workspace_id", ws)
+          .maybeSingle(),
+        admin.from("cf_workspaces").select("id, name, created_at").eq("id", ws).maybeSingle(),
+        admin
+          .from("cf_workspace_subscriptions")
+          .select("status, starts_at, ends_at, cf_platform_plans(name, slug)")
+          .eq("workspace_id", ws)
+          .order("updated_at", { ascending: false })
+          .limit(1),
+      ]);
+      const subRow = ((subRes.data ?? []) as Array<Record<string, unknown>>)[0] ?? null;
+      const plan = (subRow?.["cf_platform_plans"] ?? null) as Record<string, unknown> | null;
+      await recordAccessAudit(admin, {
+        workspaceId: ws,
+        actorType: "user",
+        actorId: auth.userId,
+        action: "privacy.self_export",
+        resource: "cf_workspace_members",
+        resourceId: auth.userId,
+        metadata: {},
+      });
+      return jsonResponse(req, {
+        data: {
+          generated_at: new Date().toISOString(),
+          user: {
+            id: auth.userId,
+            email: auth.email,
+            display_name: auth.displayName,
+            role: auth.role,
+          },
+          membership: memberRes.data ?? null,
+          workspace: wsRes.data ?? null,
+          subscription: subRow
+            ? {
+                status: subRow["status"] ?? null,
+                starts_at: subRow["starts_at"] ?? null,
+                ends_at: subRow["ends_at"] ?? null,
+                plan_name: plan?.["name"] ?? null,
+                plan_slug: plan?.["slug"] ?? null,
+              }
+            : null,
+          note: "Exportação dos dados pessoais e de vínculo do próprio usuário (LGPD, art. 18, V — portabilidade).",
+        },
+        error: null,
+      });
+    }
+
+    // Etapa 69 — LGPD self-service: o próprio usuário solicita a exclusão dos seus dados.
+    if (action === "self-deletion") {
+      const settings = await loadSettings(admin, ws);
+      const now = new Date();
+      const dueAt = new Date(now.getTime() + settings.response_days * 86400000).toISOString();
+      const protocol = buildProtocol();
+      const { data, error } = await admin
+        .from("cf_privacy_requests")
+        .insert({
+          workspace_id: ws,
+          request_type: "deletion",
+          status: "received",
+          protocol,
+          due_at: dueAt,
+          requester_name: auth.displayName || auth.email,
+          requester_email: auth.email,
+          subject: "Solicitação de exclusão de dados (autoatendimento)",
+          details:
+            "Solicitação registrada pelo próprio usuário na área Segurança e privacidade. A exclusão definitiva depende de análise das obrigações legais de guarda.",
+          legal_hold: settings.legal_hold_default,
+          source: "self_service",
+          updated_by: auth.userId,
+        })
+        .select("id, protocol, status, due_at, created_at")
+        .single();
+      if (error || !data) throw new ResponseError("Não foi possível registrar a solicitação.", 500);
+      await logPrivacyEvent(admin, {
+        workspaceId: ws,
+        requestId: String(data.id),
+        eventType: "created",
+        note: `Solicitação de exclusão registrada pelo próprio usuário com protocolo ${protocol}.`,
+        actorId: auth.userId,
+      });
+      await recordAccessAudit(admin, {
+        workspaceId: ws,
+        actorType: "user",
+        actorId: auth.userId,
+        action: "privacy.self_deletion_requested",
+        resource: "cf_privacy_requests",
+        resourceId: String(data.id),
+        metadata: { protocol },
+      });
+      return jsonResponse(req, { data, error: null }, 201);
+    }
+
     if (action === "export-client") {
       assertCan(ctx.access, "clients", "view");
       const clientId = String(body.client_id ?? "").trim();

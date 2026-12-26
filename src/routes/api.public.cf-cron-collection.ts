@@ -119,6 +119,10 @@ async function handle({ request }: { request: Request }) {
           origin,
           limit: 40,
         }).catch((err) => ({ error: err instanceof Error ? err.message : "erro" }));
+        // Etapa 69 — Web Push: envia notificações novas para os dispositivos inscritos da empresa.
+        const pushDispatch = await import("@/lib/cobra/push.server")
+          .then((m) => m.dispatchNotificationPushes(admin, workspaceId))
+          .catch((err) => ({ sent: 0, failed: 0, skipped: 0, configured: false, error: err instanceof Error ? err.message : "erro" }));
         let res: Record<string, unknown>;
         if (ws.auto_send_enabled === true) {
           // A régua só é processada em empresas com envio automático habilitado.
@@ -153,6 +157,7 @@ async function handle({ request }: { request: Request }) {
               erp_queue: erpQueue,
               oauth_refresh: oauthRefresh,
               pix_auto: pixAuto,
+              push_dispatch: pushDispatch,
             },
           });
         }
@@ -189,6 +194,7 @@ async function handle({ request }: { request: Request }) {
           erp_queue: erpQueue,
           oauth_refresh: oauthRefresh,
           pix_auto: pixAuto,
+          push_dispatch: pushDispatch,
           duration_ms: durationMs,
         });
       } finally {

@@ -38,9 +38,7 @@ for (const p of PSP_PROVIDERS) {
     environmentOptions: ["sandbox", "production"],
     oauthAuthorizeUrl: "",
     oauthCallbackHint: "",
-    notes: p.implemented
-      ? `Adaptador implementado. Operações: ${p.operations.join(", ")}.`
-      : "Adaptador previsto na arquitetura, ainda não implementado.",
+    notes: `Adaptador implementado. Operações: ${p.operations.join(", ")}.`,
   };
 }
 

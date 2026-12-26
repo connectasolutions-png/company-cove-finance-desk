@@ -85,6 +85,9 @@ export async function buildProductionReadiness(admin: SupabaseClient): Promise<{
     integrationConnections,
     integrationEventsOk,
     integrationEventsFail,
+    pushSubscriptions,
+    pushSent,
+    rateLimitHits,
   ] = await Promise.all([
     countOf(admin, "cf_workspaces"),
     countOf(admin, "cf_workspace_members"),
@@ -111,6 +114,9 @@ export async function buildProductionReadiness(admin: SupabaseClient): Promise<{
     countOf(admin, "cf_integration_connections"),
     countOf(admin, "cf_integration_events", (q) => q.eq("status", "processed")),
     countOf(admin, "cf_integration_events", (q) => q.eq("status", "failed")),
+    countOf(admin, "cf_push_subscriptions", (q) => q.eq("active", true)),
+    countOf(admin, "cf_push_sent"),
+    countOf(admin, "cf_rate_limit_hits"),
   ]);
 
   // 1) Fluxo do usuário
@@ -143,6 +149,37 @@ export async function buildProductionReadiness(admin: SupabaseClient): Promise<{
     blocking: false,
     detail: "Depende de teste manual com caixa de entrada real no provedor de e-mail configurado.",
     evidence: {},
+  });
+  // Etapa 69 — Web Push do PWA (chaves VAPID no servidor + assinaturas ativas).
+  const vapidConfigured =
+    envPresent("VAPID_PUBLIC_KEY") && envPresent("VAPID_PRIVATE_KEY");
+  push({
+    key: "pwa_web_push",
+    area: "PWA e notificações",
+    label: "Web Push configurado no servidor (chaves VAPID) e assinaturas ativas",
+    status: vapidConfigured ? (pushSubscriptions > 0 ? "passed" : "warning") : "pending_external",
+    blocking: false,
+    detail: vapidConfigured
+      ? `${pushSubscriptions} assinatura(s) ativa(s); ${pushSent} notificação(ões) já enviada(s) por push.`
+      : "Defina VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e VAPID_SUBJECT nos secrets do projeto para ativar o envio com o app fechado.",
+    evidence: {
+      vapid_public: envPresent("VAPID_PUBLIC_KEY"),
+      vapid_private: envPresent("VAPID_PRIVATE_KEY"),
+      active_subscriptions: pushSubscriptions,
+      notifications_sent: pushSent,
+    },
+  });
+  push({
+    key: "rate_limit_persistent",
+    area: "Segurança",
+    label: "Rate limit persistente no banco (compartilhado entre instâncias)",
+    status: rateLimitHits > 0 ? "passed" : "warning",
+    blocking: false,
+    detail:
+      rateLimitHits > 0
+        ? `${rateLimitHits} registro(s) de controle de requisições no banco.`
+        : "Nenhuma requisição contabilizada ainda; o contador cai para memória local se a função SQL não existir.",
+    evidence: { rate_limit_hits: rateLimitHits },
   });
 
   // 2) Fluxo financeiro

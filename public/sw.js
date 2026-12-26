@@ -2,7 +2,7 @@
 // Nunca faz cache de respostas de API (/api/*), Supabase nem de dados financeiros.
 // Estratégia: navegação network-first com fallback offline; assets estáticos stale-while-revalidate.
 // Push: exibe notificações de cobrança/pagamento mesmo com o app fechado.
-const CACHE = "cf-static-v4";
+const CACHE = "cf-static-v5";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [
   OFFLINE_URL,

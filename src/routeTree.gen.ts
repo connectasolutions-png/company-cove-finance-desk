@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcordosRouteImport } from './routes/acordos'
 import { Route as AdministracaoRouteImport } from './routes/administracao'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AtividadesRouteImport } from './routes/atividades'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
@@ -100,6 +101,11 @@ const AdministracaoRoute = AdministracaoRouteImport.update({
 const AgendaRoute = AgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssinaturaRoute = AssinaturaRouteImport.update({
@@ -451,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/acordos': typeof AcordosRoute
   '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/app': typeof AppRoute
   '/assinatura': typeof AssinaturaRoute
   '/atividades': typeof AtividadesRoute
   '/auditoria': typeof AuditoriaRoute
@@ -524,6 +531,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acordos': typeof AcordosRoute
   '/agenda': typeof AgendaRoute
+  '/app': typeof AppRoute
   '/assinatura': typeof AssinaturaRoute
   '/atividades': typeof AtividadesRoute
   '/auditoria': typeof AuditoriaRoute
@@ -599,6 +607,7 @@ export interface FileRoutesById {
   '/acordos': typeof AcordosRoute
   '/administracao': typeof AdministracaoRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/app': typeof AppRoute
   '/assinatura': typeof AssinaturaRoute
   '/atividades': typeof AtividadesRoute
   '/auditoria': typeof AuditoriaRoute
@@ -675,6 +684,7 @@ export interface FileRouteTypes {
     | '/acordos'
     | '/administracao'
     | '/agenda'
+    | '/app'
     | '/assinatura'
     | '/atividades'
     | '/auditoria'
@@ -748,6 +758,7 @@ export interface FileRouteTypes {
     | '/'
     | '/acordos'
     | '/agenda'
+    | '/app'
     | '/assinatura'
     | '/atividades'
     | '/auditoria'
@@ -822,6 +833,7 @@ export interface FileRouteTypes {
     | '/acordos'
     | '/administracao'
     | '/agenda'
+    | '/app'
     | '/assinatura'
     | '/atividades'
     | '/auditoria'
@@ -897,6 +909,7 @@ export interface RootRouteChildren {
   AcordosRoute: typeof AcordosRoute
   AdministracaoRoute: typeof AdministracaoRouteWithChildren
   AgendaRoute: typeof AgendaRoute
+  AppRoute: typeof AppRoute
   AssinaturaRoute: typeof AssinaturaRoute
   AtividadesRoute: typeof AtividadesRoute
   AuditoriaRoute: typeof AuditoriaRoute
@@ -993,6 +1006,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda'
       fullPath: '/agenda'
       preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assinatura': {
@@ -1494,6 +1514,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcordosRoute: AcordosRoute,
   AdministracaoRoute: AdministracaoRouteWithChildren,
   AgendaRoute: AgendaRoute,
+  AppRoute: AppRoute,
   AssinaturaRoute: AssinaturaRoute,
   AtividadesRoute: AtividadesRoute,
   AuditoriaRoute: AuditoriaRoute,

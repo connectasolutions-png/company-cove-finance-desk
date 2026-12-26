@@ -22,6 +22,10 @@ interface AppContextValue {
   setSidebarCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   enterDemoMode: () => void;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Etapa 69 — 2FA (TOTP): indica que o login precisa do código de verificação. */
+  mfaRequired: boolean;
+  /** Valida o código TOTP e conclui o login. */
+  verifyMfa: (code: string) => Promise<void>;
   signUpWorkspace: (params: {
     workspaceName: string;
     displayName: string;
@@ -49,6 +53,7 @@ function applyThemeDom(next: ThemeMode) {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [loadingAuth, setLoadingAuth] = useState(true);
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -221,7 +226,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (data.session?.user && mounted) {
           setApiDemoMode(false);
           setIsDemo(false);
-          await loadRealProfile();
+          // Etapa 69 — 2FA: sessão em aal1 com fator aal2 exige o código antes de carregar o painel.
+          let needsMfa = false;
+          try {
+            const { data: aal } = await supabaseAuthClient.auth.mfa.getAuthenticatorAssuranceLevel();
+            needsMfa = Boolean(aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2");
+          } catch {
+            needsMfa = false;
+          }
+          if (needsMfa) {
+            setMfaRequired(true);
+          } else {
+            await loadRealProfile();
+          }
         }
       } catch {
         // Sessão inválida ou erro de rede — permanece na tela de login
@@ -279,8 +296,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : "Não foi possível entrar agora. Tente novamente.",
         );
       }
+      // Etapa 69 — 2FA: se a conta tem fator TOTP ativo, pede o código antes de entrar.
+      try {
+        const { data: aal } = await supabaseAuthClient.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+          setMfaRequired(true);
+          return;
+        }
+      } catch {
+        // sem MFA configurado no projeto — segue o fluxo normal
+      }
       await loadRealProfile();
       notify("Bem-vindo de volta!", "good");
+    },
+    [loadRealProfile, notify],
+  );
+
+  const verifyMfa = useCallback(
+    async (code: string) => {
+      const clean = code.replace(/\D/g, "");
+      if (clean.length !== 6) throw new Error("Informe o código de 6 dígitos do aplicativo autenticador.");
+      const factors = await supabaseAuthClient.auth.mfa.listFactors();
+      const totp = factors.data?.totp?.[0];
+      if (!totp) throw new Error("Nenhum fator 2FA ativo encontrado para esta conta.");
+      const { error } = await supabaseAuthClient.auth.mfa.challengeAndVerify({
+        factorId: totp.id,
+        code: clean,
+      });
+      if (error) throw new Error("Código inválido ou expirado. Tente novamente.");
+      setMfaRequired(false);
+      await loadRealProfile();
+      notify("Verificação em duas etapas concluída.", "good");
     },
     [loadRealProfile, notify],
   );
@@ -372,6 +418,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSidebarCollapsed,
         enterDemoMode,
         signIn,
+        mfaRequired,
+        verifyMfa,
         signUpWorkspace,
         signOut,
         refreshWorkspace,

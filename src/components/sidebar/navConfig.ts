@@ -306,6 +306,7 @@ export const NAV_GROUPS: NavGroup[] = [
         feature: "adm_audit",
       },
       { id: "sugestoes", label: "Ajuda e suporte", to: "/sugestoes", icon: LifeBuoy },
+      { id: "seguranca", label: "Segurança e privacidade", to: "/seguranca", icon: ShieldCheck },
     ],
   },
   {
@@ -847,6 +848,7 @@ export const CLIENT_NAV_GROUPS: NavGroup[] = [
       { id: "client-activity", label: "Histórico de atividades", to: "/atividades", icon: Activity, module: "reports", feature: "adm_audit" },
       { id: "client-commercial", label: "Central comercial", to: "/comercial", icon: Gift },
       { id: "client-support", label: "Ajuda e suporte", to: "/sugestoes", icon: LifeBuoy },
+      { id: "client-security", label: "Segurança e privacidade", to: "/seguranca", icon: ShieldCheck },
     ],
   },
 ];
@@ -864,6 +866,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/contratos": "Contratos e Serviços",
   "/mensagens": "Mensagens e Régua de Cobrança",
   "/sugestoes": "Sugestões e Atendimento",
+  "/seguranca": "Segurança e Privacidade",
   "/auditoria": "Observabilidade e Privacidade",
   "/atividades": "Histórico de Atividades",
   "/parceiro": "Painel do Parceiro",

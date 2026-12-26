@@ -185,6 +185,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         // Etapa 43 — módulos que antes não tinham verificação explícita na matriz central.
         commercial: ["adm_audit", "fin_dashboard"],
         notifications: ["col_notifications", "adm_users"],
+        // Etapa 69 — assinaturas de Web Push do PWA.
+        push: ["col_notifications"],
         activity: ["adm_audit"],
         onboarding: ["adm_users"],
         health: ["adm_audit"],
@@ -384,6 +386,11 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (sub === "intelligence-hub") {
         const { handleIntelligenceHub } = await import("./advanced/intelligence-hub.server");
         return await handleIntelligenceHub(advCtx);
+      }
+      // Etapa 69 — Web Push do PWA (assinar, cancelar e testar notificações).
+      if (sub === "push") {
+        const { handlePush } = await import("./push.server");
+        return await handlePush(advCtx);
       }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }

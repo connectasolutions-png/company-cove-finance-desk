@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { engagementApi } from "@/services/engagement";
 
 type PushPermission = "default" | "granted" | "denied" | "unsupported";
 
@@ -7,9 +8,13 @@ interface PushState {
   permission: PushPermission;
   enabled: boolean;
   busy: boolean;
+  /** Indica se o servidor tem Web Push (VAPID) configurado. */
+  webPush: boolean;
   /** Ativa as notificações (pede permissão e registra assinatura push quando há chave VAPID). */
   enable: () => Promise<boolean>;
   disable: () => Promise<void>;
+  /** Envia uma notificação de teste para os dispositivos do usuário. */
+  sendTest: () => Promise<{ sent: number; total: number }>;
 }
 
 const PREF_KEY = "cf_push_enabled";
@@ -37,16 +42,81 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return out;
 }
 
+function bufToB64(buf: ArrayBuffer | null): string {
+  if (!buf) return "";
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]!);
+  return window.btoa(binary);
+}
+
+/** Busca a chave pública VAPID no servidor (ou usa a variável pública do build). */
+async function resolveVapidKey(): Promise<string> {
+  const envKey = (import.meta.env?.["VITE_VAPID_PUBLIC_KEY"] as string | undefined) ?? "";
+  if (envKey) return envKey;
+  try {
+    const resp = await fetch("/api/public/cf-push", { headers: { Accept: "application/json" } });
+    if (!resp.ok) return "";
+    const payload = (await resp.json()) as { data?: { public_key?: string } };
+    return String(payload.data?.public_key ?? "");
+  } catch {
+    return "";
+  }
+}
+
+async function registerSubscription(vapid: string): Promise<boolean> {
+  if (!vapid || !("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    let sub = await registration.pushManager.getSubscription();
+    if (!sub) {
+      sub = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapid) as unknown as BufferSource,
+      });
+    }
+    const json = sub.toJSON();
+    const p256dh = json.keys?.["p256dh"] ?? bufToB64(sub.getKey("p256dh"));
+    const auth = json.keys?.["auth"] ?? bufToB64(sub.getKey("auth"));
+    if (!json.endpoint || !p256dh || !auth) return false;
+    await engagementApi.push.subscribe({
+      endpoint: json.endpoint,
+      p256dh,
+      auth,
+      user_agent: navigator.userAgent,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function unregisterSubscription(): Promise<void> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const sub = await registration.pushManager.getSubscription();
+    if (!sub) return;
+    const endpoint = sub.endpoint;
+    await sub.unsubscribe().catch(() => undefined);
+    await engagementApi.push.unsubscribe(endpoint).catch(() => undefined);
+  } catch {
+    // ignora falha ao cancelar assinatura
+  }
+}
+
 /**
  * Notificações push do PWA.
  * - Sem chave VAPID configurada: usa notificações locais do navegador (app aberto ou em segundo plano).
- * - Com VITE_VAPID_PUBLIC_KEY: registra assinatura Web Push no service worker.
+ * - Com VAPID (servidor ou VITE_VAPID_PUBLIC_KEY): registra assinatura Web Push no service worker
+ *   e salva no servidor para envio mesmo com o app fechado.
  */
 export function usePushNotifications(): PushState {
   const [supported, setSupported] = useState(false);
   const [permission, setPermission] = useState<PushPermission>("default");
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [webPush, setWebPush] = useState(false);
 
   useEffect(() => {
     const ok = detectSupport();
@@ -57,6 +127,7 @@ export function usePushNotifications(): PushState {
     }
     setPermission(Notification.permission as PushPermission);
     setEnabled(readPref() && Notification.permission === "granted");
+    void resolveVapidKey().then((key) => setWebPush(Boolean(key)));
   }, []);
 
   const enable = useCallback(async (): Promise<boolean> => {
@@ -76,17 +147,9 @@ export function usePushNotifications(): PushState {
       }
       setEnabled(true);
 
-      const vapid = (import.meta.env?.["VITE_VAPID_PUBLIC_KEY"] as string | undefined) ?? "";
-      if (vapid) {
-        const registration = await navigator.serviceWorker.ready;
-        const existing = await registration.pushManager.getSubscription();
-        if (!existing) {
-          await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapid) as unknown as BufferSource,
-          });
-        }
-      }
+      const vapid = await resolveVapidKey();
+      setWebPush(Boolean(vapid));
+      if (vapid) await registerSubscription(vapid);
       return true;
     } catch {
       return false;
@@ -100,11 +163,7 @@ export function usePushNotifications(): PushState {
     try {
       window.localStorage.removeItem(PREF_KEY);
       setEnabled(false);
-      if ("serviceWorker" in navigator) {
-        const registration = await navigator.serviceWorker.ready;
-        const sub = await registration.pushManager.getSubscription();
-        if (sub) await sub.unsubscribe();
-      }
+      await unregisterSubscription();
     } catch {
       // ignora falha ao cancelar assinatura
     } finally {
@@ -112,7 +171,16 @@ export function usePushNotifications(): PushState {
     }
   }, []);
 
-  return { supported, permission, enabled, busy, enable, disable };
+  const sendTest = useCallback(async () => {
+    setBusy(true);
+    try {
+      return await engagementApi.push.test();
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { supported, permission, enabled, busy, webPush, enable, disable, sendTest };
 }
 
 /** Dispara uma notificação local pelo service worker (quando permitido). */

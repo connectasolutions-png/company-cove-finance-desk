@@ -1278,6 +1278,17 @@ export const advancedApi = {
         method: "POST",
         body: { action: "save-settings", ...payload },
       }),
+    // Etapa 69 — LGPD self-service (portabilidade e solicitação de exclusão pelo próprio usuário).
+    selfExport: () =>
+      request<Record<string, unknown>>("privacy", {
+        method: "POST",
+        body: { action: "self-export" },
+      }),
+    selfDeletion: () =>
+      request<{ id: string; protocol: string; status: string; due_at: string; created_at: string }>(
+        "privacy",
+        { method: "POST", body: { action: "self-deletion" } },
+      ),
   },
 
   // Etapa 62 — White Label (3 níveis), inteligência preditiva, cobrança inteligente e centro de comando.

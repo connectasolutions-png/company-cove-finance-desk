@@ -92,9 +92,17 @@ export async function handleRequest(req: Request): Promise<Response> {
     const { auth, admin } = await requireAuthContext(req);
 
     // Rate limiting por usuário autenticado (proteção contra abuso e rajadas de requisições).
-    const { checkRateLimit, rateLimitKey, rateLimitHeaders } = await import("./rate-limit.server");
-    const rl = checkRateLimit(rateLimitKey(req, "cf-api", auth.userId), {
-      limit: 300,
+    // Etapa 69 — contador persistente no banco (compartilhado entre instâncias) e limite por plano.
+    const {
+      checkRateLimitPersistent,
+      rateLimitKey,
+      rateLimitHeaders,
+      resolveWorkspacePlanSlug,
+      planRateLimit,
+    } = await import("./rate-limit.server");
+    const planSlug = await resolveWorkspacePlanSlug(admin, auth.workspaceId);
+    const rl = await checkRateLimitPersistent(admin, rateLimitKey(req, "cf-api", auth.userId), {
+      limit: planRateLimit(planSlug),
       windowMs: 60_000,
     });
     if (!rl.allowed) {
