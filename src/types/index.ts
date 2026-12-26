@@ -291,6 +291,10 @@ export interface EvolutionConfig extends AntiBanSettings {
   revision?: number;
   workspace_id?: string;
   global_config_available?: boolean;
+  /** Etapa 67 — empresa cliente de comprador White Label com Evolution API própria. */
+  partner_managed?: boolean;
+  partner_instance_status?: string;
+  partner_phone?: string;
   connection_status?: string;
   last_checked_at?: string | null;
   last_error?: string | null;

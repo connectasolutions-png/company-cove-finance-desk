@@ -39,9 +39,40 @@ const TRANSPARENCY_ITEMS = [
 ];
 
 export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
-  const { matrix, catalog } = usePlanFeatureMatrix();
+  const { matrix, catalog, officialPlans } = usePlanFeatureMatrix();
   const promo = usePublicPromo();
   const promoByPlan = new Map(promo.plan_promos.map((p) => [p.plan_slug, p]));
+
+  // Etapa 67 — fonte única: quando o banco retorna os planos oficiais, a página inicial
+  // exibe exatamente os mesmos valores usados no checkout e na administração.
+  const plans = React.useMemo(() => {
+    if (!officialPlans || officialPlans.length === 0) return OFFICIAL_PLANS;
+    const bySlug = new Map(officialPlans.map((p) => [p.slug, p]));
+    return OFFICIAL_PLANS.map((base) => {
+      const db = bySlug.get(base.slug);
+      if (!db) return base;
+      const priceLabel = (db.price_cents / 100).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      });
+      return {
+        ...base,
+        name: db.name || base.name,
+        description: db.description || base.description,
+        priceCents: db.price_cents,
+        priceLabel,
+        billingType: (db.billing_type as typeof base.billingType) || base.billingType,
+        trialDays: db.trial_days,
+        memberLimit: db.member_limit,
+        clientLimit: db.client_limit,
+        chargeLimit: db.charge_limit,
+        messageLimit: db.message_limit,
+        isUnlimited: db.is_unlimited,
+        whatsappInstances: db.max_whatsapp_instances > 0 ? db.max_whatsapp_instances : null,
+        allowOwnEvolution: db.allow_own_evolution,
+      };
+    });
+  }, [officialPlans]);
 
   const handlePurchase = (slug: string) => {
     trackEvent("checkout_started", { plan: slug, source: "landing" });
@@ -81,7 +112,7 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 items-stretch">
-          {OFFICIAL_PLANS.map((plan) => (
+          {plans.map((plan) => (
             <PlanCard
               key={plan.slug}
               plan={plan}

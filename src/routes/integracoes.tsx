@@ -13,6 +13,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
+import { PartnerManagedWhatsApp } from "@/components/PartnerManagedWhatsApp";
 import { IntegrationsHubPanel } from "@/components/integrations/IntegrationsHubPanel";
 import { OpenFinanceErpPanel } from "@/components/integrations/OpenFinanceErpPanel";
 import { IntegrationStatusPanel } from "@/components/integrations/IntegrationStatusPanel";
@@ -535,6 +536,19 @@ const IntegrationsPage: React.FC = () => {
               </button>
             </div>
 
+            {evoConfig?.partner_managed ? (
+              <PartnerManagedWhatsApp
+                config={evoConfig}
+                onRefresh={async () => {
+                  try {
+                    setEvoConfig(await api.getEvolutionConfig());
+                  } catch {
+                    /* mantém o estado atual em caso de falha de rede */
+                  }
+                }}
+              />
+            ) : (
+            <>
             <div className="cf-card-subtle p-4 text-sm space-y-2">
               <p>
                 <strong>Ambiente da empresa: {workspace?.name}</strong> · Esta é a configuração
@@ -769,6 +783,8 @@ const IntegrationsPage: React.FC = () => {
               </p>
             )}
             {evoQR && <EvolutionPairingQR code={evoQR} />}
+            </>
+            )}
           </section>
 
           {/* 3. WORKSPACE & LOGO STORAGE */}

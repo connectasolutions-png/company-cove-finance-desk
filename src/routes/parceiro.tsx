@@ -10,6 +10,7 @@ import { PartnerOffersPanel } from "@/components/partner/PartnerOffersPanel";
 import { PartnerWalletPanel } from "@/components/partner/PartnerWalletPanel";
 import { PartnerHierarchyPanel } from "@/components/partner/PartnerHierarchyPanel";
 import { WhiteLabelManagerPanel } from "@/components/white-label/WhiteLabelManagerPanel";
+import { PartnerEvolutionPanel } from "@/components/partner/PartnerEvolutionPanel";
 import { partnerApi } from "@/services/partner";
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
   { key: "branding", label: "White label e domínios" },
   { key: "modules", label: "Módulos e licença" },
   { key: "offers", label: "Planos de revenda" },
+  { key: "evolution", label: "WhatsApp e Evolution API" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -99,6 +101,7 @@ function PartnerPage() {
         <WhiteLabelManagerPanel partnerId={String((data.partner as unknown as Record<string, unknown>)?.id ?? "")} />
       ) : null}
       {tab === "offers" ? <PartnerOffersPanel data={data} onChanged={() => q.refetch()} /> : null}
+      {tab === "evolution" ? <PartnerEvolutionPanel canManage={data.role === "owner" || data.role === "manager"} /> : null}
     </div>
   );
 }

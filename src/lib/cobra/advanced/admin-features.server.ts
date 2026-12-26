@@ -80,7 +80,7 @@ async function loadOverview(admin: SupabaseClient) {
       admin.from("cf_plan_features").select("plan_slug, feature_key, state, updated_at"),
       admin
         .from("cf_platform_plans")
-        .select("id, name, slug, monthly_price_cents, billing_type, trial_days, member_limit, client_limit, charge_limit, monthly_message_limit, is_unlimited, active")
+        .select("id, name, slug, description, monthly_price_cents, billing_type, trial_days, member_limit, client_limit, charge_limit, monthly_message_limit, is_unlimited, active, max_whatsapp_instances, allow_own_evolution, allow_custom_domain, allow_white_label, ai_limit_month, sort_order")
         .order("sort_order", { ascending: true }),
       admin
         .from("cf_workspace_feature_overrides")
@@ -309,6 +309,76 @@ export async function handleAdminFeatures(
       feature_key: featureKey,
       previous_state: String(previous?.state ?? ""),
       new_state: state,
+      justification,
+    });
+    invalidateFeatureCache();
+    return jsonResponse(req, { data: { saved: true }, error: null });
+  }
+
+  // Etapa 67 — edição comercial do plano (nome, descrição, preço, periodicidade, limites e recursos).
+  // Toda alteração exige justificativa e é registrada em cf_feature_change_log e cf_platform_audit_logs.
+  if (action === "central-plan-update" && req.method === "POST") {
+    const planSlug = String(body.plan_slug ?? "").trim();
+    if (!(OFFICIAL_PLAN_SLUGS as readonly string[]).includes(planSlug)) {
+      throw new ResponseError("Plano oficial inválido.", 400);
+    }
+    const justification = requireJustification(body.justification);
+    const { data: previous } = await admin
+      .from("cf_platform_plans")
+      .select("*")
+      .eq("slug", planSlug)
+      .maybeSingle();
+    if (!previous) throw new ResponseError("Plano não encontrado.", 404);
+    const patch: Record<string, unknown> = {};
+    if (typeof body.name === "string" && body.name.trim().length >= 2) {
+      patch.name = body.name.trim().slice(0, 80);
+    }
+    if (typeof body.description === "string") {
+      patch.description = body.description.trim().slice(0, 600);
+    }
+    if (body.monthly_price_cents !== undefined) {
+      const cents = Math.round(Number(body.monthly_price_cents));
+      if (!Number.isFinite(cents) || cents < 0 || cents > 100_000_00) {
+        throw new ResponseError("Informe um preço válido em centavos.", 400);
+      }
+      patch.monthly_price_cents = cents;
+    }
+    if (typeof body.billing_type === "string") {
+      if (!["trial", "monthly", "lifetime"].includes(body.billing_type)) {
+        throw new ResponseError("Periodicidade inválida.", 400);
+      }
+      patch.billing_type = body.billing_type;
+    }
+    const numericFields = [
+      "trial_days",
+      "member_limit",
+      "client_limit",
+      "charge_limit",
+      "monthly_message_limit",
+      "max_whatsapp_instances",
+      "ai_limit_month",
+    ] as const;
+    for (const field of numericFields) {
+      if (body[field] === undefined) continue;
+      if (body[field] === null || body[field] === "") {
+        patch[field] = null;
+        continue;
+      }
+      const n = Math.round(Number(body[field]));
+      if (!Number.isFinite(n) || n < 0) throw new ResponseError(`Valor inválido para ${field}.`, 400);
+      patch[field] = n;
+    }
+    for (const flag of ["is_unlimited", "active", "allow_own_evolution", "allow_custom_domain", "allow_white_label"] as const) {
+      if (typeof body[flag] === "boolean") patch[flag] = body[flag];
+    }
+    const { error } = await admin.from("cf_platform_plans").update(patch).eq("slug", planSlug);
+    if (error) throw new ResponseError("Não foi possível atualizar o plano.", 500);
+    await logChange(admin, userId, {
+      scope: "plan",
+      plan_slug: planSlug,
+      feature_key: "plan_commercial",
+      previous_state: `price=${previous.monthly_price_cents};billing=${previous.billing_type}`,
+      new_state: `price=${patch.monthly_price_cents ?? previous.monthly_price_cents};billing=${patch.billing_type ?? previous.billing_type}`,
       justification,
     });
     invalidateFeatureCache();

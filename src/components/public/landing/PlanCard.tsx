@@ -51,6 +51,14 @@ export const PlanCard: React.FC<PlanCardProps> = ({
     { icon: UserRound, label: "Usuários", value: limitLabel(plan.memberLimit) },
     { icon: Receipt, label: "Cobranças", value: limitLabel(plan.chargeLimit) },
     { icon: MessageSquareText, label: "Mensagens", value: limitLabel(plan.messageLimit) },
+    {
+      icon: MessageSquareText,
+      label: "WhatsApp",
+      value:
+        plan.whatsappInstances === null || plan.whatsappInstances === undefined
+          ? "Ilimitado"
+          : `${plan.whatsappInstances} instância${plan.whatsappInstances > 1 ? "s" : ""}`,
+    },
   ];
 
   return (

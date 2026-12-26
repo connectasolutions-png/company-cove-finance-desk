@@ -12,6 +12,10 @@ export interface OfficialPlan {
   clientLimit: number | null;
   chargeLimit: number | null;
   messageLimit: number | null;
+  /** Etapa 67 — instâncias WhatsApp incluídas (null = ilimitado). */
+  whatsappInstances?: number | null;
+  /** Etapa 67 — permite configurar Evolution API própria do comprador. */
+  allowOwnEvolution?: boolean;
   isUnlimited: boolean;
   description: string;
   features: string[];
@@ -31,6 +35,8 @@ export const OFFICIAL_PLANS: OfficialPlan[] = [
     clientLimit: 10,
     chargeLimit: 50,
     messageLimit: 100,
+    whatsappInstances: 1,
+    allowOwnEvolution: false,
     isUnlimited: false,
     description: "Teste gratuito de 7 dias para conhecer o Connect Finance com até 10 clientes.",
     features: [
@@ -54,6 +60,8 @@ export const OFFICIAL_PLANS: OfficialPlan[] = [
     clientLimit: 100,
     chargeLimit: 100,
     messageLimit: 300,
+    whatsappInstances: 1,
+    allowOwnEvolution: false,
     isUnlimited: false,
     description: "Para quem está organizando a cobrança e o financeiro da empresa.",
     features: [
@@ -78,6 +86,8 @@ export const OFFICIAL_PLANS: OfficialPlan[] = [
     clientLimit: 300,
     chargeLimit: 500,
     messageLimit: 1500,
+    whatsappInstances: 2,
+    allowOwnEvolution: true,
     isUnlimited: false,
     description: "Para operações em crescimento que já usam automação no WhatsApp.",
     features: [
@@ -102,6 +112,8 @@ export const OFFICIAL_PLANS: OfficialPlan[] = [
     clientLimit: 500,
     chargeLimit: 2000,
     messageLimit: 5000,
+    whatsappInstances: 5,
+    allowOwnEvolution: true,
     isUnlimited: false,
     description: "Para equipes com volume maior de clientes, cobranças e mensagens.",
     features: [
@@ -126,6 +138,8 @@ export const OFFICIAL_PLANS: OfficialPlan[] = [
     clientLimit: null,
     chargeLimit: null,
     messageLimit: null,
+    whatsappInstances: null,
+    allowOwnEvolution: true,
     isUnlimited: true,
     description:
       "Pagamento único de R$ 99,90 com usuários, clientes, cobranças e mensagens ilimitados. Sem mensalidade, renovação ou cobrança recorrente.",

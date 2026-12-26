@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useGlobalAdminAccess } from "@/components/GlobalAdminAccess";
 import { usePartnerAccess } from "@/components/PartnerAccess";
-import { NAV_GROUPS, findActiveGroupId, type NavGroup } from "./navConfig";
+import { navGroupsForProfile, findActiveGroupId, type NavGroup, type NavProfile } from "./navConfig";
 
 const STORAGE_KEY = "cf_sidebar_open_groups";
 
@@ -32,18 +32,24 @@ export function useSidebarNav() {
   const isPartner = Boolean(partnerAccess.data);
 
   const groups: NavGroup[] = useMemo(() => {
+    const profile: NavProfile = isGlobalAdmin ? "admin" : isPartner ? "partner" : "client";
     const result: NavGroup[] = [];
-    for (const group of NAV_GROUPS) {
+    for (const group of navGroupsForProfile(profile)) {
       if (group.adminOnly && !isGlobalAdmin) continue;
       if (group.partnerOnly && (!isPartner || !canFeature("pt_panel"))) continue;
       const items =
-        group.adminOnly || group.partnerOnly
+        group.adminOnly
           ? group.items
-          : group.items.filter((item) => {
-              if (item.module && !can(item.module, "view")) return false;
-              if (item.feature && !canFeature(item.feature)) return false;
-              return true;
-            });
+          : group.partnerOnly
+            ? group.items.filter((item) => {
+                if (item.feature && !canFeature(item.feature)) return false;
+                return true;
+              })
+            : group.items.filter((item) => {
+                if (item.module && !can(item.module, "view")) return false;
+                if (item.feature && !canFeature(item.feature)) return false;
+                return true;
+              });
       if (items.length === 0) continue;
       result.push({ ...group, items });
     }

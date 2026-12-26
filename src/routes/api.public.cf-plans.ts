@@ -23,12 +23,19 @@ async function handle({ request }: { request: Request }) {
   try {
     const { createAdminClient } = await import("@/lib/cobra/supabase.server");
     const admin = await createAdminClient();
-    const [catalogRes, matrixRes] = await Promise.all([
+    const [catalogRes, matrixRes, plansRes] = await Promise.all([
       admin
         .from("cf_feature_catalog")
         .select("feature_key, label, description, is_active, is_special, sort_order")
         .order("sort_order", { ascending: true }),
       admin.from("cf_plan_features").select("plan_slug, feature_key, state"),
+      admin
+        .from("cf_platform_plans")
+        .select(
+          "slug, name, description, monthly_price_cents, billing_type, trial_days, member_limit, client_limit, charge_limit, monthly_message_limit, is_unlimited, active, max_whatsapp_instances, allow_own_evolution, allow_custom_domain, allow_white_label, ai_limit_month, sort_order",
+        )
+        .eq("active", true)
+        .order("sort_order", { ascending: true }),
     ]);
     const catalogRows = (catalogRes.data ?? []) as Array<Record<string, unknown>>;
     const matrixRows = (matrixRes.data ?? []) as Array<Record<string, unknown>>;
@@ -57,7 +64,27 @@ async function handle({ request }: { request: Request }) {
       else if (state === "admin_only") plans[slug].admin_only.push(key);
     }
     const configured = activeKeys.size > 0 && matrixRows.length > 0;
-    return new Response(JSON.stringify({ data: { configured, plans, catalog }, error: null }), {
+    // Etapa 67 — fonte única de planos: a página inicial, o checkout e a administração
+    // leem os mesmos valores cadastrados em cf_platform_plans.
+    const officialPlans = ((plansRes.data ?? []) as Array<Record<string, unknown>>).map((p) => ({
+      slug: String(p["slug"] ?? ""),
+      name: String(p["name"] ?? ""),
+      description: String(p["description"] ?? ""),
+      price_cents: Number(p["monthly_price_cents"] ?? 0),
+      billing_type: String(p["billing_type"] ?? "monthly"),
+      trial_days: Number(p["trial_days"] ?? 0),
+      member_limit: p["member_limit"] === null ? null : Number(p["member_limit"]),
+      client_limit: p["client_limit"] === null ? null : Number(p["client_limit"]),
+      charge_limit: p["charge_limit"] === null ? null : Number(p["charge_limit"]),
+      message_limit: p["monthly_message_limit"] === null ? null : Number(p["monthly_message_limit"]),
+      is_unlimited: p["is_unlimited"] === true,
+      max_whatsapp_instances: Number(p["max_whatsapp_instances"] ?? 1),
+      allow_own_evolution: p["allow_own_evolution"] === true,
+      allow_custom_domain: p["allow_custom_domain"] === true,
+      allow_white_label: p["allow_white_label"] === true,
+      ai_limit_month: Number(p["ai_limit_month"] ?? 0),
+    }));
+    return new Response(JSON.stringify({ data: { configured, plans, catalog, official_plans: officialPlans }, error: null }), {
       status: 200,
       headers,
     });

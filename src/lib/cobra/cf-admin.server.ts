@@ -691,6 +691,94 @@ export async function handleRequest(req: Request) {
       check(log.error);
       return jsonResponse(req, { data, error: null });
     }
+    // Etapa 67 — administrador principal: visão das Evolution APIs dos compradores White Label,
+    // limites comerciais e suspensão de conexões. Nunca expõe API Key nem QR Code.
+    if (action === "partner-evolution-list" && req.method === "GET") {
+      const [partnersRes, configsRes, instancesRes] = await Promise.all([
+        admin.from("cf_partners").select("id, commercial_name, slug, status").order("commercial_name").limit(500),
+        admin
+          .from("cf_partner_evolution_config")
+          .select("partner_id, mode, base_url, connection_status, last_checked_at, last_error, max_instances, max_messages_month, active, revision"),
+        admin
+          .from("cf_evolution_instances")
+          .select("id, partner_id, workspace_id, instance_name, status, phone_number, suspended, last_seen_at, last_error"),
+      ]);
+      check(partnersRes.error);
+      check(configsRes.error);
+      check(instancesRes.error);
+      const cfgMap = new Map(((configsRes.data ?? []) as Array<Record<string, unknown>>).map((c) => [String(c["partner_id"]), c]));
+      const instByPartner = new Map<string, Array<Record<string, unknown>>>();
+      for (const inst of (instancesRes.data ?? []) as Array<Record<string, unknown>>) {
+        const key = String(inst["partner_id"] ?? "");
+        if (!key) continue;
+        const list = instByPartner.get(key) ?? [];
+        list.push(inst);
+        instByPartner.set(key, list);
+      }
+      const items = ((partnersRes.data ?? []) as Array<Record<string, unknown>>).map((p) => {
+        const cfg = cfgMap.get(String(p["id"])) ?? null;
+        const insts = instByPartner.get(String(p["id"])) ?? [];
+        return {
+          partner_id: String(p["id"]),
+          commercial_name: String(p["commercial_name"] ?? ""),
+          partner_status: String(p["status"] ?? ""),
+          mode: String(cfg?.["mode"] ?? "platform"),
+          base_url: String(cfg?.["base_url"] ?? ""),
+          connection_status: String(cfg?.["connection_status"] ?? "not_configured"),
+          last_checked_at: cfg?.["last_checked_at"] ?? null,
+          last_error: String(cfg?.["last_error"] ?? ""),
+          max_instances: Number(cfg?.["max_instances"] ?? 0),
+          max_messages_month: Number(cfg?.["max_messages_month"] ?? 0),
+          active: cfg ? cfg["active"] !== false : true,
+          instances_total: insts.length,
+          instances_connected: insts.filter((i) => i["status"] === "connected").length,
+          instances_suspended: insts.filter((i) => i["suspended"] === true).length,
+        };
+      });
+      return jsonResponse(req, { data: { items }, error: null });
+    }
+    if (action === "partner-evolution-limits" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const partnerId = String(body["partner_id"] ?? "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(partnerId)) throw new ResponseError("Parceiro inválido.", 400);
+      const maxInstances = Math.max(0, Math.round(Number(body["max_instances"] ?? 0)));
+      const maxMessages = Math.max(0, Math.round(Number(body["max_messages_month"] ?? 0)));
+      const active = body["active"] !== false;
+      const { error } = await admin
+        .from("cf_partner_evolution_config")
+        .update({
+          max_instances: maxInstances,
+          max_messages_month: maxMessages,
+          active,
+          updated_by: userId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("partner_id", partnerId);
+      check(error);
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: "partner.evolution_limits_updated",
+        details: { partner_id: partnerId, max_instances: maxInstances, max_messages_month: maxMessages, active },
+      });
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
+    if (action === "partner-evolution-suspend" && req.method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const instanceId = String(body["instance_id"] ?? "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(instanceId)) throw new ResponseError("Instância inválida.", 400);
+      const suspended = body["suspended"] === true;
+      const { error } = await admin
+        .from("cf_evolution_instances")
+        .update({ suspended, updated_at: new Date().toISOString() })
+        .eq("id", instanceId);
+      check(error);
+      await admin.from("cf_platform_audit_logs").insert({
+        actor_user_id: userId,
+        action: suspended ? "partner.evolution_instance_suspended" : "partner.evolution_instance_resumed",
+        details: { instance_id: instanceId },
+      });
+      return jsonResponse(req, { data: { saved: true }, error: null });
+    }
     if (["evolution", "verify", "status", "disconnect", "qr"].includes(action)) {
       const table = workspaceId ? "cf_evolution_config" : "cf_platform_evolution_config";
       const field = workspaceId ? "workspace_id" : "id";

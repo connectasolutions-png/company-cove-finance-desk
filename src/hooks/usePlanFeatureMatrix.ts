@@ -24,13 +24,34 @@ function isValidMatrix(value: unknown): value is PlanFeatureMatrix {
  * Enquanto a matriz administrativa não estiver disponível, usa o espelho da
  * matriz inicial da migração para não anunciar recursos inexistentes.
  */
+export interface PublicOfficialPlan {
+  slug: string;
+  name: string;
+  description: string;
+  price_cents: number;
+  billing_type: string;
+  trial_days: number;
+  member_limit: number | null;
+  client_limit: number | null;
+  charge_limit: number | null;
+  message_limit: number | null;
+  is_unlimited: boolean;
+  max_whatsapp_instances: number;
+  allow_own_evolution: boolean;
+  allow_custom_domain: boolean;
+  allow_white_label: boolean;
+  ai_limit_month: number;
+}
+
 export function usePlanFeatureMatrix(): {
   matrix: PlanFeatureMatrix;
   catalog: PublicCatalogEntry[] | null;
+  officialPlans: PublicOfficialPlan[] | null;
   loading: boolean;
 } {
   const [matrix, setMatrix] = useState<PlanFeatureMatrix>(DEFAULT_PLAN_FEATURE_MATRIX);
   const [catalog, setCatalog] = useState<PublicCatalogEntry[] | null>(null);
+  const [officialPlans, setOfficialPlans] = useState<PublicOfficialPlan[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -46,6 +67,7 @@ export function usePlanFeatureMatrix(): {
             configured?: boolean;
             plans?: Record<string, PlanFeatureMatrixEntry>;
             catalog?: PublicCatalogEntry[];
+            official_plans?: PublicOfficialPlan[];
           } | null;
         }) => {
           if (!alive) return;
@@ -55,6 +77,9 @@ export function usePlanFeatureMatrix(): {
             if (Array.isArray(data.catalog) && data.catalog.length > 0) {
               setCatalog(data.catalog);
             }
+          }
+          if (Array.isArray(data?.official_plans) && data.official_plans.length > 0) {
+            setOfficialPlans(data.official_plans);
           }
         },
       )
@@ -70,5 +95,5 @@ export function usePlanFeatureMatrix(): {
     };
   }, []);
 
-  return { matrix, catalog, loading };
+  return { matrix, catalog, officialPlans, loading };
 }

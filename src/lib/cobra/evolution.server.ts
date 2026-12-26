@@ -37,6 +37,15 @@ export async function loadEvolutionCredentials(
       "Não foi possível consultar a configuração Evolution desta empresa. Tente novamente.",
       500,
     );
+
+  // Etapa 67 — quando a empresa pertence a um comprador White Label com Evolution API própria
+  // e ainda não tem configuração individual, usa a infraestrutura do parceiro + instância lógica
+  // exclusiva da empresa (isolamento multiempresa). Nada é compartilhado entre empresas.
+  if (!data?.base_url) {
+    const partnerCreds = await loadPartnerEvolutionForWorkspace(admin, workspaceId);
+    if (partnerCreds) return partnerCreds;
+  }
+
   validateEvolutionConfiguration(
     requireInstance ? data : { ...data, selected_instance: "discovery" },
   );
@@ -57,6 +66,50 @@ export async function loadEvolutionCredentials(
     selectedInstance: String(data.selected_instance ?? ""),
     settings: clampAntiBanSettings(data as Partial<AntiBanSettings>),
     rawRow: data as Record<string, unknown>,
+  };
+}
+
+/**
+ * Etapa 67 — credenciais da Evolution API do comprador White Label para uma empresa cliente.
+ * Retorna null quando a empresa não pertence a um parceiro com infraestrutura própria configurada.
+ */
+async function loadPartnerEvolutionForWorkspace(
+  admin: SupabaseClient,
+  workspaceId: string,
+): Promise<EvolutionCredentials | null> {
+  const { data: link } = await admin
+    .from("cf_partner_workspaces")
+    .select("partner_id")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  const partnerId = String(link?.partner_id ?? "");
+  if (!partnerId) return null;
+  const { data: cfg } = await admin
+    .from("cf_partner_evolution_config")
+    .select("mode, base_url, api_key_ciphertext, active")
+    .eq("partner_id", partnerId)
+    .maybeSingle();
+  if (!cfg || cfg.active === false || cfg.mode !== "own") return null;
+  const { data: inst } = await admin
+    .from("cf_evolution_instances")
+    .select("instance_name, suspended, status")
+    .eq("workspace_id", workspaceId)
+    .eq("partner_id", partnerId)
+    .maybeSingle();
+  if (!inst || inst.suspended === true) return null;
+  let apiKey = "";
+  try {
+    apiKey = await openIntegration(String(cfg.api_key_ciphertext ?? ""));
+  } catch {
+    return null;
+  }
+  if (!apiKey || !cfg.base_url) return null;
+  return {
+    baseUrl: evolutionApiBaseUrl(String(cfg.base_url)),
+    apiKey,
+    selectedInstance: String(inst.instance_name ?? ""),
+    settings: clampAntiBanSettings({}),
+    rawRow: { ...cfg, ...inst, partner_id: partnerId },
   };
 }
 

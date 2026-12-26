@@ -309,6 +309,7 @@ export async function handlePartner(req: Request): Promise<Response> {
     offers: ["pt_reseller", "pt_program"],
     companies: ["pt_managed_companies", "pt_program"],
     "sub-resellers": ["pt_sub_reseller"],
+    evolution: ["pt_panel", "pt_program"],
   };
   const sectionFeatures = PARTNER_SECTION_FEATURES[section];
   if (sectionFeatures) {
@@ -842,6 +843,79 @@ export async function handlePartner(req: Request): Promise<Response> {
       sub_reseller_id: data.id,
     });
     return jsonResponse(req, { data, error: null }, 201);
+  }
+
+  // Etapa 67 — Evolution API própria do comprador White Label (WhatsApp por empresa cliente).
+  if (section === "evolution") {
+    const evo = await import("./partner-evolution.server");
+    if (req.method === "GET") {
+      const [config, instances, eventsRes] = await Promise.all([
+        evo.loadPartnerEvolutionConfig(admin, partner.id),
+        evo.listPartnerInstances(admin, partner.id),
+        admin
+          .from("cf_evolution_connection_events")
+          .select("id, workspace_id, instance_name, event_type, status, detail, created_at")
+          .eq("partner_id", partner.id)
+          .order("created_at", { ascending: false })
+          .limit(30),
+      ]);
+      return jsonResponse(req, {
+        data: {
+          config,
+          instances,
+          events: eventsRes.data ?? [],
+          can_manage: canManagePartner(role),
+          companies: (await loadPortfolio(admin, [partner.id])).companies.map((c) => ({
+            workspace_id: c.workspace_id,
+            company_name: c.company_name,
+          })),
+        },
+        error: null,
+      });
+    }
+    if (req.method === "POST") {
+      if (!canManagePartner(role)) {
+        throw new ResponseError("Sem permissão para gerenciar a Evolution API do parceiro.", 403);
+      }
+      const workspaceId = String(body["workspace_id"] ?? "").trim();
+      if (action === "save") {
+        const saved = await evo.savePartnerEvolutionConfig(admin, partner.id, userId, body);
+        await audit(admin, userId, "partner.evolution_config_saved", {
+          partner_id: partner.id,
+          mode: saved.mode,
+        });
+        return jsonResponse(req, { data: saved, error: null });
+      }
+      if (action === "test") {
+        const result = await evo.testPartnerEvolutionConnection(admin, partner.id);
+        await audit(admin, userId, "partner.evolution_connection_tested", {
+          partner_id: partner.id,
+          ok: result.ok,
+        });
+        return jsonResponse(req, { data: result, error: null });
+      }
+      if (action === "qr") {
+        const result = await evo.generateInstanceQr(admin, partner.id, workspaceId, userId);
+        return jsonResponse(req, { data: result, error: null });
+      }
+      if (action === "status") {
+        const instance = await evo.refreshInstanceStatus(admin, partner.id, workspaceId, userId);
+        return jsonResponse(req, { data: { instance }, error: null });
+      }
+      if (action === "disconnect") {
+        const instance = await evo.disconnectInstance(admin, partner.id, workspaceId, userId);
+        return jsonResponse(req, { data: { instance }, error: null });
+      }
+      if (action === "reconnect") {
+        const result = await evo.reconnectInstance(admin, partner.id, workspaceId, userId);
+        return jsonResponse(req, { data: result, error: null });
+      }
+      if (action === "delete") {
+        const result = await evo.deleteInstance(admin, partner.id, workspaceId, userId);
+        return jsonResponse(req, { data: result, error: null });
+      }
+      throw new ResponseError("Ação de Evolution API inválida.", 400);
+    }
   }
 
   if (req.method === "POST" && action === "accept-invite") {

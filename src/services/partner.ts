@@ -340,7 +340,98 @@ export const partnerApi = {
       query: { section: "payouts", action: "cancel" },
       body: { request_id },
     }),
+  // Etapa 67 — Evolution API própria do comprador White Label.
+  evolutionOverview: () =>
+    request<PartnerEvolutionOverview>("/api/cf-partner", { query: { section: "evolution" } }),
+  saveEvolutionConfig: (body: Record<string, unknown>) =>
+    request<PartnerEvolutionConfig>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "save" },
+      body,
+    }),
+  testEvolutionConnection: () =>
+    request<{ ok: boolean; status: string; instances: number; error?: string }>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "test" },
+      body: {},
+    }),
+  evolutionQr: (workspace_id: string) =>
+    request<{ instance: PartnerEvolutionInstance; qr_code: string | null; state: string }>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "qr" },
+      body: { workspace_id },
+    }),
+  evolutionStatus: (workspace_id: string) =>
+    request<{ instance: PartnerEvolutionInstance }>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "status" },
+      body: { workspace_id },
+    }),
+  evolutionDisconnect: (workspace_id: string) =>
+    request<{ instance: PartnerEvolutionInstance }>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "disconnect" },
+      body: { workspace_id },
+    }),
+  evolutionReconnect: (workspace_id: string) =>
+    request<{ instance: PartnerEvolutionInstance; qr_code: string | null; state: string }>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "reconnect" },
+      body: { workspace_id },
+    }),
+  evolutionDelete: (workspace_id: string) =>
+    request<{ deleted: boolean }>("/api/cf-partner", {
+      method: "POST",
+      query: { section: "evolution", action: "delete" },
+      body: { workspace_id },
+    }),
 };
+
+export interface PartnerEvolutionConfig {
+  partner_id: string;
+  mode: "platform" | "own";
+  base_url: string;
+  has_api_key: boolean;
+  webhook_url: string;
+  connection_status: string;
+  last_checked_at: string | null;
+  last_error: string;
+  max_instances: number;
+  max_messages_month: number;
+  allow_client_own_number: boolean;
+  active: boolean;
+  revision: number;
+}
+
+export interface PartnerEvolutionInstance {
+  id: string;
+  workspace_id: string;
+  workspace_name: string;
+  instance_name: string;
+  status: string;
+  phone_number: string;
+  profile_name: string;
+  connected_at: string | null;
+  last_seen_at: string | null;
+  last_error: string;
+  suspended: boolean;
+}
+
+export interface PartnerEvolutionOverview {
+  config: PartnerEvolutionConfig;
+  instances: PartnerEvolutionInstance[];
+  events: Array<{
+    id: string;
+    workspace_id: string | null;
+    instance_name: string;
+    event_type: string;
+    status: string;
+    detail: string;
+    created_at: string;
+  }>;
+  can_manage: boolean;
+  companies: Array<{ workspace_id: string; company_name: string }>;
+}
 
 export interface AdminPartnerRow extends PartnerBranding {
   companies_count: number;

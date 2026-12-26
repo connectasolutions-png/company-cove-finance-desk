@@ -78,17 +78,50 @@ export async function handleRequest(req: Request): Promise<Response> {
         throw new ResponseError("Não foi possível carregar a configuração desta empresa.", 500);
 
       const safeSettings = clampAntiBanSettings((cfg ?? {}) as Partial<AntiBanSettings>);
+      // Etapa 67 — empresa cliente de comprador White Label com Evolution API própria:
+      // o cliente final não visualiza URL, API Key nem configurações técnicas do parceiro.
+      const { data: partnerLink } = await admin
+        .from("cf_partner_workspaces")
+        .select("partner_id")
+        .eq("workspace_id", auth.workspaceId)
+        .maybeSingle();
+      let partnerManaged = false;
+      let partnerInstanceStatus = "";
+      let partnerPhone = "";
+      if (partnerLink?.partner_id) {
+        const [{ data: pcfg }, { data: pinst }] = await Promise.all([
+          admin
+            .from("cf_partner_evolution_config")
+            .select("mode, active")
+            .eq("partner_id", partnerLink.partner_id)
+            .maybeSingle(),
+          admin
+            .from("cf_evolution_instances")
+            .select("status, phone_number, instance_name")
+            .eq("workspace_id", auth.workspaceId)
+            .maybeSingle(),
+        ]);
+        partnerManaged = Boolean(pcfg && pcfg.active !== false && pcfg.mode === "own");
+        partnerInstanceStatus = String(pinst?.status ?? "not_connected");
+        partnerPhone = String(pinst?.phone_number ?? "");
+      }
       return jsonResponse(req, {
         data: {
           ...safeEvolutionConfig(cfg),
+          partner_managed: partnerManaged,
+          partner_instance_status: partnerInstanceStatus,
+          partner_phone: partnerPhone,
+          ...(partnerManaged
+            ? { base_url: "", selected_instance: "", has_api_key: false, has_auth_token: false, api_key_masked: "" }
+            : {}),
           workspace_id: auth.workspaceId,
           global_config_available: Boolean(
             globalConfig?.base_url && globalConfig?.selected_instance,
           ),
-          base_url: cfg?.base_url ?? "",
-          has_api_key: Boolean(cfg?.api_key_ciphertext),
-          api_key_masked: cfg?.api_key_ciphertext ? "Configurada" : "",
-          selected_instance: cfg?.selected_instance ?? "",
+          base_url: partnerManaged ? "" : (cfg?.base_url ?? ""),
+          has_api_key: partnerManaged ? false : Boolean(cfg?.api_key_ciphertext),
+          api_key_masked: partnerManaged ? "" : cfg?.api_key_ciphertext ? "Configurada" : "",
+          selected_instance: partnerManaged ? "" : (cfg?.selected_instance ?? ""),
           auto_on_charge_created: cfg?.auto_on_charge_created !== false,
           auto_on_due_reminder: cfg?.auto_on_due_reminder !== false,
           auto_on_overdue: cfg?.auto_on_overdue !== false,
@@ -168,6 +201,23 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     if (req.method === "POST" && ["verify", "status", "qr", "disconnect"].includes(action)) {
+      // Etapa 67 — empresa cliente de comprador White Label com Evolution API própria:
+      // gera QR Code real na infraestrutura do parceiro, em instância exclusiva da empresa.
+      if (action === "qr" || action === "status" || action === "disconnect") {
+        const { workspacePartnerEvolutionAction } = await import("./advanced/partner-evolution.server");
+        const partnerOutcome = await workspacePartnerEvolutionAction(
+          admin,
+          auth.workspaceId,
+          auth.userId,
+          action,
+        );
+        if (partnerOutcome) {
+          return jsonResponse(req, {
+            data: { state: partnerOutcome.state, qr_code: partnerOutcome.qr_code },
+            error: null,
+          });
+        }
+      }
       const row = await admin
         .from("cf_evolution_config")
         .select("*")

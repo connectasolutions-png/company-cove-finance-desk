@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { adminRequest, type EvolutionAdminConfig, type AdminList } from "@/services/admin";
 import { EvolutionPairingQR } from "@/components/EvolutionPairingQR";
+import { AdminPartnerEvolutionPanel } from "@/components/admin/AdminPartnerEvolutionPanel";
 import { useApp } from "@/context/AppContext";
 export const Route = createFileRoute("/administracao/integracoes/evolution")({
   validateSearch: (s: Record<string, unknown>): { workspace_id?: string; page?: number } => ({
@@ -98,6 +99,7 @@ function EvolutionPage() {
           )}
         </div>
       </section>
+      {!workspace_id && <AdminPartnerEvolutionPanel />}
       <EvolutionForm key={workspace_id ?? "global"} workspaceId={workspace_id} />
     </div>
   );

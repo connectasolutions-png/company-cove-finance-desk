@@ -767,6 +767,19 @@ export const centralApi = {
     state: string;
     justification: string;
   }) => adminRequest<{ saved: boolean }>("central-features-plan", { method: "POST", body }),
+  updatePlan: (body: Record<string, unknown>) =>
+    adminRequest<{ saved: boolean }>("central-plan-update", { method: "POST", body }),
+  // Etapa 67 — Evolution API dos compradores White Label (visão do administrador principal)
+  partnerEvolutionList: () =>
+    adminRequest<{ items: AdminPartnerEvolutionRow[] }>("partner-evolution-list"),
+  savePartnerEvolutionLimits: (body: {
+    partner_id: string;
+    max_instances: number;
+    max_messages_month: number;
+    active: boolean;
+  }) => adminRequest<{ saved: boolean }>("partner-evolution-limits", { method: "POST", body }),
+  suspendPartnerEvolutionInstance: (body: { instance_id: string; suspended: boolean }) =>
+    adminRequest<{ saved: boolean }>("partner-evolution-suspend", { method: "POST", body }),
   saveCatalogFeature: (body: {
     feature_key: string;
     is_active?: boolean;
@@ -813,10 +826,28 @@ export interface FeatureCatalogRow {
   updated_at: string;
 }
 
+export interface AdminPartnerEvolutionRow {
+  partner_id: string;
+  commercial_name: string;
+  partner_status: string;
+  mode: string;
+  base_url: string;
+  connection_status: string;
+  last_checked_at: string | null;
+  last_error: string;
+  max_instances: number;
+  max_messages_month: number;
+  active: boolean;
+  instances_total: number;
+  instances_connected: number;
+  instances_suspended: number;
+}
+
 export interface FeaturePlanRow {
   id: string;
   name: string;
   slug: string;
+  description?: string;
   monthly_price_cents: number;
   billing_type: string;
   trial_days: number;
@@ -826,6 +857,12 @@ export interface FeaturePlanRow {
   monthly_message_limit: number | null;
   is_unlimited: boolean;
   active: boolean;
+  max_whatsapp_instances?: number;
+  allow_own_evolution?: boolean;
+  allow_custom_domain?: boolean;
+  allow_white_label?: boolean;
+  ai_limit_month?: number;
+  sort_order?: number;
 }
 
 export interface FeatureOverrideRow {

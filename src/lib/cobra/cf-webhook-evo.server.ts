@@ -220,24 +220,49 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: null, error: "Webhook não autorizado." }, 401);
     }
 
+    const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+
+    // Etapa 67 — eventos de conexão da Evolution API (QR/conexão/desconexão) atualizam o
+    // status da instância lógica da empresa, sem armazenar QR Code e sem misturar tenants.
+    const rawEventName = String(payload.event ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+    const payloadInstance = String(payload.instance ?? "").trim();
+    if (rawEventName === "connectionupdate" || rawEventName === "qrcodeupdated") {
+      if (payloadInstance) {
+        const { applyWebhookStatus } = await import("./advanced/partner-evolution.server");
+        const dataObj = (payload.data ?? {}) as Record<string, unknown>;
+        const state = dataObj["state"] ?? dataObj["status"] ?? (rawEventName === "qrcodeupdated" ? "qr" : "");
+        const owner = String(dataObj["wuid"] ?? dataObj["owner"] ?? "").replace(/@.*$/, "").replace(/\D/g, "");
+        await applyWebhookStatus(admin, payloadInstance, state, owner || undefined);
+      }
+      return jsonResponse(req, { data: { processed: "connection_event" }, error: null }, 200);
+    }
+
     // Auditoria Etapa 5: o webhook de entrada (IA) só processa quando o envio automático
     // foi ativado conscientemente pelo administrador da empresa.
     if (workspace.auto_send_enabled !== true) {
       return jsonResponse(req, { data: { ignored: "auto_send_disabled" }, error: null }, 200);
     }
 
-    const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-
     // Etapa 44 — a instância informada no webhook precisa ser a instância configurada da empresa.
-    const payloadInstance = String(payload.instance ?? "").trim();
     if (payloadInstance) {
-      const { data: evoCfg } = await admin
-        .from("cf_evolution_config")
-        .select("selected_instance")
-        .eq("workspace_id", workspace.id)
-        .maybeSingle();
+      const [{ data: evoCfg }, { data: logicalInstance }] = await Promise.all([
+        admin
+          .from("cf_evolution_config")
+          .select("selected_instance")
+          .eq("workspace_id", workspace.id)
+          .maybeSingle(),
+        admin
+          .from("cf_evolution_instances")
+          .select("instance_name")
+          .eq("workspace_id", workspace.id)
+          .maybeSingle(),
+      ]);
       const expectedInstance = String(evoCfg?.selected_instance ?? "").trim();
-      if (expectedInstance && payloadInstance !== expectedInstance) {
+      const logicalName = String(logicalInstance?.instance_name ?? "").trim();
+      const matches = (expectedInstance && payloadInstance === expectedInstance) || (logicalName && payloadInstance === logicalName);
+      if ((expectedInstance || logicalName) && !matches) {
         return jsonResponse(req, { data: { ignored: "instance_mismatch" }, error: null }, 200);
       }
     }

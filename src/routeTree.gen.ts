@@ -72,6 +72,7 @@ import { Route as ApiPublicCfPlanCheckoutRouteImport } from './routes/api.public
 import { Route as ApiPublicCfPlansRouteImport } from './routes/api.public.cf-plans'
 import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
 import { Route as ApiPublicCfPromoRouteImport } from './routes/api.public.cf-promo'
+import { Route as ApiPublicCfReportFileRouteImport } from './routes/api.public.cf-report-file'
 import { Route as ApiPublicCfWebhookCommRouteImport } from './routes/api.public.cf-webhook-comm'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
 import { Route as ApiPublicCfWebhookIntegrationRouteImport } from './routes/api.public.cf-webhook-integration'
@@ -398,6 +399,11 @@ const ApiPublicCfPromoRoute = ApiPublicCfPromoRouteImport.update({
   path: '/api/public/cf-promo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCfReportFileRoute = ApiPublicCfReportFileRouteImport.update({
+  id: '/api/public/cf-report-file',
+  path: '/api/public/cf-report-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfWebhookCommRoute = ApiPublicCfWebhookCommRouteImport.update({
   id: '/api/public/cf-webhook-comm',
   path: '/api/public/cf-webhook-comm',
@@ -504,6 +510,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-report-file': typeof ApiPublicCfReportFileRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-integration': typeof ApiPublicCfWebhookIntegrationRoute
@@ -576,6 +583,7 @@ export interface FileRoutesByTo {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-report-file': typeof ApiPublicCfReportFileRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-integration': typeof ApiPublicCfWebhookIntegrationRoute
@@ -650,6 +658,7 @@ export interface FileRoutesById {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-report-file': typeof ApiPublicCfReportFileRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
   '/api/public/cf-webhook-integration': typeof ApiPublicCfWebhookIntegrationRoute
@@ -725,6 +734,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-report-file'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-integration'
@@ -797,6 +807,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-report-file'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-integration'
@@ -870,6 +881,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-report-file'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
     | '/api/public/cf-webhook-integration'
@@ -942,6 +954,7 @@ export interface RootRouteChildren {
   ApiPublicCfPlansRoute: typeof ApiPublicCfPlansRoute
   ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
   ApiPublicCfPromoRoute: typeof ApiPublicCfPromoRoute
+  ApiPublicCfReportFileRoute: typeof ApiPublicCfReportFileRoute
   ApiPublicCfWebhookCommRoute: typeof ApiPublicCfWebhookCommRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
   ApiPublicCfWebhookIntegrationRoute: typeof ApiPublicCfWebhookIntegrationRoute
@@ -1395,6 +1408,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfPromoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cf-report-file': {
+      id: '/api/public/cf-report-file'
+      path: '/api/public/cf-report-file'
+      fullPath: '/api/public/cf-report-file'
+      preLoaderRoute: typeof ApiPublicCfReportFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-webhook-comm': {
       id: '/api/public/cf-webhook-comm'
       path: '/api/public/cf-webhook-comm'
@@ -1531,6 +1551,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCfPlansRoute: ApiPublicCfPlansRoute,
   ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
   ApiPublicCfPromoRoute: ApiPublicCfPromoRoute,
+  ApiPublicCfReportFileRoute: ApiPublicCfReportFileRoute,
   ApiPublicCfWebhookCommRoute: ApiPublicCfWebhookCommRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,
   ApiPublicCfWebhookIntegrationRoute: ApiPublicCfWebhookIntegrationRoute,
