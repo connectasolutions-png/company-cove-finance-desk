@@ -367,6 +367,13 @@ export const NAV_GROUPS: NavGroup[] = [
         adminSection: "overview",
       },
       {
+        id: "admin-users",
+        label: "Usuários e planos",
+        to: "/administracao?section=users",
+        icon: Users,
+        adminSection: "users",
+      },
+      {
         id: "admin-companies",
         label: "Empresas",
         to: "/administracao?section=companies",
@@ -382,10 +389,10 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         id: "admin-features",
-        label: "Recursos e permissões",
-        to: "/administracao?section=features",
+        label: "Planos e funcionalidades",
+        to: "/administracao?section=plans",
         icon: ShieldCheck,
-        adminSection: "features",
+        adminSection: "plans",
       },
       {
         id: "admin-partners",
@@ -566,10 +573,10 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       },
       {
         id: "admin-users",
-        label: "Usuários e permissões",
-        to: "/administracao?section=features",
+        label: "Usuários e planos",
+        to: "/administracao?section=users",
         icon: Users,
-        adminSection: "features",
+        adminSection: "users",
       },
       {
         id: "admin-modules",

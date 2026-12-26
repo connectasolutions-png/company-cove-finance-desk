@@ -1,20 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import {
-  Building2,
-  Users,
-  ShieldCheck,
-  Plug,
-  Activity,
-  Settings,
-  CreditCard,
-  Gauge,
-  LifeBuoy,
-  Gift,
-  MessageSquareText,
-  Layers,
-} from "lucide-react";
+import { useState, type InputHTMLAttributes } from "react";
+import { Menu, X, ArrowLeft } from "lucide-react";
 import { adminRequest, centralApi, type AdminList, type AdminRow } from "@/services/admin";
 import { AdminSupportPanel } from "@/components/AdminSupportPanel";
 import { AdminCommercialPanel } from "@/components/AdminCommercialPanel";
@@ -23,6 +10,7 @@ import { AdminSeoPanel } from "@/components/AdminSeoPanel";
 import { AdminPartnersPanel } from "@/components/AdminPartnersPanel";
 import { AdminGlobalDashboard } from "@/components/admin/AdminGlobalDashboard";
 import { AdminCompaniesPanel } from "@/components/admin/AdminCompaniesPanel";
+import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 import { AdminPartnersHub } from "@/components/admin/AdminPartnersHub";
 import { AdminSubscriptionsPanel } from "@/components/admin/AdminSubscriptionsPanel";
 import { AdminPlatformFinancePanel } from "@/components/admin/AdminPlatformFinancePanel";
@@ -41,40 +29,8 @@ import { AdminCampaignsPanel } from "@/components/admin/AdminCampaignsPanel";
 import { AdminMessageTemplatesPanel } from "@/components/admin/AdminMessageTemplatesPanel";
 import { WhiteLabelManagerPanel } from "@/components/white-label/WhiteLabelManagerPanel";
 import { WlLicensingPanel } from "@/components/white-label/WlLicensingPanel";
-const sections = [
-  ["overview", "Dashboard global", Activity],
-  ["companies", "Empresas", Building2],
-  ["users", "Usuários e acessos", Users],
-  ["plans", "Planos e assinaturas", CreditCard],
-  ["features", "Planos e funcionalidades", ShieldCheck],
-  ["subscriptions", "Gestão de assinaturas", CreditCard],
-  ["payments", "Pagamentos das assinaturas", CreditCard],
-  ["finance", "Financeiro da plataforma", Gauge],
-  ["commercial", "Comercial, indicações e cupons", Gift],
-  ["campaigns", "Campanhas, Descontos e Indicações", Gift],
-  ["messages", "Mensagens de envio", MessageSquareText],
-  ["partners", "Parceiros e revendedores", Building2],
-  ["whitelabel", "White label e domínios", Building2],
-  ["wlmodules", "Licenças e módulos White Label", ShieldCheck],
-  ["wllicensing", "Catálogo, planos e licenças WL", Layers],
-  ["usage", "Utilização dos limites", Gauge],
-  ["ai", "Consumo de IA", Activity],
-  ["support", "Sugestões e atendimento", LifeBuoy],
-  ["health", "Saúde das integrações", ShieldCheck],
-  ["backup", "Backup e recuperação", ShieldCheck],
-  ["ops", "Observabilidade e alertas", Activity],
-  ["opshub", "Operações e suporte", LifeBuoy],
-  ["launch", "Prontidão para publicação", ShieldCheck],
-  ["readiness", "Homologação final", ShieldCheck],
-  ["validation", "Validação de produção", ShieldCheck],
-  ["functional", "Testes funcionais", ShieldCheck],
-  ["diagnostics", "Diagnóstico da versão publicada", Activity],
-  ["seo", "SEO e aquisição orgânica", Activity],
-  ["integrations", "Integrações", Plug],
-  ["settings", "Configurações gerais", Settings],
-  ["audit", "Histórico administrativo", ShieldCheck],
-  ["access", "Acessos a dados de clientes", ShieldCheck],
-] as const;
+import { ADMIN_GROUPS, findAdminSection } from "@/components/admin/adminSections";
+
 export const Route = createFileRoute("/administracao/")({
   validateSearch: (s: Record<string, unknown>): { section?: string; page?: number } => ({
     section: typeof s.section === "string" ? s.section : "overview",
@@ -92,116 +48,161 @@ export const Route = createFileRoute("/administracao/")({
   }),
   component: AdminPage,
 });
+
 function AdminPage() {
   const { section = "overview", page = 1 } = Route.useSearch();
-  const current =
-    section === "subscriptions"
-      ? "subscriptions"
-      : (sections.find(([key]) => key === section)?.[0] ?? "overview");
+  const current = findAdminSection(section)?.key ?? "overview";
+  const currentDef = findAdminSection(current);
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">PLATAFORMA · ACESSO GLOBAL</p>
-        <h1 className="text-3xl font-bold">Central Administrativa</h1>
-        <p className="text-muted-foreground mt-2">
-          Gestão global separada da administração de cada empresa.
-        </p>
-        <Link to="/" className="cf-btn-secondary inline-flex px-4 py-2 text-sm mt-3">
-          Alternar para o contexto da minha empresa
-        </Link>
-      </div>
-      <nav aria-label="Áreas administrativas" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        {sections.map(([key, label, Icon]) => (
-          <Link
-            key={key}
-            to="/administracao"
-            search={{ section: key, page: 1 }}
-            className={`${current === key ? "cf-btn-primary" : "cf-btn-secondary"} p-3 text-sm flex items-center gap-2`}
-          >
-            <Icon className="w-4 h-4 shrink-0" />
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {current === "overview" ? (
-        <>
-          <AdminGlobalDashboard />
-          <Overview />
-        </>
-      ) : current === "companies" ? (
-        <AdminCompaniesPanel />
-      ) : current === "features" ? (
-        <AdminFeaturesPanel />
-      ) : current === "subscriptions" ? (
-        <AdminSubscriptionsPanel />
-      ) : current === "finance" ? (
-        <AdminPlatformFinancePanel />
-      ) : current === "whitelabel" ? (
-        <AdminWhiteLabelPanel />
-      ) : current === "wlmodules" ? (
-        <WhiteLabelManagerPanel />
-      ) : current === "wllicensing" ? (
-        <WlLicensingPanel />
-      ) : current === "opshub" ? (
-        <AdminOpsHubPanel />
-      ) : current === "launch" ? (
-        <AdminLaunchPanel />
-      ) : current === "readiness" ? (
-        <AdminReadinessPanel />
-      ) : current === "validation" ? (
-        <AdminValidationPanel />
-      ) : current === "functional" ? (
-        <AdminFunctionalTestsPanel />
-      ) : current === "diagnostics" ? (
-        <AdminDiagnosticsPanel />
-      ) : current === "access" ? (
-        <AdminAccessLogs />
-      ) : current === "integrations" ? (
-        <section className="cf-card p-6 space-y-4">
-          <h2 className="text-xl font-bold">Integrações da plataforma</h2>
-          <p>
-            Configuração global e configurações isoladas por empresa, sem exibir credenciais salvas.
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="cf-eyebrow">Plataforma · Acesso global</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Central Administrativa</h1>
+          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+            Gestão global separada da administração de cada empresa: usuários, planos, assinaturas,
+            parceiros, operação e publicação.
           </p>
-          <Link
-            to="/administracao/integracoes/evolution"
-            className="cf-btn-primary inline-flex px-5 py-3"
-          >
-            Evolution API
-          </Link>
-        </section>
-      ) : current === "settings" ? (
-        <SettingsForm />
-      ) : current === "usage" ? (
-        <Usage />
-      ) : current === "ai" ? (
-        <AdminAiUsagePanel />
-      ) : current === "support" ? (
-        <AdminSupportPanel />
-      ) : current === "commercial" ? (
-        <AdminCommercialPanel />
-      ) : current === "campaigns" ? (
-        <AdminCampaignsPanel />
-      ) : current === "messages" ? (
-        <AdminMessageTemplatesPanel />
-      ) : current === "health" ? (
-        <AdminHealthPanel />
-      ) : current === "backup" ? (
-        <AdminBackupPanel />
-      ) : current === "ops" ? (
-        <AdminOpsPanel />
-      ) : current === "seo" ? (
-        <AdminSeoPanel />
-      ) : current === "partners" ? (
-        <div className="space-y-6">
-          <AdminPartnersHub />
-          <AdminPartnersPanel />
         </div>
-      ) : (
-        <AdminCollection section={current} page={page} />
-      )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 lg:hidden"
+          >
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            Áreas
+          </button>
+          <Link to="/" className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Minha empresa
+          </Link>
+        </div>
+      </header>
+
+      <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside
+          aria-label="Áreas administrativas"
+          className={`${menuOpen ? "block" : "hidden"} lg:block lg:sticky lg:top-4 lg:self-start`}
+        >
+          <nav className="cf-card p-2 space-y-3 max-h-[calc(100vh-2rem)] overflow-y-auto">
+            {ADMIN_GROUPS.map((group) => {
+              const GroupIcon = group.icon;
+              return (
+                <div key={group.key}>
+                  <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
+                    <GroupIcon className="h-3 w-3" />
+                    {group.label}
+                  </p>
+                  <ul className="space-y-0.5">
+                    {group.sections.map((s) => {
+                      const Icon = s.icon;
+                      const active = current === s.key;
+                      return (
+                        <li key={s.key}>
+                          <Link
+                            to="/administracao/"
+                            search={{ section: s.key, page: 1 }}
+                            onClick={() => setMenuOpen(false)}
+                            className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors ${
+                              active
+                                ? "bg-primary text-primary-foreground font-semibold"
+                                : "hover:bg-accent/60"
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                            <span className="min-w-0">
+                              <span className="block leading-tight">{s.label}</span>
+                              {!active ? (
+                                <span className="block text-[10px] text-muted-foreground leading-tight">
+                                  {s.hint}
+                                </span>
+                              ) : null}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </nav>
+        </aside>
+
+        <main className="min-w-0 space-y-4">
+          {currentDef ? (
+            <div className="flex items-center gap-2">
+              <currentDef.icon className="h-4 w-4 text-muted-foreground" />
+              <h2 className="text-lg font-semibold">{currentDef.label}</h2>
+              <span className="text-xs text-muted-foreground hidden sm:inline">· {currentDef.hint}</span>
+            </div>
+          ) : null}
+          <AdminSectionContent current={current} page={page} />
+        </main>
+      </div>
     </div>
   );
 }
+
+function AdminSectionContent({ current, page }: { current: string; page: number }) {
+  if (current === "overview")
+    return (
+      <>
+        <AdminGlobalDashboard />
+        <Overview />
+      </>
+    );
+  if (current === "users") return <AdminUsersPanel />;
+  if (current === "companies") return <AdminCompaniesPanel />;
+  if (current === "plans") return <AdminFeaturesPanel />;
+  if (current === "subscriptions") return <AdminSubscriptionsPanel />;
+  if (current === "finance") return <AdminPlatformFinancePanel />;
+  if (current === "whitelabel") return <AdminWhiteLabelPanel />;
+  if (current === "wlmodules") return <WhiteLabelManagerPanel />;
+  if (current === "wllicensing") return <WlLicensingPanel />;
+  if (current === "opshub") return <AdminOpsHubPanel />;
+  if (current === "launch") return <AdminLaunchPanel />;
+  if (current === "readiness") return <AdminReadinessPanel />;
+  if (current === "validation") return <AdminValidationPanel />;
+  if (current === "functional") return <AdminFunctionalTestsPanel />;
+  if (current === "diagnostics") return <AdminDiagnosticsPanel />;
+  if (current === "access") return <AdminAccessLogs />;
+  if (current === "integrations")
+    return (
+      <section className="cf-card p-6 space-y-4">
+        <h2 className="text-xl font-bold">Integrações da plataforma</h2>
+        <p className="text-sm text-muted-foreground">
+          Configuração global e configurações isoladas por empresa, sem exibir credenciais salvas.
+        </p>
+        <Link to="/administracao/integracoes/evolution" className="cf-btn-primary inline-flex px-5 py-3">
+          Evolution API
+        </Link>
+      </section>
+    );
+  if (current === "settings") return <SettingsForm />;
+  if (current === "usage") return <Usage />;
+  if (current === "ai") return <AdminAiUsagePanel />;
+  if (current === "support") return <AdminSupportPanel />;
+  if (current === "commercial") return <AdminCommercialPanel />;
+  if (current === "campaigns") return <AdminCampaignsPanel />;
+  if (current === "messages") return <AdminMessageTemplatesPanel />;
+  if (current === "health") return <AdminHealthPanel />;
+  if (current === "backup") return <AdminBackupPanel />;
+  if (current === "ops") return <AdminOpsPanel />;
+  if (current === "seo") return <AdminSeoPanel />;
+  if (current === "partners")
+    return (
+      <div className="space-y-6">
+        <AdminPartnersHub />
+        <AdminPartnersPanel />
+      </div>
+    );
+  return <AdminCollection section={current} page={page} />;
+}
+
 function AdminAccessLogs() {
   const q = useQuery({
     queryKey: ["admin", "central-access-logs"],
@@ -236,6 +237,7 @@ function AdminAccessLogs() {
     </section>
   );
 }
+
 function QueryError({ error }: { error: Error | null }) {
   return error ? (
     <p role="alert" className="cf-card p-4">
@@ -243,6 +245,7 @@ function QueryError({ error }: { error: Error | null }) {
     </p>
   ) : null;
 }
+
 function Overview() {
   const q = useQuery({
     queryKey: ["admin", "overview"],
@@ -270,6 +273,7 @@ function Overview() {
     </>
   );
 }
+
 const labels: Record<string, string> = {
   id: "ID",
   name: "Nome",
@@ -309,6 +313,7 @@ const labels: Record<string, string> = {
   updated_at: "Atualização",
   details: "Detalhes",
 };
+
 function text(value: unknown) {
   if (value === null) return "Não definido";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
@@ -318,6 +323,7 @@ function text(value: unknown) {
   if (value === "operator") return "Operacional";
   return String(value);
 }
+
 function AdminCollection({ section, page }: { section: string; page: number }) {
   const q = useQuery({
     queryKey: ["admin", section, page],
@@ -327,19 +333,6 @@ function AdminCollection({ section, page }: { section: string; page: number }) {
   return (
     <div className="space-y-4">
       <QueryError error={q.error} />
-      {section === "users" && (
-        <p>
-          Estes são os vínculos operacionais por empresa; nenhum destes papéis concede administração
-          global.
-        </p>
-      )}
-      {section === "plans" && (
-        <>
-          <PlanForm />
-          <SubscriptionForm />
-          <SubscriptionList />
-        </>
-      )}
       {q.isPending ? (
         <p role="status">Carregando registros...</p>
       ) : !q.data?.items.length ? (
@@ -354,15 +347,6 @@ function AdminCollection({ section, page }: { section: string; page: number }) {
                   {text(value)}
                 </p>
               ))}
-              {section === "companies" && (
-                <Link
-                  to="/administracao/integracoes/evolution"
-                  search={{ workspace_id: row.id }}
-                  className="cf-btn-secondary inline-flex px-3 py-2 text-sm"
-                >
-                  Configurar Evolution desta empresa
-                </Link>
-              )}
             </section>
           ))}
         </div>
@@ -372,20 +356,12 @@ function AdminCollection({ section, page }: { section: string; page: number }) {
           {q.data?.total ?? 0} registros · Página {page}
         </span>
         {page > 1 && (
-          <Link
-            to="/administracao"
-            search={{ section, page: page - 1 }}
-            className="cf-btn-secondary px-3 py-2"
-          >
+          <Link to="/administracao/" search={{ section, page: page - 1 }} className="cf-btn-secondary px-3 py-2">
             Anterior
           </Link>
         )}
         {page * 25 < (q.data?.total ?? 0) && (
-          <Link
-            to="/administracao"
-            search={{ section, page: page + 1 }}
-            className="cf-btn-secondary px-3 py-2"
-          >
+          <Link to="/administracao/" search={{ section, page: page + 1 }} className="cf-btn-secondary px-3 py-2">
             Próxima
           </Link>
         )}
@@ -393,10 +369,11 @@ function AdminCollection({ section, page }: { section: string; page: number }) {
     </div>
   );
 }
+
 function Field({
   label,
   ...props
-}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+}: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block text-sm space-y-1">
       <span>{label}</span>
@@ -404,196 +381,14 @@ function Field({
     </label>
   );
 }
-function PlanForm() {
-  const qc = useQueryClient();
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("0");
-  const [limits, setLimits] = useState(["", "", "", ""]);
-  const [billingType, setBillingType] = useState("monthly");
-  const [trialDays, setTrialDays] = useState("0");
-  const m = useMutation({
-    mutationFn: () =>
-      adminRequest("plans", {
-        method: "POST",
-        body: {
-          name,
-          monthly_price_cents: Number(price),
-          billing_type: billingType,
-          trial_days: Number(trialDays) || 0,
-          is_unlimited: billingType === "lifetime",
-          member_limit: limits[0] === "" ? null : Number(limits[0]),
-          client_limit: limits[1] === "" ? null : Number(limits[1]),
-          monthly_message_limit: limits[2] === "" ? null : Number(limits[2]),
-          charge_limit: limits[3] === "" ? null : Number(limits[3]),
-        },
-      }),
-    onSuccess: () => {
-      setName("");
-      qc.invalidateQueries({ queryKey: ["admin"] });
-    },
-  });
-  return (
-    <form
-      className="cf-card p-5 space-y-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        m.mutate();
-      }}
-    >
-      <h2 className="font-bold text-xl">Cadastrar plano</h2>
-      <p className="text-sm">
-        Cadastro administrativo. Não realiza cobranças. Limite vazio significa não definido.
-      </p>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Field
-          label="Nome do plano"
-          value={name}
-          required
-          minLength={2}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Field
-          label="Valor mensal em centavos"
-          type="number"
-          min={0}
-          step={1}
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-        />
-        <label className="block text-sm space-y-1">
-          <span>Periodicidade</span>
-          <select
-            className="cf-input w-full px-3 py-2"
-            value={billingType}
-            onChange={(e) => setBillingType(e.target.value)}
-          >
-            <option value="trial">Trial (gratuito)</option>
-            <option value="monthly">Mensal</option>
-            <option value="lifetime">Pagamento único (Vitalício)</option>
-          </select>
-        </label>
-        <Field
-          label="Dias de teste (trial)"
-          type="number"
-          min={0}
-          step={1}
-          value={trialDays}
-          onChange={(e) => setTrialDays(e.target.value)}
-        />
-        {[
-          "Limite de usuários",
-          "Limite de clientes",
-          "Limite mensal de mensagens",
-          "Limite mensal de cobranças",
-        ].map(
-          (label, i) => (
-            <Field
-              key={label}
-              label={label}
-              type="number"
-              min={0}
-              step={1}
-              value={limits[i]}
-              onChange={(e) =>
-                setLimits((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))
-              }
-            />
-          ),
-        )}
-      </div>
-      <QueryError error={m.error} />
-      {m.isSuccess && <p role="status">Plano cadastrado.</p>}
-      <button className="cf-btn-primary px-4 py-2" disabled={m.isPending}>
-        Cadastrar plano
-      </button>
-    </form>
-  );
-}
-function SubscriptionForm() {
-  const qc = useQueryClient();
-  const [company, setCompany] = useState("");
-  const [plan, setPlan] = useState("");
-  const [status, setStatus] = useState("active");
-  const m = useMutation({
-    mutationFn: () =>
-      adminRequest("subscriptions", {
-        method: "PUT",
-        body: { workspace_id: company, plan_id: plan, status },
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
-  });
-  return (
-    <form
-      className="cf-card p-5 space-y-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        m.mutate();
-      }}
-    >
-      <h2 className="font-bold">Vincular plano à empresa</h2>
-      <p className="text-sm">
-        Copie os IDs das empresas e dos planos. Registro administrativo, sem operações financeiras.
-      </p>
-      <Field
-        label="ID da empresa"
-        value={company}
-        required
-        onChange={(e) => setCompany(e.target.value)}
-      />
-      <Field label="ID do plano" value={plan} required onChange={(e) => setPlan(e.target.value)} />
-      <label className="block text-sm">
-        Situação da assinatura
-        <select
-          className="cf-input w-full p-2"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="active">Ativa</option>
-          <option value="trial">Teste</option>
-          <option value="paused">Pausada</option>
-          <option value="cancelled">Cancelada</option>
-        </select>
-      </label>
-      <QueryError error={m.error} />
-      {m.isSuccess && <p role="status">Assinatura atualizada.</p>}
-      <button disabled={m.isPending} className="cf-btn-primary px-4 py-2">
-        Salvar assinatura
-      </button>
-    </form>
-  );
-}
-function SubscriptionList() {
-  const q = useQuery({
-    queryKey: ["admin", "subscriptions", 1],
-    queryFn: () => adminRequest<AdminList>("subscriptions"),
-  });
-  return (
-    <section className="cf-card p-5">
-      <h2 className="font-bold">Assinaturas cadastradas</h2>
-      <QueryError error={q.error} />
-      {q.data?.items.map((row) => (
-        <p key={row.id} className="text-sm break-words">
-          {text(row.workspace_id)} · {text(row.status)} · Plano {text(row.plan_id)}
-        </p>
-      ))}
-      {q.data?.total === 0 && <p>Nenhuma assinatura cadastrada.</p>}
-      {(q.data?.total ?? 0) > 25 && (
-        <Link to="/administracao" search={{ section: "subscriptions", page: 1 }}>
-          Ver todas as assinaturas
-        </Link>
-      )}
-    </section>
-  );
-}
+
 function SettingsForm() {
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["admin", "settings"],
     queryFn: () => adminRequest<{ support_email: string; platform_notice: string }>("settings"),
   });
-  const [draft, setDraft] = useState<{ support_email: string; platform_notice: string } | null>(
-    null,
-  );
+  const [draft, setDraft] = useState<{ support_email: string; platform_notice: string } | null>(null);
   const values = draft ?? q.data ?? { support_email: "", platform_notice: "" };
   const m = useMutation({
     mutationFn: () => adminRequest("settings", { method: "PUT", body: values }),
@@ -611,7 +406,7 @@ function SettingsForm() {
       }}
     >
       <h2 className="text-xl font-bold">Configurações gerais</h2>
-      <p className="text-sm">Informações administrativas da plataforma.</p>
+      <p className="text-sm text-muted-foreground">Informações administrativas da plataforma.</p>
       <QueryError error={q.error} />
       <Field
         label="E-mail de suporte"
@@ -627,15 +422,13 @@ function SettingsForm() {
       />
       <QueryError error={m.error} />
       {m.isSuccess && <p role="status">Configurações salvas.</p>}
-      <button
-        disabled={m.isPending || q.isPending || q.isError}
-        className="cf-btn-primary px-4 py-2"
-      >
+      <button disabled={m.isPending || q.isPending || q.isError} className="cf-btn-primary px-4 py-2">
         Salvar configurações gerais
       </button>
     </form>
   );
 }
+
 function Usage() {
   const [company, setCompany] = useState("");
   const [selected, setSelected] = useState("");
@@ -655,7 +448,7 @@ function Usage() {
   return (
     <section className="cf-card p-6 space-y-4">
       <h2 className="text-xl font-bold">Utilização dos limites</h2>
-      <p>
+      <p className="text-sm text-muted-foreground">
         Contagens reais do mês atual; limites informativos nesta fase, sem bloquear operações
         existentes.
       </p>

@@ -627,6 +627,32 @@ export interface ReadinessPayload {
   executed_at?: string;
 }
 
+export interface AdminUserRow {
+  user_id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  email_confirmed: boolean;
+  workspace_id: string;
+  workspace_name: string;
+  workspace_status: string;
+  member_role: string;
+  member_status: string;
+  plan_slug: string;
+  plan_name: string;
+  subscription_status: string;
+  next_due_at: string | null;
+}
+
+export interface AdminUsersListPayload {
+  items: AdminUserRow[];
+  total: number;
+  page: number;
+  per_page: number;
+  plans: Array<Record<string, unknown>>;
+}
+
 export const centralApi = {
   dashboard: () => adminRequest<CentralDashboard>("central-dashboard"),
   companies: (q: string) =>
@@ -769,6 +795,32 @@ export const centralApi = {
   }) => adminRequest<{ saved: boolean }>("central-features-plan", { method: "POST", body }),
   updatePlan: (body: Record<string, unknown>) =>
     adminRequest<{ saved: boolean }>("central-plan-update", { method: "POST", body }),
+  // Etapa 70 — Gestão de usuários e planos pelo administrador global.
+  usersList: (params: { page?: number; q?: string } = {}) =>
+    adminRequest<AdminUsersListPayload>("central-users-list", {
+      page: params.page,
+      query: params.q ? { q: params.q } : undefined,
+    }),
+  createUser: (body: {
+    email: string;
+    display_name?: string;
+    workspace_name?: string;
+    plan_slug?: string;
+    password?: string;
+  }) =>
+    adminRequest<{
+      user_id: string;
+      workspace_id: string;
+      email: string;
+      password: string;
+      plan_slug: string;
+      plan_name: string;
+    }>("central-create-user", { method: "POST", body }),
+  userUpdate: (body: Record<string, unknown>) =>
+    adminRequest<{ saved: boolean; password?: string }>("central-user-update", {
+      method: "POST",
+      body,
+    }),
   // Etapa 67 — Evolution API dos compradores White Label (visão do administrador principal)
   partnerEvolutionList: () =>
     adminRequest<{ items: AdminPartnerEvolutionRow[] }>("partner-evolution-list"),

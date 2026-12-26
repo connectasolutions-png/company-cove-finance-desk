@@ -33,8 +33,9 @@ export function AdminFeaturesPanel() {
           <p className="cf-eyebrow">Central Administrativa</p>
           <h2 className="text-xl font-semibold">Gestão de planos e funcionalidades</h2>
           <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
-            Defina o que cada plano oferece, libere ou bloqueie recursos por empresa e configure permissões individuais
-            de usuários. Preços, limites e regras comerciais dos planos não são alterados por esta tela.
+            Edite preço, periodicidade, limites e recursos de cada plano, libere ou bloqueie recursos por
+            empresa e configure permissões individuais de usuários. Toda alteração exige justificativa e
+            fica registrada no histórico.
           </p>
         </div>
         <button

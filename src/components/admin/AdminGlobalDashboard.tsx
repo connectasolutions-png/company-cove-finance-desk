@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { UserPlus, Building2, CreditCard, Layers } from "lucide-react";
 import { centralApi } from "@/services/admin";
 
 function money(cents: number): string {
@@ -39,6 +41,36 @@ export function AdminGlobalDashboard() {
           Receita da plataforma = assinaturas e compras dos planos oficiais do Connect Finance. A
           movimentação financeira das empresas clientes não é somada aqui.
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link
+            to="/administracao/"
+            search={{ section: "users", page: 1 }}
+            className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+          >
+            <UserPlus className="h-3.5 w-3.5" /> Cadastrar usuário
+          </Link>
+          <Link
+            to="/administracao/"
+            search={{ section: "companies", page: 1 }}
+            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+          >
+            <Building2 className="h-3.5 w-3.5" /> Empresas
+          </Link>
+          <Link
+            to="/administracao/"
+            search={{ section: "plans", page: 1 }}
+            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+          >
+            <Layers className="h-3.5 w-3.5" /> Planos e funcionalidades
+          </Link>
+          <Link
+            to="/administracao/"
+            search={{ section: "subscriptions", page: 1 }}
+            className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+          >
+            <CreditCard className="h-3.5 w-3.5" /> Assinaturas
+          </Link>
+        </div>
       </div>
 
       {q.isError ? (

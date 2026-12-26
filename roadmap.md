@@ -56,3 +56,13 @@
 - [x] Documentos jurídicos atualizados (v1.2) sem aviso de modelo estrutural, incluindo notificações push, uso offline e limites de responsabilidade.
 - [x] Limpeza: texto morto removido de `credential-fields.ts`; roadmap atualizado (Evolution central já resolvida).
 - [ ] Pendências externas: gerar par de chaves VAPID de produção (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`); Publish → Update no Lovable.
+
+## Etapa 70 — Gestão de usuários pelo administrador e reformulação da área administrativa
+- [x] Novo módulo de servidor `src/lib/cobra/advanced/admin-users.server.ts` (ações `central-users-list`, `central-create-user`, `central-user-update`), exclusivo do administrador global e com auditoria em `cf_platform_audit_logs`.
+- [x] Cadastro direto de usuários pelo administrador: cria a conta com e-mail confirmado, empresa própria, vínculo de proprietário, configurações iniciais e assinatura no plano escolhido; senha gerada automaticamente quando não informada.
+- [x] Listagem de todos os usuários da plataforma (incluindo os que compraram plano pelo checkout), com busca por nome, e-mail ou empresa, plano atual, situação da assinatura, último acesso e situação da empresa.
+- [x] Ações por usuário: alterar plano e situação da assinatura, redefinir senha, suspender/reativar empresa e excluir conta.
+- [x] Novo painel `src/components/admin/AdminUsersPanel.tsx` e item "Usuários e planos" na navegação administrativa.
+- [x] Área administrativa reformulada: menu lateral agrupado por tema (Visão geral, Clientes e planos, Comercial e parceiros, White Label, Operação e suporte, Publicação e qualidade, Sistema) em `src/components/admin/adminSections.ts`, com busca visual mais limpa, cabeçalho da seção ativa e atalhos rápidos no dashboard global.
+- [x] Seção "Planos e funcionalidades" (`section=plans`) concentra edição de preços, limites e recursos dos planos; "Assinaturas" mantém a gestão por empresa.
+- [ ] Pendências externas: Publish → Update no Lovable para publicar a nova área administrativa.

@@ -63,6 +63,10 @@ export function AdminSubscriptionsPanel() {
           justificativa e são registradas. O Mercado Pago e as regras atuais de cobrança são
           preservados.
         </p>
+        <p className="text-xs text-muted-foreground mt-2">
+          Para cadastrar uma pessoa ou trocar o plano de um usuário específico, use a área{" "}
+          <strong>Usuários e planos</strong> no menu lateral.
+        </p>
       </div>
 
       {message ? (

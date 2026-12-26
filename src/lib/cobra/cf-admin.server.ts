@@ -384,6 +384,15 @@ export async function handleRequest(req: Request) {
       const { handleAdminReadiness } = await import("./advanced/production-readiness.server");
       return await handleAdminReadiness(admin, req, url, userId);
     }
+    // Etapa 70 — Gestão de usuários e planos pelo administrador global.
+    if (
+      action === "central-users-list" ||
+      action === "central-create-user" ||
+      action === "central-user-update"
+    ) {
+      const { handleAdminUsers } = await import("./advanced/admin-users.server");
+      return await handleAdminUsers(admin, req, url, userId);
+    }
     // Etapa 33 — Matriz de planos, recursos e permissões (Central de Planos e Permissões).
     if (action.startsWith("central-features")) {
       const { handleAdminFeatures } = await import("./advanced/admin-features.server");
