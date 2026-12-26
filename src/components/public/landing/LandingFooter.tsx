@@ -129,10 +129,30 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
           </div>
         </div>
 
-        <p className="text-xs mt-8 pt-6 border-t" style={{ color: "var(--ink-3)", borderColor: "var(--line)" }}>
-          © {year} {brandName}. Todos os direitos reservados. Preços e limites dos planos podem ser
-          consultados na seção Planos desta página.
-        </p>
+        <div
+          className="mt-8 pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-2 text-xs"
+          style={{ color: "var(--ink-3)", borderColor: "var(--line)" }}
+        >
+          <p>
+            © {year} {brandName}. Todos os direitos reservados. Preços e limites dos planos podem ser
+            consultados na seção Planos desta página.
+          </p>
+          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span>
+              Desenvolvido por{" "}
+              <strong className="font-semibold" style={{ color: "var(--ink-2)" }}>
+                Thiago Souza Dev
+              </strong>
+            </span>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="inline-flex items-center gap-1.5 font-semibold hover:underline"
+              style={{ color: "var(--accent)" }}
+            >
+              <Mail className="size-3.5" /> {SUPPORT_EMAIL}
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );

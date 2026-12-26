@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@/lib/router-compat";
 import gsap from "gsap";
-import { LogOut, Menu, Moon, Plus, Search, Sun, X } from "lucide-react";
+import { LogOut, Mail, Menu, Moon, Plus, Search, Sun, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { CommandPalette } from "./CommandPalette";
 import { PlanCheckoutGate } from "./PlanCheckoutGate";
@@ -215,6 +215,27 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         >
           {children}
         </main>
+
+        {/* Rodapé do sistema */}
+        <footer
+          className="w-full max-w-[1520px] mx-auto px-4 md:px-7 py-4 border-t flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]"
+          style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}
+        >
+          <span>
+            Desenvolvido por{" "}
+            <strong className="font-semibold" style={{ color: "var(--ink-2)" }}>
+              Thiago Souza Dev
+            </strong>
+          </span>
+          <a
+            href="mailto:suporteconnectasolutions@gmail.com"
+            className="inline-flex items-center gap-1.5 font-medium hover:underline"
+            style={{ color: "var(--accent)" }}
+          >
+            <Mail className="w-3.5 h-3.5" />
+            suporteconnectasolutions@gmail.com
+          </a>
+        </footer>
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
