@@ -150,7 +150,7 @@ async function checkFeatureMatrix(admin: SupabaseClient, probe: Record<string, u
 
 function isolationItems(probe: Record<string, unknown>): FunctionalItem[] {
   const cross = rec(probe["cross_tenant"]);
-  const crossTotal = Object.values(cross).reduce((acc, v) => acc + num(v), 0);
+  const crossTotal = Object.values(cross).reduce<number>((acc, v) => acc + num(v), 0);
   const rlsDisabled = Array.isArray(probe["rls_disabled_tables"]) ? (probe["rls_disabled_tables"] as unknown[]) : [];
   const lifetimeRec = num(probe["lifetime_with_recurrence"]);
   const items: FunctionalItem[] = [
@@ -295,7 +295,7 @@ export async function buildFunctionalItems(admin: SupabaseClient): Promise<{
     ...employeeItems(probe),
     ...portalItems(probe),
     ...partnerItems(probe),
-    automatedItems(),
+    ...automatedItems(),
   ];
   return { items, probe };
 }

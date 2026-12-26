@@ -70,7 +70,7 @@ function vapidAuthorization(endpoint: string, keys: NonNullable<ReturnType<typeo
     y: b64url(pub.subarray(33, 65)),
     d: b64url(priv),
   };
-  const key = crypto.createPrivateKey({ key: jwk as unknown as crypto.KeyObject, format: "jwk" });
+  const key = crypto.createPrivateKey({ key: jwk, format: "jwk" });
   const signature = crypto.sign("sha256", Buffer.from(signingInput), {
     key,
     dsaEncoding: "ieee-p1363",

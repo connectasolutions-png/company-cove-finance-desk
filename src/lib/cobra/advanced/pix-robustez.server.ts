@@ -9,11 +9,11 @@ import {
   MAX_RECONCILE_ATTEMPTS,
   nextCheckAt,
   normalizeExpirationMinutes,
-  type AntifraudSettings,
   type MpPaymentSnapshot,
 } from "./pix-rules";
 
-export interface PixSettings extends AntifraudSettings {
+export interface PixSettings {
+  enabled: boolean;
   workspace_id: string;
   expiration_minutes: number;
   allow_regeneration: boolean;
@@ -559,7 +559,12 @@ export async function checkAntifraudForCharge(params: {
   ]);
 
   const chargesToday = (todayCharges ?? []) as Array<{ amount_cents: number }>;
-  const verdict = evaluateAntifraud(settings, {
+  const verdict = evaluateAntifraud({
+    enabled: settings.enabled,
+    maxChargesPerClientDay: settings.max_charges_per_client_day,
+    maxAmountCentsPerClientDay: settings.max_amount_cents_per_client_day,
+    maxPixAttemptsPerHour: settings.max_pix_attempts_per_hour,
+  }, {
     clientChargesToday: chargesToday.length,
     clientAmountCentsToday: chargesToday.reduce((s, c) => s + Number(c.amount_cents ?? 0), 0),
     pixAttemptsLastHour: (recentPix ?? []).length,

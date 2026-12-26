@@ -116,8 +116,8 @@ export const publicCheckoutApi = {
     request<PartnerOfferCheckResult>("partner-offer", {
       params: {
         plan_slug: input.planSlug,
-        partner_code: input.partnerCode,
-        offer_code: input.offerCode,
+        partner_code: input.partnerCode ?? "",
+        offer_code: input.offerCode ?? "",
       },
     }),
   benefitPreview: (input: {
@@ -129,9 +129,9 @@ export const publicCheckoutApi = {
     request<BenefitPreviewResult>("benefit-preview", {
       params: {
         plan_slug: input.planSlug,
-        referral_code: input.referralCode,
-        coupon_code: input.couponCode,
-        email: input.email,
+        referral_code: input.referralCode ?? "",
+        coupon_code: input.couponCode ?? "",
+        email: input.email ?? "",
       },
     }),
 };

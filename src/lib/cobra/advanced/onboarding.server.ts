@@ -193,7 +193,7 @@ export async function handleOnboarding(ctx: AdvCtx): Promise<Response> {
   }
 
   if (req.method === "POST" || req.method === "PATCH") {
-    const allowedKeys = new Set(ONBOARDING_STEPS.map((s) => s.key));
+    const allowedKeys = new Set<string>(ONBOARDING_STEPS.map((s) => s.key));
     const { data: existing } = await admin
       .from("cf_onboarding_progress")
       .select("*")

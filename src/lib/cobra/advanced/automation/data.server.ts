@@ -124,7 +124,7 @@ export async function loadAutomationSnapshot(ctx: AdvCtx): Promise<AutomationSna
     summary: segmentSummary(segments),
     strategies,
     recommendations,
-    recoverySummary: recoverySummary(recommendations),
+    recoverySummary: recoverySummary(recommendations, today),
   };
 }
 

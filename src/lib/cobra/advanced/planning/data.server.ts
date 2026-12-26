@@ -26,7 +26,7 @@ export interface PlanningData {
   charges: PlanCharge[];
   contracts: PlanContract[];
   budgets: PlanBudget[];
-  budgetLines: PlanBudgetLine[];
+  budgetLines: Array<PlanBudgetLine & { budget_id: string }>;
   costCenters: Array<{ id: string; name: string; code: string; is_active: boolean }>;
   categories: Array<{
     id: string;
@@ -196,7 +196,7 @@ export async function loadPlanningData(ctx: AdvCtx): Promise<PlanningData> {
     closed_at: b.closed_at ? str(b.closed_at) : null,
   }));
 
-  const budgetLines: PlanBudgetLine[] = ((lineRes.data ?? []) as Array<Record<string, unknown>>).map(
+  const budgetLines: PlanningData["budgetLines"] = ((lineRes.data ?? []) as Array<Record<string, unknown>>).map(
     (l) => ({
       id: str(l.id),
       budget_id: str(l.budget_id),

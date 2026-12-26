@@ -74,9 +74,9 @@ export function usePlanFeatureMatrix(): {
           const data = payload?.data;
           if (data?.configured && isValidMatrix(data)) {
             setMatrix({ configured: true, plans: data.plans ?? {} });
-            if (Array.isArray(data.catalog) && data.catalog.length > 0) {
-              setCatalog(data.catalog);
-            }
+          }
+          if (Array.isArray(data?.catalog) && data.catalog.length > 0) {
+            setCatalog(data.catalog);
           }
           if (Array.isArray(data?.official_plans) && data.official_plans.length > 0) {
             setOfficialPlans(data.official_plans);

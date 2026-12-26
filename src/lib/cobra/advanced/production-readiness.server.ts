@@ -103,8 +103,8 @@ export async function buildProductionReadiness(admin: SupabaseClient): Promise<{
     countOf(admin, "cf_automation_runs", (q) => q.eq("trigger", "cron")),
     countOf(admin, "cf_backup_checks", (q) => q.eq("status", "ok")),
     countOf(admin, "cf_backup_restore_tests", (q) => q.eq("status", "passed")),
-    admin
-      .rpc("cf_final_audit_probe")
+    Promise.resolve(admin
+      .rpc("cf_final_audit_probe"))
       .then((r) => {
         const data = (r.data ?? {}) as Record<string, unknown>;
         const list = data["rls_disabled_tables"];

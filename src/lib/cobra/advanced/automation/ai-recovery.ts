@@ -179,7 +179,7 @@ export function buildRecoveryRecommendations(
   return out.sort((a, b) => b.priority_score - a.priority_score);
 }
 
-export function recoverySummary(recommendations: RecoveryRecommendation[]) {
+export function recoverySummary(recommendations: RecoveryRecommendation[], today: string) {
   const attention = recommendations.filter((r) => r.needs_attention).length;
   const high = recommendations.filter((r) => r.recovery_potential === "alta").length;
   const medium = recommendations.filter((r) => r.recovery_potential === "media").length;

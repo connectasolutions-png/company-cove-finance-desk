@@ -91,7 +91,7 @@ describe("Etapa 64 — relatórios automáticos (regras)", () => {
     const csv = buildArtifact(doc, "csv", "resumo diário");
     expect(csv.filename).toBe("resumo-diario.csv");
     expect(csv.content_text).toContain("Indicador;Valor");
-    expect(csv.content_text).toContain("Recebimentos;R$ 1.000,00");
+    expect(csv.content_text).toContain('Recebimentos;"R$ 1.000,00"');
     const pdf = buildArtifact(doc, "pdf", "resumo");
     expect(pdf.content_text.startsWith("%PDF-1.4")).toBe(true);
     expect(pdf.content_text).toContain("%%EOF");

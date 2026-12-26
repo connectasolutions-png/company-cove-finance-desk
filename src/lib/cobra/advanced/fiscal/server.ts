@@ -282,7 +282,7 @@ export async function maybeAutoIssueFiscal(
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (!charge) return { issued: false, reason: "Cobrança não encontrada." };
-  const client = (charge.cf_clients ?? {}) as Record<string, unknown>;
+  const client = (Array.isArray(charge.cf_clients) ? charge.cf_clients[0] : charge.cf_clients) ?? {};
   const check = shouldAutoIssue(settings as Record<string, unknown>, {
     amount_cents: Math.round(Number(charge.paid_amount_cents || charge.amount_cents)),
     client_document: String(client["cpf_masked"] ?? ""),
@@ -497,17 +497,17 @@ async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
       url = `${base}/v1/empresas/${encodeURIComponent(creds.empresa_id)}/nfse/${ref}`;
     }
     let ok = false;
-    let body: Record<string, unknown> = {};
+    let providerBody: Record<string, unknown> = {};
     let errText = "";
     try {
       const resp = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
       ok = resp.ok;
-      body = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!ok) errText = sanitizeErrorText(String(body["mensagem"] ?? body["message"] ?? `HTTP ${resp.status}`));
+      providerBody = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!ok) errText = sanitizeErrorText(String(providerBody["mensagem"] ?? providerBody["message"] ?? `HTTP ${resp.status}`));
     } catch (err) {
       errText = sanitizeErrorText(err instanceof Error ? err.message : "Falha de rede");
     }
-    const rawStatus = String(body["status"] ?? body["situacao"] ?? "").toLowerCase();
+    const rawStatus = String(providerBody["status"] ?? providerBody["situacao"] ?? "").toLowerCase();
     const mapped = !ok
       ? String(doc.status)
       : /autoriz|authorized|concluid|emitid/.test(rawStatus)
@@ -521,13 +521,13 @@ async function handleFiscalInner(ctx: AdvCtx): Promise<Response> {
       status: mapped,
       last_status_check_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      rejection_code: mapped === "rejected" ? String(body["codigo"] ?? body["code"] ?? "").slice(0, 40) : "",
-      error: mapped === "rejected" ? errText || String(body["mensagem"] ?? body["message"] ?? "").slice(0, 300) : "",
+      rejection_code: mapped === "rejected" ? String(providerBody["codigo"] ?? providerBody["code"] ?? "").slice(0, 40) : "",
+      error: mapped === "rejected" ? errText || String(providerBody["mensagem"] ?? providerBody["message"] ?? "").slice(0, 300) : "",
     };
-    if (body["numero"] || body["numeroNota"]) update["number"] = String(body["numero"] ?? body["numeroNota"]);
-    if (body["chave_nfe"] || body["chave"]) update["access_key"] = String(body["chave_nfe"] ?? body["chave"]);
-    if (body["caminho_xml_nota_fiscal"] || body["url_xml"]) update["xml_url"] = String(body["caminho_xml_nota_fiscal"] ?? body["url_xml"]);
-    if (body["url_danfe"] || body["url_danfse"] || body["pdf"]) update["pdf_url"] = String(body["url_danfe"] ?? body["url_danfse"] ?? body["pdf"]);
+    if (providerBody["numero"] || providerBody["numeroNota"]) update["number"] = String(providerBody["numero"] ?? providerBody["numeroNota"]);
+    if (providerBody["chave_nfe"] || providerBody["chave"]) update["access_key"] = String(providerBody["chave_nfe"] ?? providerBody["chave"]);
+    if (providerBody["caminho_xml_nota_fiscal"] || providerBody["url_xml"]) update["xml_url"] = String(providerBody["caminho_xml_nota_fiscal"] ?? providerBody["url_xml"]);
+    if (providerBody["url_danfe"] || providerBody["url_danfse"] || providerBody["pdf"]) update["pdf_url"] = String(providerBody["url_danfe"] ?? providerBody["url_danfse"] ?? providerBody["pdf"]);
     await admin.from("cf_fiscal_documents").update(update).eq("id", docId);
     await audit(ctx, "fiscal.status_check", docId, { provider, ok, mapped });
     return jsonResponse(req, { data: { document_id: docId, ok, status: mapped, error: errText }, error: null });

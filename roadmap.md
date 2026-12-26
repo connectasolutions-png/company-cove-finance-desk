@@ -1,5 +1,9 @@
 # Connect Finance 2.0 — preparação inicial
 
+## Correção da compilação da prévia
+- [x] Corrigir todos os erros de tipos sem remover validações ou funcionalidades.
+- [x] Verificar compilação, 46 testes pontuais, navegação da prévia e revisão independente sem achados críticos ou altos.
+
 ## Etapa 80 — Regra 50/30/20 e ajuda para economizar
 - [x] **Banco de dados** — `supabase/migrations/20261101120000_etapa80_regra_50_30_20.sql`: tabela `cf_budget_rule_settings` por workspace (percentuais, renda de referência, reclassificação de categorias e observações) com RLS por membro da empresa.
 - [x] **Servidor** — `src/lib/cobra/advanced/planning/budget-rule.server.ts`: cálculo da regra 50/30/20 sobre os lançamentos reais do mês (ou renda de referência), classificação automática de categorias por palavras-chave, aderência por faixa, pontuação, evolução de 6 meses, dicas para economizar e persistência da configuração. Rota `section=budget-rule` em `planning/index.server.ts`.

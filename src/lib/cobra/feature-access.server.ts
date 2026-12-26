@@ -187,8 +187,8 @@ async function loadWorkspaceFeatureContextUnsafe(
   const cached = cache.get(cacheKey);
   if (!options.fresh && cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) return cached;
 
-  const [plan, wsRes, memberRes, catalogRes, planFeaturesRes, overridesRes, userPermsRes] = await Promise.all([
-    loadPlanForWorkspace(admin, workspaceId),
+  const plan = await loadPlanForWorkspace(admin, workspaceId);
+  const [wsRes, memberRes, catalogRes, planFeaturesRes, overridesRes, userPermsRes] = await Promise.all([
     admin.from("cf_workspaces").select("admin_status").eq("id", workspaceId).maybeSingle(),
     // Etapa 43 — isolamento: usuário inativo/desativado ou que não pertence à empresa não recebe recursos.
     userId

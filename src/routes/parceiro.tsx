@@ -92,15 +92,15 @@ function PartnerPage() {
       </div>
 
       {tab === "portfolio" ? (
-        <PartnerPortfolioPanel data={data} onChanged={() => q.refetch()} />
+        <PartnerPortfolioPanel data={data} onChanged={async () => { await q.refetch(); }} />
       ) : null}
-      {tab === "wallet" ? <PartnerWalletPanel data={data} onChanged={() => q.refetch()} /> : null}
-      {tab === "hierarchy" ? <PartnerHierarchyPanel data={data} onChanged={() => q.refetch()} /> : null}
-      {tab === "branding" ? <PartnerBrandingPanel data={data} onChanged={() => q.refetch()} /> : null}
+      {tab === "wallet" ? <PartnerWalletPanel data={data} onChanged={async () => { await q.refetch(); }} /> : null}
+      {tab === "hierarchy" ? <PartnerHierarchyPanel data={data} onChanged={async () => { await q.refetch(); }} /> : null}
+      {tab === "branding" ? <PartnerBrandingPanel data={data} onChanged={async () => { await q.refetch(); }} /> : null}
       {tab === "modules" ? (
         <WhiteLabelManagerPanel partnerId={String((data.partner as unknown as Record<string, unknown>)?.id ?? "")} />
       ) : null}
-      {tab === "offers" ? <PartnerOffersPanel data={data} onChanged={() => q.refetch()} /> : null}
+      {tab === "offers" ? <PartnerOffersPanel data={data} onChanged={async () => { await q.refetch(); }} /> : null}
       {tab === "evolution" ? <PartnerEvolutionPanel canManage={data.role === "owner" || data.role === "manager"} /> : null}
     </div>
   );

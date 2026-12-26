@@ -41,6 +41,7 @@ function SidebarSearch({
       const t = window.setTimeout(() => inputRef.current?.focus(), 30);
       return () => window.clearTimeout(t);
     }
+    return undefined;
   }, [autoFocus]);
 
   const results = useMemo(() => {

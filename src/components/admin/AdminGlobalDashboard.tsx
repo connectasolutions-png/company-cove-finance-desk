@@ -43,28 +43,28 @@ export function AdminGlobalDashboard() {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
-            to="/administracao/"
+            to="/administracao"
             search={{ section: "users", page: 1 }}
             className="cf-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >
             <UserPlus className="h-3.5 w-3.5" /> Cadastrar usuário
           </Link>
           <Link
-            to="/administracao/"
+            to="/administracao"
             search={{ section: "companies", page: 1 }}
             className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >
             <Building2 className="h-3.5 w-3.5" /> Empresas
           </Link>
           <Link
-            to="/administracao/"
+            to="/administracao"
             search={{ section: "plans", page: 1 }}
             className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >
             <Layers className="h-3.5 w-3.5" /> Planos e funcionalidades
           </Link>
           <Link
-            to="/administracao/"
+            to="/administracao"
             search={{ section: "subscriptions", page: 1 }}
             className="cf-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >

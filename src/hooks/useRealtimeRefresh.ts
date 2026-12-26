@@ -40,7 +40,6 @@ export function useRealtimeRefresh(
 
     for (const table of tablesKey.split(",").filter(Boolean)) {
       channel = channel.on(
-        // @ts-expect-error — assinatura dinâmica de postgres_changes por tabela
         "postgres_changes",
         {
           event: "*",

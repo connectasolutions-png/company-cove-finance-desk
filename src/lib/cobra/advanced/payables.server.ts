@@ -216,7 +216,7 @@ export async function handlePayables(ctx: AdvCtx): Promise<Response> {
         .limit(200),
     ]);
     const all = (payablesRes.data ?? []) as Array<Record<string, unknown>>;
-    const enriched = all.map((p) => {
+    const enriched = all.map((p): Record<string, unknown> & { effective_status: string } => {
       const due = String(p.due_date ?? "").slice(0, 10);
       const effective =
         p.status === "pending" && due < today ? "overdue" : String(p.status ?? "pending");

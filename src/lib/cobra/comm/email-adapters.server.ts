@@ -157,7 +157,7 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 async function hmac(key: ArrayBuffer | Uint8Array, data: string): Promise<ArrayBuffer> {
-  const raw = key instanceof Uint8Array ? key : new Uint8Array(key);
+  const raw = new Uint8Array(key);
   const cryptoKey = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(data));
 }

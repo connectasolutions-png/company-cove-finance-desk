@@ -40,6 +40,7 @@ export interface PartnerRow {
   can_create_sub_resellers: boolean;
   allowed_plan_slugs: string[];
   max_client_companies: number;
+  min_payout_cents?: number;
   logo_url: string;
   favicon_url: string;
   primary_color: string;

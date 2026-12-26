@@ -252,7 +252,7 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
   const scheduleConfirmed = launchMap.get("cron_scheduler") === "ok";
   const cronTotals24 = cronRuns
     .filter((r) => Date.parse(String(r["created_at"])) >= now - 86400_000)
-    .reduce(
+    .reduce<{ runs: number; processed: number; sent: number; failed: number }>(
       (acc, r) => ({
         runs: acc.runs + 1,
         processed: acc.processed + num(r["processed"]),

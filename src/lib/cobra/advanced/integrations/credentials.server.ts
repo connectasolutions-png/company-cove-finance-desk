@@ -227,7 +227,7 @@ async function saveToSource(
     }
     const { error } = await admin.from("cf_ai_provider_config").upsert(patch, { onConflict: "workspace_id" });
     if (error) throw new ResponseError("Erro ao salvar credenciais de IA.", 500);
-    const last4 = rawKey ? { api_key: last4Of(rawKey) } : clear.includes("api_key") ? {} : { api_key: str(current?.["api_key_last4"]) };
+    const last4: Record<string, string> = rawKey ? { api_key: last4Of(rawKey) } : clear.includes("api_key") ? {} : { api_key: str(current?.["api_key_last4"]) };
     return { changed: rawKey ? ["api_key"] : clear, last4 };
   }
 

@@ -206,7 +206,7 @@ function AdminPage() {
                       return (
                         <li key={s.key}>
                           <Link
-                            to="/administracao/"
+                            to="/administracao"
                             search={{ section: s.key, page: 1 }}
                             onClick={() => setMenuOpen(false)}
                             className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors ${
@@ -521,12 +521,12 @@ function AdminCollection({ section, page }: { section: string; page: number }) {
           {q.data?.total ?? 0} registros · Página {page}
         </span>
         {page > 1 && (
-          <Link to="/administracao/" search={{ section, page: page - 1 }} className="cf-btn-secondary px-3 py-2">
+          <Link to="/administracao" search={{ section, page: page - 1 }} className="cf-btn-secondary px-3 py-2">
             Anterior
           </Link>
         )}
         {page * 25 < (q.data?.total ?? 0) && (
-          <Link to="/administracao/" search={{ section, page: page + 1 }} className="cf-btn-secondary px-3 py-2">
+          <Link to="/administracao" search={{ section, page: page + 1 }} className="cf-btn-secondary px-3 py-2">
             Próxima
           </Link>
         )}
