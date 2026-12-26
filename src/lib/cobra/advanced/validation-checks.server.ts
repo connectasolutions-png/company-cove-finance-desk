@@ -226,8 +226,10 @@ export async function buildValidationItems(admin: SupabaseClient): Promise<Valid
 
   // 3) Evolution API
   const evo = rec(evoRes.data);
-  const evoUrl = String(evo["base_url"] ?? "").trim();
-  const evoInst = String(evo["selected_instance"] ?? "").trim();
+  const { fixedCentralEvolution } = await import("../evolution-central.server");
+  const fixedEvo = fixedCentralEvolution();
+  const evoUrl = String(evo["base_url"] ?? "").trim() || fixedEvo?.baseUrl || "";
+  const evoInst = String(evo["selected_instance"] ?? "").trim() || (fixedEvo ? "platform" : "");
   const evoState = String(evo["connection_status"] ?? "not_verified");
   push({
     key: "evolution_config",

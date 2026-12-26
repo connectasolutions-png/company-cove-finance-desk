@@ -7,12 +7,16 @@ import {
   evolutionPlatformProbe,
 } from "./evolution-control.server";
 import { ResponseError } from "./supabase.server";
+import { fixedCentralEvolution } from "./evolution-central.server";
 
-export function validateEvolutionConfiguration(row: Record<string, unknown> | null) {
+export function validateEvolutionConfiguration(
+  row: Record<string, unknown> | null,
+  hasFixedFallback = false,
+) {
   const missing: string[] = [];
   if (!row?.base_url) missing.push("URL base HTTPS");
   if (!row?.selected_instance) missing.push("nome da instância");
-  if (!(row?.auth_token_ciphertext || row?.api_key_ciphertext))
+  if (!(row?.auth_token_ciphertext || row?.api_key_ciphertext) && !hasFixedFallback)
     missing.push("token da instância ou API Key");
   if (missing.length)
     throw new ResponseError(
@@ -36,7 +40,10 @@ export async function saveEvolutionConfiguration(
   const revision = Number(existing?.revision ?? 0);
   if (body.revision !== undefined && body.revision !== revision)
     throw new ResponseError("A configuração mudou. Atualize a página antes de salvar.", 409);
-  const base = String(body.base_url ?? existing?.base_url ?? "").trim();
+  const fixed = !workspaceId ? fixedCentralEvolution() : null;
+  let base = String(body.base_url ?? existing?.base_url ?? "").trim();
+  // Infraestrutura central pré-cadastrada: usa a URL fixa quando o campo vier vazio.
+  if (!workspaceId && !base && fixed) base = fixed.baseUrl;
   let instance = String(body.selected_instance ?? existing?.selected_instance ?? "").trim();
   // Infraestrutura central da plataforma: não há instância única — cada empresa recebe a sua.
   if (!workspaceId && !instance) instance = "platform";
@@ -70,7 +77,16 @@ export async function saveEvolutionConfiguration(
     if (typeof value === "string" && value.trim())
       values[output] = await sealIntegration(value.trim());
   }
-  validateEvolutionConfiguration(values);
+  // Infraestrutura central: se nenhuma credencial foi informada, grava a API Key fixa cifrada
+  // (quando a chave de cifra estiver disponível) e mantém o fallback fixo de qualquer forma.
+  if (!workspaceId && fixed && !values["api_key_ciphertext"] && !values["auth_token_ciphertext"]) {
+    try {
+      values["api_key_ciphertext"] = await sealIntegration(fixed.apiKey);
+    } catch {
+      /* sem chave de cifra: o fallback fixo do servidor continua valendo */
+    }
+  }
+  validateEvolutionConfiguration(values, Boolean(fixed));
   const changed = [
     "base_url",
     "selected_instance",
@@ -113,10 +129,19 @@ export async function controlEvolutionConfiguration(
   existing: Record<string, unknown> | null,
   action: string,
 ) {
+  const fixed = !workspaceId ? fixedCentralEvolution() : null;
+  const baseExisting =
+    !workspaceId && fixed
+      ? {
+          ...(existing ?? {}),
+          base_url: String(existing?.base_url ?? "").trim() || fixed.baseUrl,
+          selected_instance: String(existing?.selected_instance ?? "").trim() || "platform",
+        }
+      : existing;
   const normalized = !workspaceId
-    ? { ...(existing ?? {}), selected_instance: String(existing?.selected_instance ?? "") || "platform" }
-    : existing;
-  validateEvolutionConfiguration(normalized);
+    ? { ...(baseExisting ?? {}), selected_instance: String(baseExisting?.selected_instance ?? "") || "platform" }
+    : baseExisting;
+  validateEvolutionConfiguration(normalized, Boolean(fixed));
   const isCentral = !workspaceId && String(normalized?.selected_instance ?? "") === "platform";
   if (isCentral && (action === "qr" || action === "disconnect")) {
     throw new ResponseError(
@@ -127,9 +152,15 @@ export async function controlEvolutionConfiguration(
   let failure: ResponseError | null = null;
   let outcome: { state: string; qr_code: string | null; instances?: number };
   try {
-    const credential = await openIntegration(
-      String(normalized?.auth_token_ciphertext || normalized?.api_key_ciphertext),
-    );
+    let credential = "";
+    try {
+      credential = await openIntegration(
+        String(normalized?.auth_token_ciphertext || normalized?.api_key_ciphertext),
+      );
+    } catch {
+      credential = "";
+    }
+    if (!credential && fixed) credential = fixed.apiKey;
     outcome = isCentral
       ? await evolutionPlatformProbe(String(normalized?.base_url), credential)
       : await evolutionControl(
@@ -149,19 +180,41 @@ export async function controlEvolutionConfiguration(
     outcome = { state: "error", qr_code: null };
   }
   const revision = Number(existing?.revision ?? 0);
-  const result = await admin
-    .from(workspaceId ? "cf_evolution_config" : "cf_platform_evolution_config")
-    .update({
-      connection_status: outcome.state,
-      last_error: failure?.message ?? null,
-      last_checked_at: new Date().toISOString(),
-      updated_by: userId,
-      revision: revision + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .eq(workspaceId ? "workspace_id" : "id", workspaceId ?? "global")
-    .eq("revision", revision)
-    .select("id");
+  const patch = {
+    connection_status: outcome.state,
+    last_error: failure?.message ?? null,
+    last_checked_at: new Date().toISOString(),
+    updated_by: userId,
+    revision: revision + 1,
+    updated_at: new Date().toISOString(),
+  };
+  const table = workspaceId ? "cf_evolution_config" : "cf_platform_evolution_config";
+  let result: { error: unknown; data: Array<{ id: string }> | null };
+  if (existing) {
+    result = await admin
+      .from(table)
+      .update(patch)
+      .eq(workspaceId ? "workspace_id" : "id", workspaceId ?? "global")
+      .eq("revision", revision)
+      .select("id");
+  } else if (!workspaceId) {
+    // Primeira verificação da infraestrutura central: registra a linha global.
+    result = await admin
+      .from(table)
+      .insert({
+        ...patch,
+        id: "global",
+        base_url: String(normalized?.base_url ?? ""),
+        selected_instance: "platform",
+        webhook_url: String(normalized?.webhook_url ?? ""),
+        api_key_ciphertext: "",
+        auth_token_ciphertext: "",
+        api_version: "2",
+      })
+      .select("id");
+  } else {
+    result = { error: null, data: [] };
+  }
   if (result.error)
     throw new ResponseError("Não foi possível registrar a verificação da conexão.", 500);
   if (!result.data?.length)

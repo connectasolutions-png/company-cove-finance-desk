@@ -224,6 +224,13 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
           ? "Cada ambiente mantém seus próprios dados e estado. A configuração global não é herdada pelas empresas."
           : "Infraestrutura central usada no modo padrão White Label: os compradores não informam URL nem API Key. Cada empresa cliente recebe uma instância lógica exclusiva criada automaticamente nesta infraestrutura. As credenciais ficam cifradas no servidor e nunca são exibidas aos compradores."}
       </p>
+      {!workspaceId && (
+        <p className="text-sm" style={{ color: "var(--ink-2)" }}>
+          A infraestrutura central já vem pré-cadastrada no servidor. Clique em{" "}
+          <strong>Verificar infraestrutura central</strong> para confirmar o estado real; os campos
+          abaixo só precisam ser preenchidos para trocar a URL ou a API Key.
+        </p>
+      )}
       {q.isPending ? (
         <p role="status">Carregando configuração...</p>
       ) : q.error ? (

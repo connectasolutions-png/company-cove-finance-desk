@@ -140,8 +140,10 @@ export async function evolutionConfigCheck(admin: SupabaseClient): Promise<Contr
     .eq("id", "global")
     .maybeSingle();
   const row = (data ?? {}) as Record<string, unknown>;
-  const baseUrl = String(row["base_url"] ?? "").trim();
-  const instance = String(row["selected_instance"] ?? "").trim();
+  const { fixedCentralEvolution } = await import("../evolution-central.server");
+  const fixedEvo = fixedCentralEvolution();
+  const baseUrl = String(row["base_url"] ?? "").trim() || fixedEvo?.baseUrl || "";
+  const instance = String(row["selected_instance"] ?? "").trim() || (fixedEvo ? "platform" : "");
   const status = String(row["connection_status"] ?? "not_verified");
   const httpsOk = baseUrl.startsWith("https://");
   if (!baseUrl || !instance) {

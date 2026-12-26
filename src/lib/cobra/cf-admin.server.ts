@@ -789,8 +789,23 @@ export async function handleRequest(req: Request) {
         .eq(field, target)
         .maybeSingle();
       check(error);
-      if (req.method === "GET" && action === "evolution")
-        return jsonResponse(req, { data: safeEvolutionConfig(existing), error: null });
+      if (req.method === "GET" && action === "evolution") {
+        let view = existing;
+        if (!workspaceId) {
+          // Infraestrutura central pré-cadastrada: exibe URL e credencial fixas sem expor a API Key.
+          const { fixedCentralEvolution } = await import("./evolution-central.server");
+          const fixed = fixedCentralEvolution();
+          if (fixed) {
+            view = {
+              ...(existing ?? {}),
+              base_url: String(existing?.base_url ?? "").trim() || fixed.baseUrl,
+              selected_instance: String(existing?.selected_instance ?? "").trim() || "platform",
+              api_key_ciphertext: existing?.api_key_ciphertext || "fixed-central",
+            };
+          }
+        }
+        return jsonResponse(req, { data: safeEvolutionConfig(view), error: null });
+      }
       if (req.method === "PUT" && action === "evolution") {
         const body = evolutionForm.parse(await req.json());
         const saved = await saveEvolutionConfiguration(admin, workspaceId, userId, existing, body);

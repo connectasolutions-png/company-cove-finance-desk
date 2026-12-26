@@ -196,11 +196,13 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
     evidence: { environment: mp["environment"] ?? "", errors_24h: mpErrors.length },
   });
 
-  // Evolution API global
+  // Evolution API global (inclui a infraestrutura central pré-cadastrada no servidor)
   const evo = rec(evoRes.data);
-  const evoConfigured = Boolean(
-    evoRes.data && String(evo["base_url"] ?? "").trim() && String(evo["selected_instance"] ?? "").trim(),
-  );
+  const { fixedCentralEvolution } = await import("../evolution-central.server");
+  const fixedEvo = fixedCentralEvolution();
+  const evoBaseUrl = String(evo["base_url"] ?? "").trim() || fixedEvo?.baseUrl || "";
+  const evoInstance = String(evo["selected_instance"] ?? "").trim() || (fixedEvo ? "platform" : "");
+  const evoConfigured = Boolean(evoBaseUrl && evoInstance);
   const evoStatus = String(evo["connection_status"] ?? "not_verified");
   push({
     key: "whatsapp",

@@ -104,26 +104,12 @@ export async function resolvePartnerEvolutionCredentials(
   return { mode: "platform", baseUrl: central.baseUrl, apiKey: central.apiKey, partnerId };
 }
 
-/** Credenciais fixadas por secrets do servidor (EVOLUTION_API_URL / EVOLUTION_API_KEY). */
-function envCentralEvolution(): { baseUrl: string; apiKey: string } | null {
-  if (typeof process === "undefined") return null;
-  const rawUrl = String(
-    process.env["EVOLUTION_API_URL"] ?? process.env["EVOLUTION_BASE_URL"] ?? "",
-  ).trim();
-  const apiKey = String(
-    process.env["EVOLUTION_API_KEY"] ?? process.env["EVOLUTION_APIKEY"] ?? "",
-  ).trim();
-  if (!rawUrl || !apiKey) return null;
-  const check = validateEvolutionBaseUrl(rawUrl);
-  if (!check.valid) return null;
-  return { baseUrl: check.normalized, apiKey };
-}
-
 /**
  * Credenciais da Evolution API central da plataforma.
  * Prioridade: configuração cifrada salva pelo administrador principal em
- * cf_platform_evolution_config (id = 'global'); se ausente, usa os secrets fixados
- * EVOLUTION_API_URL / EVOLUTION_API_KEY. Nunca é exposta ao frontend.
+ * cf_platform_evolution_config (id = 'global'); se ausente, usa as credenciais
+ * fixas do servidor (secrets EVOLUTION_API_URL / EVOLUTION_API_KEY ou as
+ * constantes pré-cadastradas em evolution-central.server). Nunca é exposta ao frontend.
  */
 export async function loadCentralEvolutionCredentials(
   admin: SupabaseClient,
@@ -145,7 +131,8 @@ export async function loadCentralEvolutionCredentials(
       /* credencial do banco indisponível: tenta os secrets fixados */
     }
   }
-  return envCentralEvolution();
+  const { fixedCentralEvolution } = await import("../evolution-central.server");
+  return fixedCentralEvolution();
 }
 
 /** Indica se a infraestrutura central está pronta para uso no modo plataforma. */
