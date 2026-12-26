@@ -82,6 +82,12 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
   const { req, admin, auth, url, action, body } = ctx;
   const section = url.searchParams.get("section") ?? "analytics";
 
+  // Etapa 62 — o cliente final só acessa inteligência financeira se o proprietário White Label liberar o módulo.
+  if (section !== "provider" && section !== "provider-test") {
+    const { assertModuleAccess } = await import("../white-label.server");
+    await assertModuleAccess(admin, { workspaceId: auth.workspaceId, userId: auth.userId, moduleKey: "financial_intelligence" });
+  }
+
   // ── Configuração do provedor de IA (somente leitura para membros; edição exige permissão) ──
   if (section === "provider") {
     assertCan(ctx.access, "ai", req.method === "GET" ? "view" : "edit");
@@ -95,6 +101,10 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
       });
     }
     if (req.method === "POST" || req.method === "PATCH") {
+      // Etapa 62 — configuração de provedor/chaves de IA é exclusiva do administrador principal
+      // e do proprietário White Label. O cliente final nunca altera gateway, provedores ou chaves.
+      const { assertManager } = await import("../white-label.server");
+      await assertManager(admin, auth.userId, auth.workspaceId);
       const config = await saveProviderConfig(ctx, body);
       return jsonResponse(req, { data: { config }, error: null });
     }
@@ -104,6 +114,8 @@ export async function handleIntelligence(ctx: AdvCtx): Promise<Response> {
   if (section === "provider-test") {
     assertCan(ctx.access, "ai", "edit");
     if (req.method !== "POST") throw new ResponseError("Método não permitido.", 405);
+    const { assertManager } = await import("../white-label.server");
+    await assertManager(admin, auth.userId, auth.workspaceId);
     const config = await loadProviderConfig(ctx);
     const now = new Date().toISOString();
     let status = "not_configured";

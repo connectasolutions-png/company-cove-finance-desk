@@ -7,6 +7,7 @@ import { Modal } from "../components/Modal";
 import { ChargeActionsModal } from "../components/ChargeActionsModal";
 import { Pagination } from "../components/Pagination";
 import { PixChargeModal } from "../components/PixChargeModal";
+import { SmartCollectionPanel } from "@/components/collection/SmartCollectionPanel";
 import type { Charge, Client } from "../types";
 import { isChargeOverdue } from "../utils/finance";
 import { formatCurrencyBRL, formatDateBR, parseCurrencyToCents } from "../utils/validators";
@@ -29,6 +30,7 @@ const ChargesPage: React.FC = () => {
   const [selectedPix, setSelectedPix] = useState<Charge | null>(null);
   const [actionsCharge, setActionsCharge] = useState<Charge | null>(null);
   const [runningReminders, setRunningReminders] = useState(false);
+  const [showSmart, setShowSmart] = useState(false);
 
   // Form state
   const [clientId, setClientId] = useState("");
@@ -213,6 +215,8 @@ const ChargesPage: React.FC = () => {
         </div>
       </div>
 
+      {showSmart ? <SmartCollectionPanel /> : null}
+
       {/* Barra de controles */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -262,6 +266,14 @@ const ChargesPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSmart((v) => !v)}
+            className="cf-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            {showSmart ? "Ocultar cobrança inteligente" : "Cobrança inteligente"}
+          </button>
           <button
             type="button"
             onClick={handleRunReminders}

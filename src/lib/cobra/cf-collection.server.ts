@@ -197,6 +197,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         // Etapa 61 — OAuth, templates WhatsApp Cloud, certificado fiscal, PIX Automático, split, Open Finance, IA, e-mail e pendências.
         etapa61: ["int_public_api", "int_webhooks"],
         bi: ["fin_dashboard"],
+        // Etapa 62 — White Label (3 níveis), inteligência preditiva, cobrança inteligente e centro de comando.
+        // O sub "white-label" tem autorização própria por nível (assertManager) dentro do handler.
+        predictive: ["int_ai"],
+        "smart-collection": ["col_recovery", "col_dunning"],
+        "executive-command": ["fin_dashboard"],
       };
       const requiredFeatures = SUB_FEATURES[sub];
       if (requiredFeatures) {
@@ -338,6 +343,26 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (sub === "etapa61") {
         const { handleEtapa61 } = await import("./advanced/etapa61.server");
         return await handleEtapa61(advCtx);
+      }
+      // Etapa 62 — arquitetura White Label em três níveis.
+      if (sub === "white-label") {
+        const { handleWhiteLabel } = await import("./advanced/white-label.server");
+        return await handleWhiteLabel(advCtx);
+      }
+      // Etapa 62 — inteligência financeira preditiva.
+      if (sub === "predictive") {
+        const { handlePredictive } = await import("./advanced/predictive.server");
+        return await handlePredictive(advCtx);
+      }
+      // Etapa 62 — cobrança inteligente e recuperação automatizada.
+      if (sub === "smart-collection") {
+        const { handleSmartCollection } = await import("./advanced/smart-collection.server");
+        return await handleSmartCollection(advCtx);
+      }
+      // Etapa 62 — centro de comando financeiro executivo.
+      if (sub === "executive-command") {
+        const { handleExecutiveCommand } = await import("./advanced/executive-command.server");
+        return await handleExecutiveCommand(advCtx);
       }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }

@@ -312,6 +312,9 @@ function buildIndicators(ds: Dataset, from: string, to: string) {
 export async function handleBi(ctx: AdvCtx): Promise<Response> {
   const { req, admin, auth, url, action, body } = ctx;
   assertCan(ctx.access, "reports", req.method === "GET" ? "view" : "edit");
+  // Etapa 62 — BI executivo sujeito à liberação do módulo pelo proprietário White Label.
+  const { assertModuleAccess } = await import("../white-label.server");
+  await assertModuleAccess(admin, { workspaceId: auth.workspaceId, userId: auth.userId, moduleKey: "financial_command" });
   const today = isoDate(new Date());
   const defaultFrom = `${addMonths(monthKey(today), -5)}-01`;
   const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") ?? "") ? String(url.searchParams.get("from")) : defaultFrom;

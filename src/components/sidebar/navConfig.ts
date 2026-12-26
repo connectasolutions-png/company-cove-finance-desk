@@ -16,6 +16,7 @@ import {
   HeartHandshake,
   Kanban,
   Landmark,
+  Layers,
   LayoutDashboard,
   LifeBuoy,
   Lock,
@@ -343,6 +344,12 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/parceiro?tab=offers",
         icon: Package,
       },
+      {
+        id: "parceiro-modules",
+        label: "Módulos e licença",
+        to: "/parceiro?tab=modules",
+        icon: Layers,
+      },
     ],
   },
   {
@@ -413,6 +420,13 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/administracao?section=whitelabel",
         icon: Globe,
         adminSection: "whitelabel",
+      },
+      {
+        id: "admin-wlmodules",
+        label: "Licenças White Label",
+        to: "/administracao?section=wlmodules",
+        icon: Layers,
+        adminSection: "wlmodules",
       },
       {
         id: "admin-health",

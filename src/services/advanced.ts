@@ -1279,6 +1279,79 @@ export const advancedApi = {
         body: { action: "save-settings", ...payload },
       }),
   },
+
+  // Etapa 62 — White Label (3 níveis), inteligência preditiva, cobrança inteligente e centro de comando.
+  whiteLabel: {
+    overview: (partner_id: string) =>
+      request<WlOverview>("white-label", { query: { partner_id } }),
+    saveLicense: (payload: Record<string, unknown>) =>
+      request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "license" }, body: payload }),
+    saveModule: (payload: Record<string, unknown>) =>
+      request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "module" }, body: payload }),
+    saveWorkspaceModule: (payload: Record<string, unknown>) =>
+      request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "workspace-module" }, body: payload }),
+    audit: () => request<Array<Record<string, unknown>>>("white-label", { query: { action: "audit" } }),
+  },
+  predictive: {
+    get: () => request<PredictivePayload>("predictive"),
+    ask: (question: string) =>
+      request<{
+        question: string;
+        answer: string;
+        criteria: string;
+        kind: string;
+        insufficient_data: boolean;
+        ai_answer: string | null;
+        ai_provider: string;
+        ai_model: string;
+      }>("predictive", { method: "POST", query: { action: "ask" }, body: { question } }),
+  },
+  smartCollection: {
+    settings: () => request<{ settings: SmartCollectionSettings; access_level: string }>("smart-collection", { query: { action: "settings" } }),
+    saveSettings: (settings: SmartCollectionSettings) =>
+      request<{ saved: boolean; settings: SmartCollectionSettings }>("smart-collection", {
+        method: "POST",
+        query: { action: "settings" },
+        body: { settings },
+      }),
+    intelligence: () => request<SmartCollectionIntel>("smart-collection", { query: { action: "intelligence" } }),
+    reports: () => request<SmartCollectionReports>("smart-collection", { query: { action: "reports" } }),
+    registerEvent: (payload: Record<string, unknown>) =>
+      request<{ saved: boolean }>("smart-collection", { method: "POST", query: { action: "event" }, body: payload }),
+    validateNegotiation: (payload: { open_cents: number; discount_pct: number; installments: number }) =>
+      request<{ allowed: boolean; errors: string[]; total_cents: number; installment_cents: number }>("smart-collection", {
+        method: "POST",
+        query: { action: "validate-negotiation" },
+        body: payload,
+      }),
+    dunningPlan: (charge_id: string) =>
+      request<{ charge_id: string; due_date: string; plan: Array<{ day_offset: number; date: string; kind: string; channel: string }> }>(
+        "smart-collection",
+        { query: { action: "dunning-plan", charge_id } },
+      ),
+  },
+  executiveCommand: {
+    get: (params: { period?: string; from?: string; to?: string } = {}) =>
+      request<ExecutiveCommandPayload>("executive-command", { query: params }),
+    preferences: () =>
+      request<{ visible_indicators: string[]; default_period: string; available: string[] }>("executive-command", {
+        query: { action: "preferences" },
+      }),
+    savePreferences: (payload: { visible_indicators: string[]; default_period: string }) =>
+      request<{ saved: boolean; visible_indicators: string[] }>("executive-command", {
+        method: "POST",
+        query: { action: "preferences" },
+        body: payload,
+      }),
+    consolidated: (params: { period?: string; from?: string; to?: string; workspace_id?: string } = {}) =>
+      request<{
+        period: { from: string; to: string; label: string };
+        companies: Array<Record<string, unknown>>;
+        totals: Record<string, number> | null;
+        traceability?: string;
+        note?: string;
+      }>("executive-command", { query: { action: "consolidated", ...params } }),
+  },
 };
 
 export interface OpsOverview {
@@ -2232,4 +2305,162 @@ export interface PlanningScenarioResult {
   };
   assumptions: string[];
   disclaimer: string;
+}
+
+// ── Etapa 62 — White Label, inteligência preditiva, cobrança inteligente e centro de comando ──
+export interface WlModuleRow {
+  key: string;
+  label: string;
+  description: string;
+  feature: string;
+  license_allowed: boolean;
+  enabled: boolean;
+  limits: Record<string, unknown>;
+  reason: string;
+}
+
+export interface WlOverview {
+  partner_id: string;
+  access_level: string;
+  license: {
+    exists: boolean;
+    partner_id: string;
+    license_code: string;
+    plan_name: string;
+    status: string;
+    max_companies: number;
+    max_users: number;
+    max_ai_requests_month: number;
+    allowed_modules: string[];
+    expires_at: string | null;
+    notes: string;
+  };
+  modules: WlModuleRow[];
+  companies: Array<{
+    workspace_id: string;
+    name: string;
+    slug: string;
+    email: string;
+    grants: Record<string, { enabled: boolean; limits: Record<string, unknown> }>;
+  }>;
+  usage: { companies: number; max_companies: number; within_limit: boolean };
+}
+
+export interface PredictivePayload {
+  generated_at: string;
+  today: string;
+  sufficient_data: boolean;
+  current_balance_cents: number;
+  forecast: {
+    generated_at: string;
+    today: string;
+    current_balance_cents: number;
+    confidence: "low" | "medium" | "high";
+    confidence_reason: string;
+    historical_late_rate_pct: number;
+    historical_avg_delay_days: number;
+    horizons: Array<{
+      days: number;
+      from: string;
+      to: string;
+      scenarios: Record<string, { label: string; inflow_cents: number; outflow_cents: number; net_cents: number; projected_balance_cents: number }>;
+      commitments_cents: number;
+      at_risk_cents: number;
+      assumptions: string[];
+    }>;
+    disclaimer: string;
+  };
+  short_horizons: Array<{
+    days: number;
+    from: string;
+    to: string;
+    inflow_cents: number;
+    outflow_cents: number;
+    net_cents: number;
+    projected_balance_cents: number;
+    confidence: string;
+    assumptions: string[];
+  }>;
+  seasonality: Array<{ month: string; label: string; income_cents: number; expense_cents: number; net_cents: number }>;
+  recurring_expenses: Array<{ description: string; category: string; amount_cents: number; recurrence: string; occurrences: number }>;
+  comparison: {
+    current_month: string;
+    previous_month: string;
+    income: { current_cents: number; previous_cents: number; change_pct: number | null };
+    expense: { current_cents: number; previous_cents: number; change_pct: number | null };
+    result: { current_cents: number; previous_cents: number };
+    revenue_decline: boolean;
+  };
+  delinquency: {
+    overdue_count: number;
+    overdue_cents: number;
+    delinquency_rate_pct: number;
+    historical_late_rate_pct: number;
+    historical_avg_delay_days: number;
+    aging: Record<string, number>;
+  };
+  top_risks: Array<{ client_id: string; client_name: string; level: string; level_label: string; score: number; overdue_cents: number; explanation: string[] }>;
+  alerts: Array<{ severity: string; title: string; detail: string }>;
+  disclaimer: string;
+}
+
+export interface SmartCollectionSettings {
+  classification: { attention_days: number; high_days: number; critical_days: number };
+  dunning: {
+    before_due_days: number[];
+    on_due: boolean;
+    after_due_days: number[];
+    last_attempt_day: number;
+    negotiation_day: number;
+    send_window_start: number;
+    send_window_end: number;
+    max_attempts_per_charge: number;
+    respect_opt_out: boolean;
+  };
+  negotiation: { max_discount_pct: number; max_installments: number; min_installment_cents: number; allow_ai_discount: boolean };
+  channels: { whatsapp: boolean; email: boolean; sms: boolean };
+  ai: { enabled: boolean; prioritize: boolean };
+}
+
+export interface SmartCollectionIntel {
+  today: string;
+  settings: SmartCollectionSettings;
+  items: Array<{
+    charge_id: string;
+    charge_code: string;
+    title: string;
+    client_id: string | null;
+    client_name: string;
+    due_date: string;
+    days_overdue: number;
+    open_cents: number;
+    classification: string;
+    classification_label: string;
+    priority_score: number;
+  }>;
+  summary: { total_open_cents: number; by_classification: Record<string, { count: number; cents: number }> };
+  events: Array<Record<string, unknown>>;
+}
+
+export interface SmartCollectionReports {
+  total_overdue_cents: number;
+  total_recovered_cents: number;
+  recovery_rate_pct: number;
+  overdue_clients: number;
+  agreements_total: number;
+  agreements_fulfilled: number;
+  by_channel: Record<string, { attempts: number; recovered_cents: number }>;
+  recovery_cost_cents: number;
+  note: string;
+}
+
+export interface ExecutiveCommandPayload {
+  generated_at: string;
+  today: string;
+  period: { from: string; to: string; label: string };
+  previous_period: { from: string; to: string };
+  access_level: string;
+  indicators: Record<string, { value_cents?: number; previous_cents?: number; change_pct?: number | null; value_pct?: number | null }>;
+  alerts: Array<{ severity: string; title: string; detail: string }>;
+  reports: Array<{ key: string; label: string }>;
 }

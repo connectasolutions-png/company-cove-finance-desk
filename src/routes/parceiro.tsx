@@ -9,6 +9,7 @@ import { PartnerBrandingPanel } from "@/components/partner/PartnerBrandingPanel"
 import { PartnerOffersPanel } from "@/components/partner/PartnerOffersPanel";
 import { PartnerWalletPanel } from "@/components/partner/PartnerWalletPanel";
 import { PartnerHierarchyPanel } from "@/components/partner/PartnerHierarchyPanel";
+import { WhiteLabelManagerPanel } from "@/components/white-label/WhiteLabelManagerPanel";
 import { partnerApi } from "@/services/partner";
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
   { key: "wallet", label: "Comissões e repasses" },
   { key: "hierarchy", label: "Sub-revenda e hierarquia" },
   { key: "branding", label: "White label e domínios" },
+  { key: "modules", label: "Módulos e licença" },
   { key: "offers", label: "Planos de revenda" },
 ] as const;
 
@@ -93,6 +95,9 @@ function PartnerPage() {
       {tab === "wallet" ? <PartnerWalletPanel data={data} onChanged={() => q.refetch()} /> : null}
       {tab === "hierarchy" ? <PartnerHierarchyPanel data={data} onChanged={() => q.refetch()} /> : null}
       {tab === "branding" ? <PartnerBrandingPanel data={data} onChanged={() => q.refetch()} /> : null}
+      {tab === "modules" ? (
+        <WhiteLabelManagerPanel partnerId={String((data.partner as unknown as Record<string, unknown>)?.id ?? "")} />
+      ) : null}
       {tab === "offers" ? <PartnerOffersPanel data={data} onChanged={() => q.refetch()} /> : null}
     </div>
   );

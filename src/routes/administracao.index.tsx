@@ -38,6 +38,7 @@ import { AdminBackupPanel } from "@/components/admin/AdminBackupPanel";
 import { AdminAiUsagePanel } from "@/components/admin/AdminAiUsagePanel";
 import { AdminCampaignsPanel } from "@/components/admin/AdminCampaignsPanel";
 import { AdminMessageTemplatesPanel } from "@/components/admin/AdminMessageTemplatesPanel";
+import { WhiteLabelManagerPanel } from "@/components/white-label/WhiteLabelManagerPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -52,6 +53,7 @@ const sections = [
   ["messages", "Mensagens de envio", MessageSquareText],
   ["partners", "Parceiros e revendedores", Building2],
   ["whitelabel", "White label e domínios", Building2],
+  ["wlmodules", "Licenças e módulos White Label", ShieldCheck],
   ["usage", "Utilização dos limites", Gauge],
   ["ai", "Consumo de IA", Activity],
   ["support", "Sugestões e atendimento", LifeBuoy],
@@ -133,6 +135,8 @@ function AdminPage() {
         <AdminPlatformFinancePanel />
       ) : current === "whitelabel" ? (
         <AdminWhiteLabelPanel />
+      ) : current === "wlmodules" ? (
+        <WhiteLabelManagerPanel />
       ) : current === "opshub" ? (
         <AdminOpsHubPanel />
       ) : current === "launch" ? (

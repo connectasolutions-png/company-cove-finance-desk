@@ -15,8 +15,10 @@ import { ProviderPanel } from "@/components/intelligence/ProviderPanel";
 import { PatternsPanel } from "@/components/intelligence/PatternsPanel";
 import { IndicatorsPanel } from "@/components/intelligence/IndicatorsPanel";
 import { BehaviorPanel } from "@/components/intelligence/BehaviorPanel";
+import { PredictivePanel } from "@/components/intelligence/PredictivePanel";
 
 const INTEL_TABS = [
+  { key: "predictive", label: "Inteligência preditiva" },
   { key: "indicators", label: "Indicadores inteligentes" },
   { key: "behavior", label: "Comportamento" },
   { key: "analytics", label: "Dashboard analítico" },
@@ -50,7 +52,7 @@ function AiPage() {
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [tab, setTab] = useState<(typeof INTEL_TABS)[number]["key"]>("indicators");
+  const [tab, setTab] = useState<(typeof INTEL_TABS)[number]["key"]>("predictive");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,6 +122,7 @@ function AiPage() {
         ))}
       </div>
 
+      {tab === "predictive" ? <PredictivePanel /> : null}
       {tab === "indicators" ? <IndicatorsPanel /> : null}
       {tab === "behavior" ? <BehaviorPanel /> : null}
       {tab === "analytics" ? <AnalyticsPanel /> : null}

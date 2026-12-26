@@ -187,6 +187,21 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
 
     const discountPct = clamp(Number(body.discount_pct ?? 0), 0, 100);
     const installments = clamp(toInt(body.installments, 1), 1, 24);
+    // Etapa 62 — limites de desconto e parcelamento definidos pelo proprietário White Label.
+    const { loadCollectionSettings } = await import("./smart-collection.server");
+    const negSettings = await loadCollectionSettings(admin, auth.workspaceId);
+    if (discountPct > negSettings.negotiation.max_discount_pct) {
+      throw new ResponseError(
+        `Desconto de ${discountPct}% excede o limite autorizado de ${negSettings.negotiation.max_discount_pct}%.`,
+        403,
+      );
+    }
+    if (installments > negSettings.negotiation.max_installments) {
+      throw new ResponseError(
+        `Parcelamento em ${installments}x excede o máximo autorizado de ${negSettings.negotiation.max_installments}x.`,
+        403,
+      );
+    }
     const firstDue = isIsoDate(body.first_due_date)
       ? body.first_due_date
       : addDaysIso(todayIso(), 3);
@@ -226,6 +241,18 @@ export async function handleNegotiations(ctx: AdvCtx): Promise<Response> {
       .select("*")
       .single();
     if (error || !created) throw new ResponseError("Erro ao registrar proposta de acordo.", 500);
+    await admin.from("cf_collection_intel_events").insert({
+      workspace_id: auth.workspaceId,
+      charge_id: charge.id,
+      client_id: charge.client_id,
+      negotiation_id: String(created.id),
+      event_type: "agreement",
+      channel: "manual",
+      outcome: "created",
+      amount_cents: sim.negotiated_total_cents,
+      metadata: { discount_pct: sim.discount_pct, installments: sim.installments },
+      actor_user_id: auth.userId,
+    });
     await logHistory(ctx, String(created.id), "created", {
       kind,
       discount_pct: sim.discount_pct,
