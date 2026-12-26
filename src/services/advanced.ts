@@ -1291,6 +1291,23 @@ export const advancedApi = {
     saveWorkspaceModule: (payload: Record<string, unknown>) =>
       request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "workspace-module" }, body: payload }),
     audit: () => request<Array<Record<string, unknown>>>("white-label", { query: { action: "audit" } }),
+    // Etapa 63 — catálogo de módulos, planos, adicionais e licenciamento.
+    catalog: () =>
+      request<WlCatalogPayload>("white-label", { query: { action: "catalog" } }),
+    entitlement: (partner_id: string) =>
+      request<WlEntitlementPayload>("white-label", { query: { action: "entitlement", partner_id } }),
+    savePlan: (payload: Record<string, unknown>) =>
+      request<{ saved: boolean; id: string }>("white-label", { method: "POST", query: { action: "plan-save" }, body: payload }),
+    togglePlan: (payload: { id: string; active: boolean }) =>
+      request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "plan-toggle" }, body: payload }),
+    saveAddon: (payload: Record<string, unknown>) =>
+      request<{ saved: boolean; id: string }>("white-label", { method: "POST", query: { action: "addon-save" }, body: payload }),
+    toggleAddon: (payload: { id: string; active: boolean }) =>
+      request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "addon-toggle" }, body: payload }),
+    licenseAddon: (payload: { partner_id: string; addon_id: string; contract: boolean; reason?: string }) =>
+      request<{ saved: boolean }>("white-label", { method: "POST", query: { action: "license-addon" }, body: payload }),
+    licenseStatus: (payload: { partner_id: string; status: string; reason: string; trial_days?: number; expires_at?: string | null }) =>
+      request<{ saved: boolean; status: string }>("white-label", { method: "POST", query: { action: "license-status" }, body: payload }),
   },
   predictive: {
     get: () => request<PredictivePayload>("predictive"),
@@ -2317,6 +2334,84 @@ export interface WlModuleRow {
   enabled: boolean;
   limits: Record<string, unknown>;
   reason: string;
+}
+
+export interface WlCatalogItemRow {
+  module_key: string;
+  label: string;
+  category: string;
+  description: string;
+  dependencies: string[];
+  requirements: string[];
+  commercially_available: boolean;
+  is_addon: boolean;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface WlPlanRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  price_cents: number;
+  periodicity: string;
+  trial_days: number;
+  limits: Record<string, unknown>;
+  included_modules: string[];
+  active: boolean;
+  sort_order: number;
+  updated_at?: string;
+}
+
+export interface WlAddonRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  price_cents: number;
+  periodicity: string;
+  module_key: string;
+  extra_companies: number;
+  extra_users: number;
+  extra_ai_requests_month: number;
+  extra_module_grants: Record<string, number>;
+  active: boolean;
+  updated_at?: string;
+}
+
+export interface WlCatalogPayload {
+  catalog: WlCatalogItemRow[];
+  plans: WlPlanRow[];
+  addons: WlAddonRow[];
+  module_keys: string[];
+}
+
+export interface WlEntitlementPayload {
+  entitlement: {
+    license_active: boolean;
+    license_status: string;
+    plan_code: string;
+    plan_name: string;
+    periodicity: string;
+    price_cents: number;
+    trial_days: number;
+    trial_ends_at: string | null;
+    expires_at: string | null;
+    max_companies: number;
+    max_users: number;
+    max_ai_requests_month: number;
+    allowed_modules: string[];
+    addon_modules: string[];
+    addon_companies: number;
+    addon_users: number;
+    addon_ai_requests_month: number;
+    module_grants: Record<string, number>;
+    effective_modules: string[];
+    reasons: Record<string, string>;
+  };
+  partner_addons: Array<Record<string, unknown>>;
+  events: Array<Record<string, unknown>>;
 }
 
 export interface WlOverview {

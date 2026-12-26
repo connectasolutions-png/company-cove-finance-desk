@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Building2, Check, Globe, Layers, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { advancedApi, type WlOverview } from "@/services/advanced";
+import { advancedApi, type WlEntitlementPayload, type WlOverview } from "@/services/advanced";
 import { adminPartnerApi, partnerApi } from "@/services/partner";
 
 /**
@@ -17,6 +17,15 @@ export function WhiteLabelManagerPanel({ partnerId: fixedPartnerId }: { partnerI
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [selectedCompany, setSelectedCompany] = useState<string>("");
+  const [entitlement, setEntitlement] = useState<WlEntitlementPayload["entitlement"] | null>(null);
+
+  useEffect(() => {
+    if (!partnerId) return;
+    advancedApi.whiteLabel
+      .entitlement(partnerId)
+      .then((res) => setEntitlement(res.entitlement))
+      .catch(() => setEntitlement(null));
+  }, [partnerId]);
 
   useEffect(() => {
     if (fixedPartnerId) return;
@@ -156,6 +165,22 @@ export function WhiteLabelManagerPanel({ partnerId: fixedPartnerId }: { partnerI
         ) : null}
         {data.license.notes ? (
           <p className="text-xs" style={{ color: "var(--ink-3)" }}>{data.license.notes}</p>
+        ) : null}
+        {entitlement ? (
+          <div className="grid gap-2 sm:grid-cols-3 text-[11px]" style={{ color: "var(--ink-2)" }}>
+            <p>
+              <strong>Limite de empresas:</strong> {entitlement.max_companies || "ilimitado"}
+              {entitlement.addon_companies > 0 ? ` (inclui +${entitlement.addon_companies} de adicionais)` : ""}
+            </p>
+            <p>
+              <strong>Limite de usuários:</strong> {entitlement.max_users || "ilimitado"}
+              {entitlement.addon_users > 0 ? ` (inclui +${entitlement.addon_users})` : ""}
+            </p>
+            <p>
+              <strong>Módulos liberados pela licença:</strong> {entitlement.effective_modules.length}
+              {entitlement.addon_modules.length > 0 ? ` (${entitlement.addon_modules.length} por adicionais)` : ""}
+            </p>
+          </div>
         ) : null}
       </section>
 

@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   Gift,
   MessageSquareText,
+  Layers,
 } from "lucide-react";
 import { adminRequest, centralApi, type AdminList, type AdminRow } from "@/services/admin";
 import { AdminSupportPanel } from "@/components/AdminSupportPanel";
@@ -39,6 +40,7 @@ import { AdminAiUsagePanel } from "@/components/admin/AdminAiUsagePanel";
 import { AdminCampaignsPanel } from "@/components/admin/AdminCampaignsPanel";
 import { AdminMessageTemplatesPanel } from "@/components/admin/AdminMessageTemplatesPanel";
 import { WhiteLabelManagerPanel } from "@/components/white-label/WhiteLabelManagerPanel";
+import { WlLicensingPanel } from "@/components/white-label/WlLicensingPanel";
 const sections = [
   ["overview", "Dashboard global", Activity],
   ["companies", "Empresas", Building2],
@@ -54,6 +56,7 @@ const sections = [
   ["partners", "Parceiros e revendedores", Building2],
   ["whitelabel", "White label e domínios", Building2],
   ["wlmodules", "Licenças e módulos White Label", ShieldCheck],
+  ["wllicensing", "Catálogo, planos e licenças WL", Layers],
   ["usage", "Utilização dos limites", Gauge],
   ["ai", "Consumo de IA", Activity],
   ["support", "Sugestões e atendimento", LifeBuoy],
@@ -137,6 +140,8 @@ function AdminPage() {
         <AdminWhiteLabelPanel />
       ) : current === "wlmodules" ? (
         <WhiteLabelManagerPanel />
+      ) : current === "wllicensing" ? (
+        <WlLicensingPanel />
       ) : current === "opshub" ? (
         <AdminOpsHubPanel />
       ) : current === "launch" ? (

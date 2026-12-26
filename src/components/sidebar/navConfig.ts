@@ -429,6 +429,13 @@ export const NAV_GROUPS: NavGroup[] = [
         adminSection: "wlmodules",
       },
       {
+        id: "admin-wllicensing",
+        label: "Catálogo, planos e licenças WL",
+        to: "/administracao?section=wllicensing",
+        icon: Layers,
+        adminSection: "wllicensing",
+      },
+      {
         id: "admin-health",
         label: "Saúde e operações",
         to: "/administracao?section=health",

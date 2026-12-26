@@ -41,6 +41,12 @@ export interface WlLicense {
   allowed_modules: string[];
   expires_at: string | null;
   notes: string;
+  /** Etapa 63 — plano contratado, periodicidade, preço, avaliação e limites adicionais. */
+  plan_id: string | null;
+  periodicity: string;
+  price_cents: number;
+  trial_ends_at: string | null;
+  limits: Record<string, unknown>;
 }
 
 export async function isGlobalAdmin(admin: SupabaseClient, userId: string): Promise<boolean> {
@@ -116,6 +122,11 @@ export async function loadLicense(admin: SupabaseClient, partnerId: string): Pro
       allowed_modules: approved ? [...WL_MODULE_KEYS] : [],
       expires_at: null,
       notes: approved ? "" : "Licença White Label ainda não aprovada pelo administrador principal.",
+      plan_id: null,
+      periodicity: "monthly",
+      price_cents: 0,
+      trial_ends_at: null,
+      limits: {},
     };
   }
   const row = data as Record<string, unknown>;
@@ -134,6 +145,11 @@ export async function loadLicense(admin: SupabaseClient, partnerId: string): Pro
     allowed_modules: Array.isArray(row["allowed_modules"]) ? (row["allowed_modules"] as string[]) : [],
     expires_at: row["expires_at"] ? String(row["expires_at"]) : null,
     notes: String(row["notes"] ?? ""),
+    plan_id: row["plan_id"] ? String(row["plan_id"]) : null,
+    periodicity: String(row["periodicity"] ?? "monthly"),
+    price_cents: Number(row["price_cents"] ?? 0),
+    trial_ends_at: row["trial_ends_at"] ? String(row["trial_ends_at"]) : null,
+    limits: (row["limits"] as Record<string, unknown>) ?? {},
   };
 }
 
@@ -165,8 +181,11 @@ export async function effectivePartnerModules(admin: SupabaseClient, partnerId: 
     });
   }
   const licenseActive = license.status === "active" || license.status === "trial";
+  // Etapa 63 — direito efetivo = plano + adicionais ativos (nunca módulo fora do catálogo).
+  const { loadEntitlement } = await import("./wl-licensing.server");
+  const entitlement = await loadEntitlement(admin, partnerId, license);
   const modules: EffectiveModule[] = WL_MODULES.map((m) => {
-    const licenseAllowed = licenseActive && license.allowed_modules.includes(m.key);
+    const licenseAllowed = licenseActive && entitlement.effective_modules.includes(m.key);
     const setting = map.get(m.key);
     const enabled = licenseAllowed && (setting ? setting.enabled : true);
     return {
@@ -180,7 +199,7 @@ export async function effectivePartnerModules(admin: SupabaseClient, partnerId: 
       reason: !licenseActive
         ? "Licença White Label inativa ou suspensa."
         : !licenseAllowed
-          ? "Módulo não incluído na licença contratada."
+          ? entitlement.reasons[m.key] ?? "Módulo não incluído na licença contratada."
           : setting && !setting.enabled
             ? "Desativado pelo proprietário White Label."
             : "Disponível.",
@@ -251,6 +270,20 @@ export async function handleWhiteLabel(ctx: AdvCtx): Promise<Response> {
   const access = await assertManager(admin, auth.userId, auth.workspaceId);
   const requestedPartner = str(body["partner_id"] ?? url.searchParams.get("partner_id")).trim();
   const partnerId = access.level === "global_admin" ? requestedPartner : String(access.partnerId ?? "");
+
+  // Etapa 63 — catálogo de módulos, planos, adicionais, direito efetivo e situação de licença.
+  // O catálogo comercial não depende de um comprador específico.
+  {
+    const { handleWlLicensing } = await import("./wl-licensing.server");
+    const licensing = await handleWlLicensing(
+      ctx,
+      access,
+      partnerId,
+      partnerId ? await loadLicense(admin, partnerId) : null,
+    );
+    if (licensing) return licensing;
+  }
+
   if (!partnerId) throw new ResponseError("Informe o comprador White Label.", 400);
 
   if (req.method === "GET" && action === "audit") {
@@ -395,6 +428,28 @@ export async function handleWhiteLabel(ctx: AdvCtx): Promise<Response> {
     }
     const enabled = body["enabled"] === true;
     const limits = body["limits"] && typeof body["limits"] === "object" ? (body["limits"] as Record<string, unknown>) : {};
+    // Etapa 63 — o comprador só libera módulos dentro dos limites contratados (plano + adicionais).
+    if (enabled) {
+      const { loadEntitlement } = await import("./wl-licensing.server");
+      const { canGrantModuleWithinLimit } = await import("./wl-licensing-rules");
+      const entitlement = await loadEntitlement(admin, partnerId, await loadLicense(admin, partnerId));
+      const { data: existingGrant } = await admin
+        .from("cf_wl_workspace_modules")
+        .select("enabled")
+        .eq("partner_id", partnerId)
+        .eq("workspace_id", workspaceId)
+        .eq("module_key", moduleKey)
+        .maybeSingle();
+      const { count } = await admin
+        .from("cf_wl_workspace_modules")
+        .select("id", { count: "exact", head: true })
+        .eq("partner_id", partnerId)
+        .eq("module_key", moduleKey)
+        .eq("enabled", true);
+      const alreadyGranted = Math.max(0, (count ?? 0) - (existingGrant?.enabled === true ? 1 : 0));
+      const check = canGrantModuleWithinLimit({ entitlement, moduleKey, alreadyGrantedCount: alreadyGranted });
+      if (!check.allowed) throw new ResponseError(check.reason, 403);
+    }
     const { error } = await admin.from("cf_wl_workspace_modules").upsert(
       {
         partner_id: partnerId,
