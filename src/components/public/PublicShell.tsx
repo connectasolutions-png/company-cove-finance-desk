@@ -17,6 +17,8 @@ interface PublicShellProps {
 
 const NAV: Array<{ to: string; hash?: string; label: string }> = [
   { to: "/", label: "Início" },
+  { to: "/vendas", label: "Página de vendas" },
+  { to: "/site", label: "Site institucional" },
   { to: "/solucoes", label: "Soluções" },
   { to: "/blog", label: "Blog" },
   { to: "/contato", label: "Contato" },

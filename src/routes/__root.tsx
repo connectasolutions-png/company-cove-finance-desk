@@ -28,7 +28,9 @@ function isPublicContentPath(pathname: string): boolean {
     pathname === "/privacidade" ||
     pathname === "/termos" ||
     pathname === "/contato" ||
-    pathname === "/app"
+    pathname === "/app" ||
+    pathname === "/site" ||
+    pathname === "/vendas"
   );
 }
 

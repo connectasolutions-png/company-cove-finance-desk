@@ -943,6 +943,15 @@ body {
 .cf-landing-hero {
   padding: 56px 0 64px;
 }
+.cf-sales-hero {
+  padding: 56px 0 64px;
+  scroll-margin-top: 72px;
+}
+@media (max-width: 639px) {
+  .cf-sales-hero {
+    padding: 36px 0 44px;
+  }
+}
 .cf-landing-section {
   padding: 72px 0;
   border-top: 1px solid var(--line);

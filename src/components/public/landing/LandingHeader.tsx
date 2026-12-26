@@ -23,6 +23,7 @@ const SECTION_LINKS = [
 
 /** Etapa 42 — links institucionais indexáveis no cabeçalho público. */
 const INSTITUTIONAL_LINKS = [
+  { to: "/vendas", label: "Página de vendas" },
   { to: "/solucoes", label: "Soluções" },
   { to: "/blog", label: "Blog" },
 ] as const;

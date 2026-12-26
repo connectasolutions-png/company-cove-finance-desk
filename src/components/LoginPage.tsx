@@ -1,11 +1,11 @@
 import React from "react";
-import { LandingPage } from "@/components/public/landing/LandingPage";
+import { SalesPage } from "@/components/public/sales/SalesPage";
 
 /**
- * Etapa 24 — página institucional pública do Connect Finance.
- * Renderizada para visitantes não autenticados em "/" (ver AccessGate em __root.tsx).
- * O dashboard autenticado continua em src/routes/index.tsx, sem alterações.
+ * Página pública exibida para visitantes não autenticados em "/".
+ * Renderiza a página de vendas do Connect Finance; o site institucional completo
+ * continua disponível em "/site" e o dashboard autenticado em src/routes/index.tsx.
  */
 export const LoginPage: React.FC = () => {
-  return <LandingPage />;
+  return <SalesPage />;
 };

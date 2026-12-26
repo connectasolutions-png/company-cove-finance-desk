@@ -1,5 +1,12 @@
 # Connect Finance 2.0 — preparação inicial
 
+## Etapa 74 — Página de vendas antes do site institucional
+- [x] Nova página de vendas pública em `/vendas` (`src/routes/vendas.tsx` + `src/components/public/sales/SalesPage.tsx`, `SalesHero.tsx`, `SalesSections.tsx`): dor do cliente, solução, como funciona em 3 passos, diferenciais verificáveis, planos oficiais com checkout PIX, perguntas frequentes, acesso (login/cadastro) e CTA final.
+- [x] O site institucional completo (landing original) passou a ter rota própria em `/site` (`src/routes/site.tsx`), com SEO, JSON-LD e canonical próprios.
+- [x] Visitantes não autenticados em `/` agora veem a página de vendas (`src/components/LoginPage.tsx`); usuários autenticados continuam no dashboard.
+- [x] `/vendas` e `/site` incluídas nas rotas públicas renderizadas no servidor (`src/routes/__root.tsx`), no sitemap (`src/routes/sitemap[.]xml.ts`) e na navegação pública (`LandingHeader.tsx`, `PublicShell.tsx`).
+- [x] Estilo `.cf-sales-hero` adicionado em `src/styles.css` mantendo a identidade visual existente.
+
 ## Etapa 73 — Auditoria de melhoria: tempo real e ajuda contextual
 - [x] Atualização em tempo real (Supabase Realtime): novo hook `src/hooks/useRealtimeRefresh.ts` assina `cf_charges` e `cf_charge_payments` filtrados pela empresa atual, com debounce e falha silenciosa. Aplicado no painel inicial (`src/routes/index.tsx`) e na lista de cobranças (`src/routes/cobrancas.tsx`) — pagamentos confirmados aparecem sem recarregar a página.
 - [x] Nova migration `20261030120000_etapa73_realtime_ajuda_contextual.sql`: publica `cf_charges` e `cf_charge_payments` na publicação `supabase_realtime` e define `REPLICA IDENTITY FULL` (a RLS existente continua isolando por empresa).

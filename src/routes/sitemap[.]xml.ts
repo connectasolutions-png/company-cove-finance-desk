@@ -22,6 +22,8 @@ function buildEntries(): SitemapEntry[] {
   const today = new Date().toISOString().slice(0, 10);
   const entries: SitemapEntry[] = [
     { path: "/", lastmod: today, changefreq: "weekly", priority: "1.0" },
+    { path: "/vendas", lastmod: today, changefreq: "weekly", priority: "0.9" },
+    { path: "/site", lastmod: today, changefreq: "weekly", priority: "0.9" },
     { path: "/solucoes", lastmod: today, changefreq: "weekly", priority: "0.9" },
     { path: "/blog", lastmod: today, changefreq: "weekly", priority: "0.8" },
     { path: "/privacidade", lastmod: today, changefreq: "monthly", priority: "0.4" },
