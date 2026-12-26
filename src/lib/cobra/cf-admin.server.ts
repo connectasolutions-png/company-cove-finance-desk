@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { requireGlobalAdmin } from "./admin-access.server";
+import { resolveAdminAccess } from "./admin-access.server";
+import {
+  BASIC_ADMIN_SECTIONS,
+  FULL_ACCESS_REQUIRED_MESSAGE,
+  canRunAdminAction,
+} from "@/lib/adminTiers";
 import { handleCorsPreflight, jsonResponse } from "./cors.server";
 import { ResponseError } from "./supabase.server";
 import { evolutionForm, safeEvolutionConfig } from "./evolution-control.server";
@@ -38,13 +43,28 @@ export async function handleRequest(req: Request) {
   const preflight = handleCorsPreflight(req);
   if (preflight) return preflight;
   try {
-    const { client, admin, userId } = await requireGlobalAdmin(req);
+    const access = await resolveAdminAccess(req);
+    const { client, admin, userId, tier } = access;
     const url = new URL(req.url);
     const action = url.searchParams.get("action") ?? "overview";
     if (action === "access" && req.method === "GET")
-      return jsonResponse(req, { data: { global_admin: true }, error: null });
+      return jsonResponse(req, {
+        data: {
+          global_admin: access.isGlobalAdmin,
+          admin_tier: tier,
+          white_label_active: access.whiteLabelActive,
+          allowed_sections: tier === "full" ? "all" : BASIC_ADMIN_SECTIONS,
+        },
+        error: null,
+      });
+    // Etapa 77 — contas sem White Label ativo ficam restritas à configuração básica da plataforma.
+    if (!canRunAdminAction(tier, action)) {
+      throw new ResponseError(FULL_ACCESS_REQUIRED_MESSAGE, 403);
+    }
     if (action === "overview" && req.method === "GET") {
-      const { data, error } = await client.rpc("cf_admin_overview");
+      // Etapa 77 — o nível de acesso já foi validado acima; o cliente de serviço garante leitura
+      // dos indicadores também para contas de acesso básico.
+      const { data, error } = await admin.rpc("cf_admin_overview");
       check(error);
       return jsonResponse(req, { data, error: null });
     }
@@ -122,7 +142,7 @@ export async function handleRequest(req: Request) {
     }
     if (action === "settings") {
       if (req.method === "GET") {
-        const { data, error } = await client
+        const { data, error } = await admin
           .from("cf_platform_settings")
           .select("support_email,platform_notice")
           .eq("id", "general")
@@ -135,7 +155,7 @@ export async function handleRequest(req: Request) {
       }
       if (req.method === "PUT") {
         const body = settingsSchema.parse(await req.json());
-        const { error } = await client
+        const { error } = await admin
           .from("cf_platform_settings")
           .upsert({ id: "general", ...body, updated_at: new Date().toISOString() });
         check(error);

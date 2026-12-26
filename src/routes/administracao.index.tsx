@@ -116,6 +116,8 @@ const WlLicensingPanel = lazy(() =>
   })),
 );
 import { ADMIN_GROUPS, findAdminSection } from "@/components/admin/adminSections";
+import { useGlobalAdminAccess } from "@/components/GlobalAdminAccess";
+import { ADMIN_TIER_LABEL, canAccessAdminSection, type AdminTier } from "@/lib/adminTiers";
 
 export const Route = createFileRoute("/administracao/")({
   validateSearch: (s: Record<string, unknown>): { section?: string; page?: number } => ({
@@ -137,7 +139,14 @@ export const Route = createFileRoute("/administracao/")({
 
 function AdminPage() {
   const { section = "overview", page = 1 } = Route.useSearch();
-  const current = findAdminSection(section)?.key ?? "overview";
+  const access = useGlobalAdminAccess();
+  const tier: AdminTier = access.data?.admin_tier ?? "basic";
+  const visibleGroups = ADMIN_GROUPS.map((g) => ({
+    ...g,
+    sections: g.sections.filter((s) => canAccessAdminSection(tier, s.key)),
+  })).filter((g) => g.sections.length > 0);
+  const requested = findAdminSection(section)?.key ?? "overview";
+  const current = canAccessAdminSection(tier, requested) ? requested : "overview";
   const currentDef = findAdminSection(current);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -150,6 +159,14 @@ function AdminPage() {
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
             Gestão global separada da administração de cada empresa: usuários, planos, assinaturas,
             parceiros, operação e publicação.
+          </p>
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            style={{
+              backgroundColor: tier === "full" ? "rgba(16,185,129,0.14)" : "rgba(245,158,11,0.14)",
+              color: tier === "full" ? "#047857" : "#b45309",
+            }}
+          >
+            {ADMIN_TIER_LABEL[tier]}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -174,7 +191,7 @@ function AdminPage() {
           className={`${menuOpen ? "block" : "hidden"} lg:block lg:sticky lg:top-4 lg:self-start`}
         >
           <nav className="cf-card p-2 space-y-3 max-h-[calc(100vh-2rem)] overflow-y-auto">
-            {ADMIN_GROUPS.map((group) => {
+            {visibleGroups.map((group) => {
               const GroupIcon = group.icon;
               return (
                 <div key={group.key}>
@@ -226,9 +243,32 @@ function AdminPage() {
               <span className="text-xs text-muted-foreground hidden sm:inline">· {currentDef.hint}</span>
             </div>
           ) : null}
-          <LazyBoundary label="Carregando seção administrativa...">
-            <AdminSectionContent current={current} page={page} />
-          </LazyBoundary>
+          {tier === "basic" ? (
+            <div className="cf-card p-4 text-xs" style={{ color: "var(--ink-2)" }}>
+              <strong className="block text-sm" style={{ color: "var(--ink)" }}>
+                Acesso básico à configuração da plataforma
+              </strong>
+              Sua conta não possui licença White Label ativa. Estão liberadas apenas as configurações
+              básicas da plataforma (visão geral, configurações gerais, integrações, suporte,
+              auditoria, acessos, saúde e diagnóstico). Usuários, planos, assinaturas, parceiros,
+              campanhas, White Label, backup e publicação ficam disponíveis somente para contas com
+              o plano White Label.
+            </div>
+          ) : null}
+          {!canAccessAdminSection(tier, requested) ? (
+            <section className="cf-card p-6 space-y-2">
+              <h2 className="text-lg font-bold">Seção disponível apenas no plano White Label</h2>
+              <p className="text-sm" style={{ color: "var(--ink-2)" }}>
+                A seção “{findAdminSection(requested)?.label ?? requested}” faz parte das
+                configurações avançadas da plataforma. Contrate ou ative a licença White Label para
+                liberar todas as configurações.
+              </p>
+            </section>
+          ) : (
+            <LazyBoundary label="Carregando seção administrativa...">
+              <AdminSectionContent current={current} page={page} />
+            </LazyBoundary>
+          )}
         </main>
       </div>
     </div>

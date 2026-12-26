@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useGlobalAdminAccess } from "@/components/GlobalAdminAccess";
 import { usePartnerAccess } from "@/components/PartnerAccess";
-import { navGroupsForProfile, findActiveGroupId, type NavGroup, type NavProfile } from "./navConfig";
+import { canAccessAdminSection, type AdminTier } from "@/lib/adminTiers";
+import {
+  ADMIN_NAV_GROUPS,
+  navGroupsForProfile,
+  findActiveGroupId,
+  type NavGroup,
+  type NavProfile,
+} from "./navConfig";
 
 const STORAGE_KEY = "cf_sidebar_open_groups";
 
@@ -22,7 +29,8 @@ function readStoredGroups(): string[] | null {
 /**
  * Etapa 46.5 — aplica as mesmas regras de autorização já existentes:
  * perfil do usuário (módulo) + recurso do plano/liberação (feature) + acesso de parceiro/administrador global.
- * Nenhuma permissão é ampliada pela reorganização visual.
+ * Etapa 77 — o nível administrativo (full = White Label ativo; basic = configuração da plataforma)
+ * filtra os itens da Administração. Nenhuma permissão é ampliada pela reorganização visual.
  */
 export function useSidebarNav() {
   const { can, canFeature } = useMemberAccess();
@@ -30,6 +38,7 @@ export function useSidebarNav() {
   const partnerAccess = usePartnerAccess();
   const isGlobalAdmin = Boolean(globalAccess.data?.global_admin);
   const isPartner = Boolean(partnerAccess.data);
+  const tier: AdminTier = globalAccess.data?.admin_tier ?? "none";
 
   const groups: NavGroup[] = useMemo(() => {
     const profile: NavProfile = isGlobalAdmin ? "admin" : isPartner ? "partner" : "client";
@@ -39,7 +48,9 @@ export function useSidebarNav() {
       if (group.partnerOnly && (!isPartner || !canFeature("pt_panel"))) continue;
       const items =
         group.adminOnly
-          ? group.items
+          ? group.items.filter((item) =>
+              item.adminSection ? canAccessAdminSection(tier, item.adminSection) : true,
+            )
           : group.partnerOnly
             ? group.items.filter((item) => {
                 if (item.feature && !canFeature(item.feature)) return false;
@@ -53,10 +64,20 @@ export function useSidebarNav() {
       if (items.length === 0) continue;
       result.push({ ...group, items });
     }
+    // Etapa 77 — contas com acesso básico (sem White Label) veem apenas a configuração básica da plataforma.
+    if (!isGlobalAdmin && !isPartner && tier === "basic") {
+      const basicGroups = ADMIN_NAV_GROUPS.map((g) => ({
+        ...g,
+        items: g.items.filter((item) =>
+          item.adminSection ? canAccessAdminSection("basic", item.adminSection) : false,
+        ),
+      })).filter((g) => g.items.length > 0);
+      result.push(...basicGroups);
+    }
     return result;
-  }, [can, canFeature, isGlobalAdmin, isPartner]);
+  }, [can, canFeature, isGlobalAdmin, isPartner, tier]);
 
-  return { groups, isGlobalAdmin, isPartner };
+  return { groups, isGlobalAdmin, isPartner, adminTier: tier };
 }
 
 /** Grupos expandidos: abre automaticamente o grupo da página atual e preserva a escolha do usuário. */

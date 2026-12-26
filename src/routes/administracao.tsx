@@ -11,15 +11,24 @@ function AdminGuard() {
     return (
       <section className="cf-card p-6">
         <h1 className="text-xl font-bold">Acesso restrito</h1>
-        <p>A Administração é exclusiva do administrador global da plataforma.</p>
+        <p>
+          A Administração é exclusiva de administradores da plataforma. Contas com licença White
+          Label ativa têm acesso completo; as demais contas têm acesso básico à configuração da
+          plataforma.
+        </p>
       </section>
     );
   if (access.isPending) return <p role="status">Verificando acesso administrativo...</p>;
-  if (!access.data?.global_admin)
+  const tier = access.data?.admin_tier ?? "none";
+  if (tier === "none")
     return (
-      <section className="cf-card p-6">
+      <section className="cf-card p-6 space-y-2">
         <h1 className="text-xl font-bold">Acesso restrito</h1>
-        <p>A Administração é exclusiva do administrador global da plataforma.</p>
+        <p>
+          A Administração é exclusiva de administradores da plataforma. Contas com licença White
+          Label ativa têm acesso completo; as demais contas têm acesso básico à configuração da
+          plataforma.
+        </p>
       </section>
     );
   return <Outlet />;
