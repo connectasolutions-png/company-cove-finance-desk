@@ -36,6 +36,10 @@ const DISALLOW = [
   "/convite-parceiro",
   "/solicitacoes-portal",
   "/atividades",
+  "/seguranca",
+  "/executivo",
+  "/financeiro",
+  "/planejamento",
   "/api/",
 ];
 
@@ -46,6 +50,8 @@ function renderRobots(origin: string): string {
     "# Áreas públicas indexáveis",
     "User-agent: *",
     "Allow: /",
+    "Allow: /vendas",
+    "Allow: /site",
     "Allow: /solucoes",
     "Allow: /blog",
     "Allow: /privacidade",

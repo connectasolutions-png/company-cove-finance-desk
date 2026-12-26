@@ -149,12 +149,10 @@ export async function resolveWorkspacePlanSlug(
 /** Monta a chave de limite: usuário autenticado quando disponível, senão IP do cliente. */
 export function rateLimitKey(req: Request, scope: string, userId?: string): string {
   if (userId) return `${scope}:user:${userId}`;
+  // Prioriza cabeçalhos de borda confiável; x-forwarded-for só como último recurso.
+  const edge = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? "";
   const forwarded = req.headers.get("x-forwarded-for") ?? "";
-  const ip =
-    forwarded.split(",")[0]?.trim() ||
-    req.headers.get("cf-connecting-ip") ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+  const ip = edge.trim() || forwarded.split(",")[0]?.trim() || "unknown";
   return `${scope}:ip:${ip}`;
 }
 

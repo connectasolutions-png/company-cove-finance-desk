@@ -113,7 +113,7 @@ export const FEATURES: LandingFeature[] = [
   {
     icon: CreditCard,
     title: "Pagamentos",
-    text: "Integração com Mercado Pago, geração de PIX e acompanhamento de pagamentos conforme os recursos habilitados.",
+    text: "Integração com Mercado Pago, Pagar.me e Stripe, geração de PIX e boleto, baixa automática e acompanhamento de pagamentos conforme os recursos habilitados.",
     note: "Disponível após configurar as credenciais da empresa.",
   },
   {
@@ -137,6 +137,11 @@ export const FEATURES: LandingFeature[] = [
     title: "API e Webhooks",
     text: "Integração com sistemas externos, documentação e gerenciamento de entregas.",
   },
+  {
+    icon: Smartphone,
+    title: "Aplicativo instalável (PWA)",
+    text: "Instale no celular ou computador, receba notificações push de cobranças e vencimentos e registre ações mesmo sem internet, com sincronização automática.",
+  },
 ];
 
 export interface LandingIntegration {
@@ -149,8 +154,8 @@ export interface LandingIntegration {
 export const INTEGRATIONS: LandingIntegration[] = [
   {
     icon: CreditCard,
-    title: "Mercado Pago",
-    text: "Geração de PIX e confirmação de pagamento pelo webhook do Mercado Pago.",
+    title: "Mercado Pago, Pagar.me e Stripe",
+    text: "Geração de PIX e boleto e confirmação de pagamento pelo webhook do provedor escolhido.",
     benefit: "Baixa automática da cobrança quando o pagamento é confirmado.",
   },
   {
@@ -162,7 +167,7 @@ export const INTEGRATIONS: LandingIntegration[] = [
   {
     icon: Plug,
     title: "API e Webhooks",
-    text: "API v1 com escopos e webhooks de saída para eventos do workspace.",
+    text: "API pública v1 e v2 com escopos, limites por plano e webhooks de saída para eventos do workspace.",
     benefit: "Conecte o Connect Finance aos seus sistemas e ERPs.",
   },
   {
@@ -203,6 +208,9 @@ export const SECURITY_ITEMS: Array<{ icon: LucideIcon; title: string; text: stri
   { icon: Activity, title: "Registro de eventos e auditoria", text: "Eventos operacionais e acessos registrados para consulta." },
   { icon: Plug, title: "Proteção de integrações", text: "Credenciais de integração armazenadas de forma cifrada." },
   { icon: ShieldCheck, title: "Controle administrativo", text: "Área administrativa restrita a perfis autorizados da plataforma." },
+  { icon: Smartphone, title: "Autenticação em dois fatores (2FA)", text: "Código TOTP adicional para administradores e donos de empresa." },
+  { icon: Activity, title: "Limite de requisições (rate limit)", text: "Contador persistente por IP e por plano na API e nos endpoints públicos." },
+  { icon: ShieldCheck, title: "Validação de arquivos enviados", text: "Uploads conferem o tipo real do arquivo e ficam restritos à pasta da própria empresa." },
 ];
 
 export const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
@@ -219,12 +227,12 @@ export const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
   {
     question: "Como contratar um plano?",
     answer:
-      "Escolha um plano na seção Planos. A compra abre com pagamento PIX pelo Mercado Pago e a conta da sua empresa é criada logo após a confirmação do pagamento.",
+      "Escolha um plano na seção Planos. A compra abre com pagamento PIX (Mercado Pago, Pagar.me ou Stripe, conforme a configuração da plataforma) e a conta da sua empresa é criada logo após a confirmação do pagamento.",
   },
   {
     question: "Quais formas de pagamento estão disponíveis?",
     answer:
-      "A contratação dos planos é feita por PIX via Mercado Pago. O Vitalício é pagamento único, sem mensalidade e sem renovação.",
+      "A contratação dos planos é feita por PIX (Mercado Pago, Pagar.me ou Stripe, conforme a configuração da plataforma). O Vitalício é pagamento único, sem mensalidade e sem renovação.",
   },
   {
     question: "Posso automatizar cobranças pelo WhatsApp?",

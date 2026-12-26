@@ -42,10 +42,11 @@ async function handle({ request }: { request: Request }) {
     // no início do funil (visitor_identified), sem liberar qualquer recompensa.
     try {
       const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      const code = String(body["code"] ?? "").trim();
-      const visitorToken = String(body["visitor_token"] ?? "").trim();
-      const stage = String(body["stage"] ?? "").trim();
-      const email = String(body["email"] ?? "").trim();
+      // Segurança — limita o tamanho dos campos recebidos de visitantes anônimos.
+      const code = String(body["code"] ?? "").trim().slice(0, 40);
+      const visitorToken = String(body["visitor_token"] ?? "").trim().slice(0, 80);
+      const stage = String(body["stage"] ?? "").trim().slice(0, 40);
+      const email = String(body["email"] ?? "").trim().slice(0, 160);
       if (!code) {
         return new Response(JSON.stringify({ data: { valid: false }, error: null }), {
           status: 200,

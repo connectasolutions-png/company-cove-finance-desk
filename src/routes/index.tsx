@@ -707,7 +707,9 @@ export const Route = createFileRoute("/")({
       title: "Sistema de cobrança PIX, gestão financeira e automação",
       description:
         "Do vencimento ao recebimento: organize clientes, cobranças PIX, régua automática no WhatsApp, financeiro, contratos, portal do cliente e inteligência financeira com IA no Connect Finance.",
-      path: "/",
+      // SEO — "/" é a página de vendas pública (visitante) e o painel (logado).
+      // O canonical aponta para /vendas para não competir com a página de vendas no Google.
+      path: "/vendas",
       keywords: [
         "sistema de cobrança",
         "cobrança PIX",

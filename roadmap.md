@@ -1,5 +1,18 @@
 # Connect Finance 2.0 — preparação inicial
 
+## Etapa 75 — Auditoria de segurança, SEO e alinhamento do site institucional
+- [x] **Segurança** — `src/lib/cobra/cors.server.ts`: CORS restritivo (apenas a própria origem e domínios configurados; localhost só fora de produção) e cabeçalhos `nosniff`/`Referrer-Policy` nas respostas JSON.
+- [x] **Segurança** — `src/server.ts`: cabeçalhos de segurança globais em todas as respostas (CSP `frame-ancestors`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `HSTS`).
+- [x] **Segurança** — `src/lib/cobra/cf-upload.server.ts`: validação da assinatura real do arquivo (PNG/JPEG/WEBP/PDF) antes de gravar no Storage, impedindo arquivos disfarçados.
+- [x] **Segurança** — `src/routes/api.public.cf-analytics.ts`: rate limit persistente por IP (120/min) além do limite por sessão e limite de tamanho do metadado.
+- [x] **Segurança** — `src/routes/api.public.cf-report-file.ts`: rate limit por IP (30/min), allowlist de MIME e download sempre como anexo.
+- [x] **Segurança** — `src/routes/api.public.cf-promo.ts`: limita o tamanho dos campos recebidos de visitantes anônimos.
+- [x] **Segurança** — `src/lib/cobra/portal-guard.server.ts` e `src/lib/cobra/rate-limit.server.ts`: IP prioriza cabeçalhos de borda confiáveis (`cf-connecting-ip`/`x-real-ip`), dificultando falsificação via `x-forwarded-for`.
+- [x] **SEO** — `src/routes/robots[.]txt.ts`: libera `/vendas` e `/site` e bloqueia `/seguranca`, `/executivo`, `/financeiro` e `/planejamento`.
+- [x] **SEO** — `src/lib/seo.ts`: `/seguranca` e `/executivo` adicionados às rotas privadas (noindex).
+- [x] **SEO** — `src/routes/index.tsx`: canonical de `/` aponta para `/vendas` (página de vendas pública), evitando conteúdo duplicado.
+- [x] **Site institucional alinhado ao sistema** — `landingData.ts`, `LandingPlans.tsx`, `LandingPage.tsx`, `LandingReferralSection.tsx`: textos atualizados para refletir os recursos reais — Mercado Pago, Pagar.me e Stripe; API v1 e v2; PWA com push e modo offline; 2FA; rate limit persistente; validação de uploads.
+
 ## Etapa 74 — Página de vendas antes do site institucional
 - [x] Nova página de vendas pública em `/vendas` (`src/routes/vendas.tsx` + `src/components/public/sales/SalesPage.tsx`, `SalesHero.tsx`, `SalesSections.tsx`): dor do cliente, solução, como funciona em 3 passos, diferenciais verificáveis, planos oficiais com checkout PIX, perguntas frequentes, acesso (login/cadastro) e CTA final.
 - [x] O site institucional completo (landing original) passou a ter rota própria em `/site` (`src/routes/site.tsx`), com SEO, JSON-LD e canonical próprios.

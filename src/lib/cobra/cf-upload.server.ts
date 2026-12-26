@@ -19,6 +19,50 @@ export const ALLOWED_FOLDERS = new Set([
 ]);
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
 
+/**
+ * Segurança — valida o tipo real do arquivo pelos bytes iniciais (assinatura mágica),
+ * impedindo que um executável/HTML seja enviado disfarçado de imagem ou PDF.
+ */
+export function detectMimeFromBytes(bytes: Uint8Array): string | null {
+  if (bytes.length < 5) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d
+  ) {
+    return "image/png";
+  }
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  // WEBP: "RIFF" .... "WEBP"
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  // PDF: "%PDF-"
+  if (
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  ) {
+    return "application/pdf";
+  }
+  return null;
+}
+
 /** Normaliza a pasta solicitada; qualquer valor fora da allowlist cai em `receipts`. */
 export function resolveUploadFolder(raw: unknown): string {
   const folder = String(raw ?? "receipts").toLowerCase();
@@ -71,12 +115,25 @@ export async function handleRequest(req: Request): Promise<Response> {
       return jsonResponse(req, { data: null, error: "O arquivo excede o limite de 5 MB." }, 400);
     }
 
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Segurança — confere a assinatura real do arquivo antes de gravar no Storage.
+    const detected = detectMimeFromBytes(bytes);
+    if (!detected || detected !== file.type) {
+      return jsonResponse(
+        req,
+        {
+          data: null,
+          error: "O conteúdo do arquivo não corresponde ao formato informado. Envie PNG, JPG, WEBP ou PDF válidos.",
+        },
+        400,
+      );
+    }
+
     const safeName = `${crypto.randomUUID()}.${ext}`;
     const objectPath = `${auth.workspaceId}/${folder}/${safeName}`;
-    const bytes = new Uint8Array(await file.arrayBuffer());
 
     const { error: uploadErr } = await admin.storage.from("cf-media").upload(objectPath, bytes, {
-      contentType: file.type,
+      contentType: detected,
       upsert: false,
     });
 

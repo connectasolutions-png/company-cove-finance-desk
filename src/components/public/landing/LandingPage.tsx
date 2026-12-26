@@ -111,8 +111,9 @@ export const LandingPage: React.FC = () => {
               </p>
               <ul className="mt-5 space-y-2 text-sm" style={{ color: "var(--ink-2)" }}>
                 <li>• Teste gratuito de 7 dias no plano Gratuito.</li>
-                <li>• Planos pagos por PIX via Mercado Pago, com ativação após confirmação.</li>
-                <li>• Recuperação de senha por e-mail.</li>
+                <li>• Planos pagos por PIX (Mercado Pago, Pagar.me ou Stripe, conforme configuração), com ativação após confirmação.</li>
+                <li>• Autenticação em dois fatores (2FA) e recuperação de senha por e-mail.</li>
+                <li>• Aplicativo instalável (PWA) com notificações push e modo offline.</li>
               </ul>
             </div>
             <div className="lg:col-span-6 min-w-0">

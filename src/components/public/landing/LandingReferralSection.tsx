@@ -35,7 +35,7 @@ export const LandingReferralSection: React.FC<LandingReferralSectionProps> = ({ 
     {
       icon: TrendingUp,
       title: "Você ganha desconto",
-      text: "Quando o pagamento é confirmado pelo Mercado Pago, sua recompensa é liberada automaticamente.",
+      text: "Quando o pagamento é confirmado pelo provedor (Mercado Pago, Pagar.me ou Stripe), sua recompensa é liberada automaticamente.",
     },
   ];
 

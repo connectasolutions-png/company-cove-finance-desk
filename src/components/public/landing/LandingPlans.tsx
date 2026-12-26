@@ -24,7 +24,7 @@ const TRANSPARENCY_ITEMS = [
   {
     icon: CalendarClock,
     title: "Básico, Pro e Business mensais",
-    text: "Cobrança mensal por PIX via Mercado Pago, com ativação após a confirmação oficial do pagamento.",
+    text: "Cobrança mensal por PIX (Mercado Pago, Pagar.me ou Stripe, conforme configuração), com ativação após a confirmação oficial do pagamento.",
   },
   {
     icon: CreditCard,

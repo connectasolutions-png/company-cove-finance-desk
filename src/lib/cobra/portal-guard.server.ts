@@ -25,10 +25,11 @@ export const PORTAL_RATE_RULES: Record<string, PortalRateRule> = {
 };
 
 export function clientIpFromRequest(req: Request): string {
+  // Prioriza cabeçalhos definidos pela borda confiável (não falsificáveis pelo cliente).
+  const edge = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? "";
   const fwd = req.headers.get("x-forwarded-for") ?? "";
   const first = fwd.split(",")[0]?.trim() ?? "";
-  const real = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? "";
-  return (first || real || "unknown").slice(0, 80);
+  return (edge.trim() || first || "unknown").slice(0, 80);
 }
 
 export async function checkPortalRateLimit(

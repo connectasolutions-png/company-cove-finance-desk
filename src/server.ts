@@ -9,6 +9,32 @@ type ServerEntry = {
 
 let serverEntry: ServerEntry | undefined;
 
+/**
+ * Cabeçalhos de segurança aplicados a todas as respostas (HTML, API e assets).
+ * Mantidos conservadores para não quebrar hidratação, fontes, Supabase ou imagens externas.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "Content-Security-Policy": "frame-ancestors 'self'",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+};
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(key)) headers.set(key, value);
+  }
+  const status = response.status;
+  if (status === 204 || status === 304) {
+    return new Response(null, { status, statusText: response.statusText, headers });
+  }
+  return new Response(response.body, { status, statusText: response.statusText, headers });
+}
+
 // Cache the loaded module, not the pending import: on Workers a promise shared across
 // requests never settles if the request that created it is cancelled.
 async function getServerEntry(): Promise<ServerEntry> {
@@ -52,13 +78,16 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return withSecurityHeaders(normalized);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return withSecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };
