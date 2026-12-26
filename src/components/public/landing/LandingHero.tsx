@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, CheckCircle2, Clock, PlayCircle, TrendingUp, Wallet } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, PlayCircle, Sparkles, TrendingUp, Wallet } from "lucide-react";
 import { MiniLineChart, DonutChart } from "@/components/DashboardCharts";
 import { formatCurrencyBRL } from "@/utils/validators";
 import { DEMO_CHARGES, DEMO_SERIES, DEMO_STATUS } from "./landingData";
@@ -28,8 +28,8 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignup, onDemo }) =>
           </h1>
           <p className="mt-6 text-lg leading-relaxed max-w-xl" style={{ color: "var(--ink-2)" }}>
             Gerencie clientes, cobranças, pagamentos e recebimentos em uma única plataforma.
-            Automatize processos, acompanhe resultados e tenha mais controle sobre a saúde financeira
-            do seu negócio.
+            Automatize processos, acompanhe resultados e conte com <strong>inteligência artificial</strong>{" "}
+            para orientar sua equipe e analisar sua operação.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button
@@ -50,6 +50,9 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignup, onDemo }) =>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="size-3.5" style={{ color: "var(--good)" }} /> Sem cartão para testar
             </span>
+            <a href="#ia" className="inline-flex items-center gap-1.5 hover:underline">
+              <Sparkles className="size-3.5" style={{ color: "var(--accent)" }} /> IA e agente de ajuda inclusos
+            </a>
             <button type="button" onClick={onDemo} className="inline-flex items-center gap-1.5 hover:underline">
               <PlayCircle className="size-3.5" /> Explorar demonstração
             </button>

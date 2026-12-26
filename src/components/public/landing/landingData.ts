@@ -128,9 +128,9 @@ export const FEATURES: LandingFeature[] = [
   },
   {
     icon: Sparkles,
-    title: "Inteligência financeira",
-    text: "Análises, padrões de recebimento, recomendações e identificação de variações incomuns.",
-    note: "Recursos de IA dependem de provedor configurado.",
+    title: "Inteligência artificial e agente de ajuda",
+    text: "Agente de ajuda com IA dentro do sistema, análises de inteligência financeira, padrões de recebimento, recomendações e identificação de variações incomuns.",
+    note: "O agente de ajuda funciona em todos os planos; a IA generativa depende de provedor configurado.",
   },
   {
     icon: Plug,
@@ -173,7 +173,7 @@ export const INTEGRATIONS: LandingIntegration[] = [
   {
     icon: Sparkles,
     title: "Inteligência artificial",
-    text: "Agente e análises de inteligência financeira com provedor configurado pela empresa.",
+    text: "Agente de ajuda com IA dentro do sistema e análises de inteligência financeira, com provedor configurado pela empresa (OpenAI, Gemini ou Anthropic).",
     benefit: "Respostas e recomendações sobre a sua operação, quando habilitada.",
   },
 ];
@@ -233,6 +233,11 @@ export const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
     question: "Quais formas de pagamento estão disponíveis?",
     answer:
       "A contratação dos planos é feita por PIX (Mercado Pago, Pagar.me ou Stripe, conforme a configuração da plataforma). O Vitalício é pagamento único, sem mensalidade e sem renovação.",
+  },
+  {
+    question: "O Connect Finance tem inteligência artificial?",
+    answer:
+      "Sim. O sistema tem duas camadas de IA: o Agente de ajuda, um chat dentro do sistema que responde dúvidas de uso com passo a passo e link para a tela certa (disponível em todos os planos pela base de conhecimento oficial), e a Inteligência financeira, que analisa MRR, inadimplência, ticket médio, tendências e padrões de recebimento. A IA generativa é opcional: a partir do plano Pro, a empresa pode conectar OpenAI, Gemini ou Anthropic com a própria chave, dentro dos limites mensais do plano e com consentimento registrado.",
   },
   {
     question: "Posso automatizar cobranças pelo WhatsApp?",

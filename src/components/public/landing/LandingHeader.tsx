@@ -16,6 +16,7 @@ interface LandingHeaderProps {
 const SECTION_LINKS = [
   { href: "#visao-geral", label: "Visão geral" },
   { href: "#funcionalidades", label: "Funcionalidades" },
+  { href: "#ia", label: "IA no sistema" },
   { href: "#planos", label: "Planos" },
   { href: "#parceiros", label: "Para parceiros" },
   { href: "#contato", label: "Contato" },

@@ -51,6 +51,13 @@ export const HelpAgentWidget: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Permite abrir o agente de ajuda a partir de qualquer botão do sistema.
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener("cf:open-help-agent", onOpen);
+    return () => window.removeEventListener("cf:open-help-agent", onOpen);
+  }, []);
+
   async function ask(text: string) {
     const q = text.trim();
     if (q.length < 3 || asking) return;

@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Sparkles,
   TrendingUp,
   UserPlus,
   Wallet,
@@ -336,6 +337,18 @@ const DashboardPage: React.FC = () => {
             >
               <Wallet className="w-3.5 h-3.5" />
               Consultar pagamentos
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("cf:open-help-agent"));
+                }
+              }}
+              className="cf-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
+              Ajuda com IA
             </button>
             <button
               type="button"

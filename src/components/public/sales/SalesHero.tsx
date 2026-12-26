@@ -29,6 +29,7 @@ const HERO_POINTS = [
   "Cobrança PIX com baixa automática",
   "Régua de cobrança no WhatsApp",
   "Portal do cliente por link próprio",
+  "Agente de ajuda com IA dentro do sistema",
 ];
 
 const HERO_STATS = [
@@ -66,8 +67,9 @@ export const SalesHero: React.FC<SalesHeroProps> = ({
           </h1>
           <p className="mt-6 text-lg leading-relaxed max-w-2xl" style={{ color: "var(--ink-2)" }}>
             O {brandName} reúne clientes, cobranças PIX, régua de cobrança no WhatsApp, contratos
-            recorrentes, portal do cliente e relatórios em um único sistema. Você cobra mais rápido,
-            recebe antes e enxerga o caixa inteiro em uma tela.
+            recorrentes, portal do cliente, relatórios e <strong>inteligência artificial</strong> em
+            um único sistema. Você cobra mais rápido, recebe antes e enxerga o caixa inteiro em uma
+            tela.
           </p>
 
           <ul className="mt-6 grid sm:grid-cols-2 gap-2.5">

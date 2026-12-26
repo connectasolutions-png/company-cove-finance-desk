@@ -7,6 +7,7 @@ import { PublicPlanPurchaseModal, type PendingPurchase } from "@/components/Publ
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
 import { LandingBenefits, LandingFeatures } from "./LandingBenefits";
+import { LandingAi } from "./LandingAi";
 import { LandingPortal } from "./LandingPortal";
 import { LandingIntegrations } from "./LandingIntegrations";
 import { LandingPartners } from "./LandingPartners";
@@ -87,6 +88,7 @@ export const LandingPage: React.FC = () => {
         <PromoBanner banners={promo.banners} planPromos={promo.plan_promos} placement="home" />
         <LandingBenefits />
         <LandingFeatures />
+        <LandingAi onSignup={() => scrollToAccess("signup")} />
         <LandingPortal />
         <LandingIntegrations />
         <LandingPartners />

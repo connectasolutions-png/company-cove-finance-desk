@@ -12,6 +12,7 @@ import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
 import { LandingPlans } from "@/components/public/landing/LandingPlans";
 import { LandingFaq } from "@/components/public/landing/LandingFaq";
+import { LandingAi } from "@/components/public/landing/LandingAi";
 import { LandingAuthCard, type AuthMode } from "@/components/public/landing/LandingAuthCard";
 import { PromoBanner } from "@/components/public/landing/PromoBanner";
 import { SUPPORT_EMAIL } from "@/components/public/landing/landingData";
@@ -22,6 +23,7 @@ const NAV_LINKS = [
   { href: "#problema", label: "O problema" },
   { href: "#solucao", label: "A solução" },
   { href: "#como-funciona", label: "Como funciona" },
+  { href: "#ia", label: "IA no sistema" },
   { href: "#planos", label: "Planos" },
   { href: "#perguntas", label: "Dúvidas" },
 ];
@@ -210,6 +212,7 @@ export const SalesPage: React.FC = () => {
         <SalesProblem />
         <SalesSolution />
         <SalesSteps />
+        <LandingAi onSignup={() => scrollToAccess("signup")} />
         <SalesDifferentials />
 
         <div id="planos-venda">
