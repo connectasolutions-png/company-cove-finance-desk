@@ -40,9 +40,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "primeiros_passos",
     title: "Primeiros passos",
-    keywords: ["comecar", "comecar a usar", "primeiro acesso", "configurar", "configuracao inicial", "onboarding", "como usar", "tutorial", "guia"],
+    keywords: ["comecar", "comecar a usar", "primeiro acesso", "configurar", "configuracao inicial", "onboarding", "como usar", "tutorial", "guia", "demonstracao", "demo", "explorar", "menu lateral", "atalho", "navegacao", "celular", "mobile", "barra inferior"],
     answer:
-      "Para começar, siga a ordem: 1) cadastre seus clientes; 2) conecte o WhatsApp (Evolution API) e o meio de pagamento PIX; 3) crie a primeira cobrança; 4) ative a régua de cobrança automática. O assistente de configuração no painel inicial mostra o progresso de cada etapa.",
+      "Para começar, siga a ordem: 1) cadastre seus clientes; 2) conecte o WhatsApp (Evolution API) e o meio de pagamento PIX; 3) crie a primeira cobrança; 4) ative a régua de cobrança automática. O assistente de configuração no painel inicial mostra o progresso de cada etapa. Para testar antes, use 'Explorar Demonstração Interativa' na tela de login. No desktop, a tecla [ recolhe ou expande o menu lateral; no celular (telas menores que 768px), a barra inferior dá acesso rápido a Início, Cobranças, Caixa, CRM e ao menu 'Mais' (Agenda, WhatsApp IA e Integrações).",
     steps: [
       "Abra o painel inicial e siga o checklist de configuração.",
       "Cadastre clientes em Clientes (nome, telefone com DDD e e-mail).",
@@ -54,18 +54,20 @@ export const HELP_TOPICS: HelpTopic[] = [
       { label: "Painel inicial", to: "/" },
       { label: "Clientes", to: "/clientes" },
       { label: "Integrações", to: "/integracoes" },
+      { label: "Guia do usuário", to: "/guia.html" },
     ],
   },
   {
     id: "cobrancas",
     title: "Criar e acompanhar cobranças",
-    keywords: ["cobranca", "cobrancas", "boleto", "pix", "criar cobranca", "emitir", "vencimento", "link de pagamento", "qr code"],
+    keywords: ["cobranca", "cobrancas", "boleto", "pix", "criar cobranca", "emitir", "vencimento", "link de pagamento", "qr code", "parcelar", "parcelada", "copia e cola", "cpf do pagador", "baixa automatica", "recibo"],
     answer:
-      "Em Cobranças você cria cobranças PIX (ou boleto/cartão conforme o provedor conectado), acompanha o status (pendente, paga, vencida, cancelada) e reenvia o link por WhatsApp. Cada cobrança gera um QR Code e um código copia e cola.",
+      "Em Cobranças & PIX você cria cobranças avulsas ou parceladas (até 24x), acompanha o status (pendente, paga, vencida, cancelada) e reenvia o link por WhatsApp. Para emitir o PIX oficial, o modal exige Nome + Sobrenome, CPF válido (com dígito verificador) e e-mail do pagador. A tela exibe o QR Code oficial (com geração local EMV como fallback), o botão de copiar o Copia e Cola, contagem regressiva e verificação automática a cada 5 segundos. O disparo no WhatsApp envia a imagem do QR Code seguida da chave Copia e Cola. Quando o cliente paga, o Webhook marca a cobrança como Pago, lança a entrada no Financeiro e dispara o recibo no WhatsApp.",
     steps: [
       "Abra Cobranças e clique em Nova Cobrança.",
-      "Escolha o cliente, o valor e a data de vencimento.",
-      "Salve: o QR Code PIX e o link do portal do cliente são gerados na hora.",
+      "Escolha o cliente, o valor, a data de vencimento e, se quiser, o parcelamento (até 24x).",
+      "Confira Nome + Sobrenome, CPF válido e e-mail do pagador.",
+      "Salve: o QR Code PIX, o Copia e Cola e o link do portal do cliente são gerados na hora.",
       "Use as ações da cobrança para enviar por WhatsApp, copiar o PIX ou cancelar.",
     ],
     links: [
@@ -87,12 +89,14 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "whatsapp",
     title: "Conectar o WhatsApp",
-    keywords: ["whatsapp", "evolution", "conectar whatsapp", "qr code whatsapp", "instancia", "desconectou", "numero"],
+    keywords: ["whatsapp", "evolution", "conectar whatsapp", "qr code whatsapp", "instancia", "desconectou", "numero", "global api key", "listar instancias", "modo leitura"],
     answer:
-      "A conexão do WhatsApp é feita pela Evolution API em Integrações → Evolution. Gere o QR Code, leia no WhatsApp do celular (Aparelhos conectados) e aguarde o status ficar conectado. Se cair, basta gerar um novo QR Code na mesma tela.",
+      "A conexão do WhatsApp é feita pela Evolution API em Integrações → Evolution. Informe a URL HTTPS do seu servidor Evolution (v1 ou v2) e a Global API Key, clique em Listar Instâncias e selecione a instância já conectada — o Connect Finance nunca cria nem apaga instâncias remotas. Para conectar, gere o QR Code, leia no WhatsApp do celular (Aparelhos conectados) e aguarde o status ficar conectado. Se cair, basta gerar um novo QR Code na mesma tela.",
     steps: [
       "Abra Integrações → Evolution API.",
-      "Clique em Conectar e leia o QR Code no celular.",
+      "Informe a URL HTTPS do servidor Evolution e a Global API Key.",
+      "Clique em Listar Instâncias e selecione a instância conectada.",
+      "Se precisar conectar, clique em Conectar e leia o QR Code no celular.",
       "Confirme o status Conectado antes de disparar mensagens.",
     ],
     links: [
@@ -103,12 +107,13 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "automacao",
     title: "Automação e régua de cobrança",
-    keywords: ["automacao", "regua", "disparo", "envio automatico", "anti-ban", "antiban", "spintax", "campanha", "lembrete"],
+    keywords: ["automacao", "regua", "disparo", "envio automatico", "anti-ban", "antiban", "spintax", "campanha", "lembrete", "simulador", "fluxo ia", "5 nos", "webhook entrada", "messages.upsert", "cadencia"],
     answer:
-      "Em Automação você configura a régua de cobrança (mensagens automáticas antes e depois do vencimento), disparos individuais e em massa, proteção anti-ban e templates. Em Mensagens ficam os agendamentos e o histórico de envios.",
+      "Em Automação (aba WhatsApp & IA) você configura a régua de cobrança (mensagens automáticas antes e depois do vencimento), disparos individuais, campanhas cadenciadas em massa com validação prévia de telefones, proteção anti-ban e templates. O Fluxo IA tem 5 nós: 1) Webhook Entrada (recebe messages.upsert da Evolution API); 2) Contexto Real (carrega cobranças abertas e Base de Conhecimento); 3) Agente OpenAI (gera resposta natural com 2ª via PIX ou qualificação); 4) Captura CRM (identifica interesse e cria lead no funil); 5) Resposta WhatsApp (envia cadenciada respeitando o Anti-Ban). Use o Simulador ao Vivo em WhatsApp & IA → Fluxo IA (5 Nós) para testar antes de ativar o webhook em produção. Em Mensagens ficam os agendamentos e o histórico de envios.",
     steps: [
-      "Abra Automação e escolha a aba de disparo ou régua.",
+      "Abra Automação e escolha a aba de disparo, régua ou Fluxo IA (5 Nós).",
       "Revise as regras anti-ban e a cadência antes de ativar.",
+      "Teste as respostas no Simulador ao Vivo antes de ativar o webhook.",
       "Ative a régua e acompanhe os envios em Mensagens.",
     ],
     links: [
@@ -120,13 +125,14 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "ia",
     title: "Inteligência artificial do sistema",
-    keywords: ["ia", "inteligencia artificial", "assistente", "openai", "gemini", "anthropic", "gpt", "chave de ia", "provedor de ia"],
+    keywords: ["ia", "inteligencia artificial", "assistente", "openai", "gemini", "anthropic", "gpt", "chave de ia", "provedor de ia", "agente de ajuda", "ajuda com ia", "chat de ajuda"],
     answer:
-      "O Connect Finance tem um assistente financeiro com IA em Inteligência: você pergunta em linguagem natural (ex.: 'Quanto recebi neste mês?') e ele responde com dados reais da sua empresa. A IA generativa é opcional: para ativá-la, configure o provedor (OpenAI, Gemini ou Anthropic) em Inteligência → Provedor de IA, registre o consentimento e informe a chave. Sem provedor, as respostas continuam funcionando por regras determinísticas.",
+      "O Connect Finance tem duas camadas de IA: (1) o assistente financeiro em Inteligência, que responde em linguagem natural com dados reais da sua empresa (ex.: 'Quanto recebi neste mês?'); e (2) o Agente de ajuda com IA, botão flutuante 'Ajuda com IA' no canto inferior direito de todas as telas, que orienta sobre o uso do sistema usando a base de ajuda e o Guia de Uso oficial. A IA generativa é opcional: para ativá-la, configure o provedor (OpenAI, Gemini ou Anthropic) em Inteligência → Provedor de IA, registre o consentimento e informe a chave. Sem provedor, as respostas continuam funcionando por regras determinísticas.",
     steps: [
       "Abra Inteligência → Provedor de IA.",
       "Escolha o provedor, informe a chave e registre o consentimento.",
       "Clique em Testar conexão e ative o assistente generativo.",
+      "Para dúvidas de uso, clique no botão flutuante 'Ajuda com IA' no canto inferior direito.",
     ],
     links: [
       { label: "Inteligência", to: "/inteligencia" },
@@ -136,12 +142,13 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "planos",
     title: "Planos, limites e assinatura",
-    keywords: ["plano", "planos", "assinatura", "limite", "upgrade", "downgrade", "mensalidade", "preco", "valor", "vitalicio", "white label"],
+    keywords: ["plano", "planos", "assinatura", "limite", "upgrade", "downgrade", "mensalidade", "preco", "valor", "vitalicio", "white label", "acesso basico", "acesso completo", "administracao"],
     answer:
-      "Os planos oficiais são Gratuito (7 dias), Básico, Pro, Business e Vitalício. Cada plano define limites de clientes, cobranças, mensagens, usuários, instâncias de WhatsApp e consumo de IA por mês. A IA está incluída a partir do Pro; API pública, webhooks e White Label (mediante liberação) a partir do Business; o Vitalício inclui tudo sem mensalidade. Veja e troque o plano em Minha assinatura.",
+      "Os planos oficiais são Gratuito (7 dias), Básico, Pro, Business e Vitalício. Cada plano define limites de clientes, cobranças, mensagens, usuários, instâncias de WhatsApp e consumo de IA por mês. A IA está incluída a partir do Pro; API pública, webhooks e White Label (mediante liberação) a partir do Business; o Vitalício inclui tudo sem mensalidade. Na Administração, contas com White Label ativo têm acesso completo (usuários, planos, assinaturas, parceiros, campanhas, licenças, backup, publicação e SEO); as demais têm acesso básico à configuração da plataforma (visão geral, configurações gerais, integrações, suporte, auditoria, acessos, saúde e diagnóstico). Veja e troque o plano em Minha assinatura.",
     links: [
       { label: "Minha assinatura", to: "/assinatura" },
       { label: "Central comercial", to: "/comercial" },
+      { label: "Administração", to: "/administracao?section=overview" },
     ],
   },
   {
@@ -270,6 +277,61 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
 ];
 
+/**
+ * Etapa 80 — Guia de uso oficial (espelha public/guia.html) usado como contexto
+ * obrigatório da IA para que as respostas fiquem alinhadas ao sistema real.
+ */
+export const GUIDE_SECTIONS: Array<{ id: string; title: string; content: string }> = [
+  {
+    id: "primeiros-passos",
+    title: "Primeiros Passos & Navegação",
+    content:
+      "Você pode criar uma conta real para sua empresa ou usar 'Explorar Demonstração Interativa' na tela de login para testar o fluxo com dados de exemplo. No desktop, a tecla [ ou o botão do topo da barra lateral recolhe/expande o menu. Em telas menores que 768px, a barra inferior dá acesso rápido a Início, Cobranças, Caixa, CRM e ao menu 'Mais' (Agenda, WhatsApp IA e Integrações). O assistente de configuração no painel inicial mostra o progresso de cada etapa.",
+  },
+  {
+    id: "integracoes",
+    title: "Conexões Reais (Mercado Pago, Evolution API e OpenAI)",
+    content:
+      "Todas as chaves são inseridas no painel e armazenadas criptografadas (AES-256-GCM) no servidor. Mercado Pago: em Integrações informe Public Key e Access Token (produção ou sandbox), clique em Testar Conexão e copie a URL do Webhook para o painel do Mercado Pago (baixa automática). Evolution API: informe a URL HTTPS do servidor Evolution (v1 ou v2) e a Global API Key, clique em Listar Instâncias e selecione a instância conectada — o Connect Finance nunca cria nem apaga instâncias remotas. O logotipo salvo em Integrações → Empresa vai para o Storage seguro (bucket cf-media).",
+  },
+  {
+    id: "cobrancas-pix",
+    title: "Cobranças & Envio Automático de PIX no WhatsApp",
+    content:
+      "Em Cobranças & PIX você cria cobranças avulsas ou parceladas (até 24x) e emite o PIX oficial com 1 clique. O modal exige Nome + Sobrenome, CPF válido (dígito verificador) e e-mail do pagador. Exibe QR Code oficial (com geração local EMV como fallback), botão de cópia do Copia e Cola, contagem regressiva e verificação automática a cada 5 segundos. O disparo no WhatsApp envia a imagem do QR Code seguida da chave Copia e Cola. Quando o cliente paga, o Webhook marca a cobrança como Pago, lança a entrada no Financeiro e dispara o recibo no WhatsApp.",
+  },
+  {
+    id: "clientes-financeiro",
+    title: "Clientes & Financeiro (Entradas e Saídas)",
+    content:
+      "Clientes: cadastro com validação de CPF e higienização automática de DDD brasileiro (+55), com anexos de contratos ou comprovantes. Financeiro: entradas confirmadas, despesas por categoria, saldo líquido, DRE simplificado e exportação CSV com um clique. Despesas concentra contas a pagar, fornecedores e centros de custo; Planejamento traz orçamentos, metas e cenários.",
+  },
+  {
+    id: "crm-agenda",
+    title: "CRM Kanban & Agenda Conectada",
+    content:
+      "O CRM organiza oportunidades em 6 etapas: Novo, Em Contato, Proposta, Negociação, Ganho e Perdido. Clique em Converter no card do lead para criar o cadastro em Clientes e marcar o negócio como ganho. O ícone de calendário abre a Agenda já vinculada ao contato e permite enviar lembrete via WhatsApp.",
+  },
+  {
+    id: "automacao-ia",
+    title: "Automação WhatsApp, Anti-Ban e Fluxo IA (5 Nós)",
+    content:
+      "Na aba WhatsApp & IA você controla disparos individuais, campanhas cadenciadas em massa com validação prévia de telefones e o agente OpenAI. O Fluxo IA tem 5 nós: 1) Webhook Entrada (recebe messages.upsert da Evolution API); 2) Contexto Real (carrega cobranças abertas e Base de Conhecimento); 3) Agente OpenAI (gera resposta natural com 2ª via PIX ou qualificação); 4) Captura CRM (identifica interesse e cria lead no funil); 5) Resposta WhatsApp (envia cadenciada respeitando o Anti-Ban). Use o Simulador ao Vivo em WhatsApp & IA → Fluxo IA (5 Nós) para testar antes de ativar o webhook em produção.",
+  },
+  {
+    id: "seguranca",
+    title: "Segurança & Isolamento Multi-Tenant",
+    content:
+      "Zero segredos no navegador: tokens do Mercado Pago, Evolution API e OpenAI nunca retornam em texto puro para o frontend. RLS estrito: cada empresa enxerga apenas os dados do seu próprio workspace no PostgreSQL. Proteção SSRF e HMAC: URLs da Evolution API passam por validação de segurança e webhooks do Mercado Pago suportam assinatura criptográfica. Em Segurança e privacidade ficam verificação em duas etapas, sessões e pedidos LGPD; em Auditoria ficam os registros de ações.",
+  },
+  {
+    id: "planos-acesso",
+    title: "Planos, Limites e Níveis de Acesso",
+    content:
+      "Planos oficiais: Gratuito (7 dias), Básico, Pro, Business e Vitalício. Cada plano define limites de clientes, cobranças, mensagens, usuários, instâncias de WhatsApp e consumo de IA por mês. A IA está incluída a partir do Pro; API pública, webhooks e White Label (mediante liberação) a partir do Business; o Vitalício inclui tudo sem mensalidade. Na Administração, contas com White Label ativo têm acesso completo (usuários, planos, assinaturas, parceiros, campanhas, licenças, backup, publicação, SEO); as demais têm acesso básico à configuração da plataforma (visão geral, configurações gerais, integrações, suporte, auditoria, acessos, saúde e diagnóstico).",
+  },
+];
+
 const DEFAULT_SUGGESTIONS = [
   "Como criar minha primeira cobrança PIX?",
   "Como conectar o WhatsApp?",
@@ -307,7 +369,7 @@ function buildKnowledgeAnswer(question: string): HelpAgentAnswer {
   if (matches.length === 0) {
     return {
       answer:
-        "Não encontrei um assunto específico na base de ajuda. Posso orientar sobre cobranças PIX, clientes, WhatsApp, automação, inteligência artificial, planos, portal do cliente, financeiro, conciliação, contratos, CRM, relatórios, integrações, equipe, segurança e White Label. Reformule a pergunta ou escolha uma sugestão abaixo.",
+        "Não encontrei um assunto específico na base de ajuda. Posso orientar sobre cobranças PIX, clientes, WhatsApp, automação, inteligência artificial, planos, portal do cliente, financeiro, conciliação, contratos, CRM, relatórios, integrações, equipe, segurança e White Label. Reformule a pergunta, escolha uma sugestão abaixo ou abra o Guia de Uso completo do sistema.",
       steps: [],
       links: [{ label: "Guia do usuário", to: "/guia.html" }],
       topic: "geral",
@@ -339,7 +401,7 @@ function buildKnowledgeAnswer(question: string): HelpAgentAnswer {
 }
 
 const HELP_SYSTEM_PROMPT =
-  "Você é o agente de ajuda do Connect Finance, um sistema brasileiro de gestão financeira, cobranças PIX, automação de cobrança no WhatsApp, CRM, contratos, portal do cliente e inteligência artificial. Responda em português do Brasil, de forma objetiva e cordial, em no máximo 6 frases, explicando o passo a passo dentro do sistema. Use SOMENTE as informações fornecidas no contexto da base de ajuda; se não souber, diga que não encontrou e indique o botão de ajuda (?) ou Ajuda e suporte. Nunca invente telas, botões ou valores de planos. Nunca prometa executar ações: você apenas orienta.";
+  "Você é o agente de ajuda oficial do Connect Finance, um sistema brasileiro de gestão financeira, cobranças PIX, automação de cobrança no WhatsApp (Evolution API), CRM, contratos, portal do cliente e inteligência artificial. Responda em português do Brasil, de forma objetiva e cordial, em no máximo 6 frases, explicando o passo a passo dentro do sistema e citando os nomes exatos dos menus e botões. Use SOMENTE as informações fornecidas no contexto (base de ajuda + Guia de Uso oficial do sistema); se não souber, diga que não encontrou e indique o botão de ajuda (?) no topo da tela, o Guia do usuário (/guia.html) ou Ajuda e suporte. Nunca invente telas, botões, integrações ou valores de planos. Nunca prometa executar ações: você apenas orienta. Quando a pergunta envolver configuração, integração, PIX, WhatsApp, automação, CRM, financeiro, segurança, planos ou acesso administrativo, priorize o conteúdo do Guia de Uso oficial.";
 
 export async function handleHelpAgent(ctx: AdvCtx): Promise<Response> {
   const { req, admin, auth, body } = ctx;
@@ -370,16 +432,18 @@ export async function handleHelpAgent(ctx: AdvCtx): Promise<Response> {
       config.consent_granted &&
       config.generative_assistant_enabled;
     if (generativeActive) {
-      const contextText = matchTopics(question)
+      const topicContext = matchTopics(question)
         .map((t) => `[${t.title}] ${t.answer}${t.steps?.length ? ` Passos: ${t.steps.join(" ")}` : ""}`)
         .join("\n");
+      const guideContext = GUIDE_SECTIONS.map((g) => `[Guia · ${g.title}] ${g.content}`).join("\n");
+      const contextText = [topicContext, guideContext].filter(Boolean).join("\n");
       const result = await runCentralAiCall(admin, {
         workspaceId: auth.workspaceId,
         userId: auth.userId,
         feature: "help_agent",
         featureKey: "int_ai",
         systemPrompt: HELP_SYSTEM_PROMPT,
-        userContent: `Contexto da base de ajuda:\n${contextText || "Nenhum tópico específico encontrado."}\n\nDúvida do usuário: ${question}`,
+        userContent: `Contexto da base de ajuda:\n${topicContext || "Nenhum tópico específico encontrado."}\n\nGuia de Uso oficial do Connect Finance:\n${guideContext}\n\nDúvida do usuário: ${question}`,
         history,
         temperature: 0.2,
         maxTokens: 450,

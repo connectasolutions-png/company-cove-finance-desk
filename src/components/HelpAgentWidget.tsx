@@ -82,8 +82,8 @@ export const HelpAgentWidget: React.FC = () => {
           role: "assistant",
           content:
             err instanceof Error
-              ? `Não consegui consultar o agente agora (${err.message}). Abra o guia do usuário pelo botão de ajuda (?) no topo da tela.`
-              : "Não consegui consultar o agente agora. Abra o guia do usuário pelo botão de ajuda (?) no topo da tela.",
+              ? `Não consegui consultar o agente agora (${err.message}). Abra o Guia de Uso pelo botão "Guia" aqui no topo do chat ou pelo botão de ajuda (?) no topo da tela.`
+              : "Não consegui consultar o agente agora. Abra o Guia de Uso pelo botão \"Guia\" aqui no topo do chat ou pelo botão de ajuda (?) no topo da tela.",
           links: [{ label: "Guia do usuário", to: "/guia.html" }],
           source: "knowledge_base",
         },
@@ -126,15 +126,29 @@ export const HelpAgentWidget: React.FC = () => {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Fechar agente de ajuda"
-              className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ color: "var(--ink-2)" }}
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <a
+                href="/guia.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir o Guia de Uso completo"
+                aria-label="Abrir o Guia de Uso completo"
+                className="h-8 px-2 rounded-full inline-flex items-center gap-1 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ color: "var(--accent)" }}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Guia</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Fechar agente de ajuda"
+                className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ color: "var(--ink-2)" }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
@@ -143,6 +157,7 @@ export const HelpAgentWidget: React.FC = () => {
                 <p className="text-xs" style={{ color: "var(--ink-2)" }}>
                   Olá! Sou o agente de ajuda do Connect Finance. Pergunte como usar qualquer recurso do
                   sistema — cobranças PIX, WhatsApp, automação, IA, planos, portal do cliente e mais.
+                  Minhas respostas seguem o Guia de Uso oficial do sistema.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_QUESTIONS.map((s) => (
@@ -157,6 +172,16 @@ export const HelpAgentWidget: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                <a
+                  href="/guia.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                  style={{ color: "var(--accent)" }}
+                >
+                  Abrir o Guia de Uso completo
+                  <ExternalLink className="w-3 h-3" />
+                </a>
               </div>
             ) : null}
 
