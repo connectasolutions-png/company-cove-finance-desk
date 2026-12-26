@@ -89,7 +89,7 @@ async function loadPartnerEvolutionForWorkspace(
     .select("mode, base_url, api_key_ciphertext, active")
     .eq("partner_id", partnerId)
     .maybeSingle();
-  if (!cfg || cfg.active === false || cfg.mode !== "own") return null;
+  if (cfg && cfg.active === false) return null;
   const { data: inst } = await admin
     .from("cf_evolution_instances")
     .select("instance_name, suspended, status")
@@ -97,19 +97,32 @@ async function loadPartnerEvolutionForWorkspace(
     .eq("partner_id", partnerId)
     .maybeSingle();
   if (!inst || inst.suspended === true) return null;
+  const mode = cfg?.mode === "own" ? "own" : "platform";
+  let baseUrl = "";
   let apiKey = "";
-  try {
-    apiKey = await openIntegration(String(cfg.api_key_ciphertext ?? ""));
-  } catch {
-    return null;
+  if (mode === "own") {
+    if (!cfg?.base_url) return null;
+    try {
+      apiKey = await openIntegration(String(cfg.api_key_ciphertext ?? ""));
+    } catch {
+      return null;
+    }
+    baseUrl = String(cfg.base_url);
+  } else {
+    // Modo plataforma (padrão): infraestrutura central da plataforma + instância lógica da empresa.
+    const { loadCentralEvolutionCredentials } = await import("./advanced/partner-evolution.server");
+    const central = await loadCentralEvolutionCredentials(admin);
+    if (!central) return null;
+    baseUrl = central.baseUrl;
+    apiKey = central.apiKey;
   }
-  if (!apiKey || !cfg.base_url) return null;
+  if (!apiKey || !baseUrl) return null;
   return {
-    baseUrl: evolutionApiBaseUrl(String(cfg.base_url)),
+    baseUrl: evolutionApiBaseUrl(baseUrl),
     apiKey,
     selectedInstance: String(inst.instance_name ?? ""),
     settings: clampAntiBanSettings({}),
-    rawRow: { ...cfg, ...inst, partner_id: partnerId },
+    rawRow: { ...(cfg ?? {}), ...inst, partner_id: partnerId },
   };
 }
 

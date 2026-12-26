@@ -192,7 +192,7 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
   const dirty = Boolean(draft || apiKey || token);
   const canControl = Boolean(
     q.data?.base_url &&
-    q.data?.selected_instance &&
+    (workspaceId ? q.data?.selected_instance : true) &&
     (q.data.has_api_key || q.data.has_auth_token) &&
     !dirty &&
     !q.isFetching &&
@@ -217,11 +217,12 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
   return (
     <section className="cf-card p-6 space-y-5">
       <h2 className="text-xl font-bold">
-        {workspaceId ? "Configuração da empresa" : "Configuração global da plataforma"}
+        {workspaceId ? "Configuração da empresa" : "Evolution API central da plataforma"}
       </h2>
       <p className="text-sm">
-        Cada ambiente mantém seus próprios dados e estado. A configuração global não é herdada pelas
-        empresas.
+        {workspaceId
+          ? "Cada ambiente mantém seus próprios dados e estado. A configuração global não é herdada pelas empresas."
+          : "Infraestrutura central usada no modo padrão White Label: os compradores não informam URL nem API Key. Cada empresa cliente recebe uma instância lógica exclusiva criada automaticamente nesta infraestrutura. As credenciais ficam cifradas no servidor e nunca são exibidas aos compradores."}
       </p>
       {q.isPending ? (
         <p role="status">Carregando configuração...</p>
@@ -261,7 +262,7 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
           >
             <div className="grid sm:grid-cols-2 gap-4">
               {field("URL base da API (HTTPS)", "base_url")}
-              {field("Nome da instância", "selected_instance")}
+              {workspaceId && field("Nome da instância", "selected_instance")}
               <label className="block text-sm space-y-1">
                 <span>Token de autenticação da instância</span>
                 <input
@@ -309,12 +310,17 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
             </button>
           </form>
           <div className="flex flex-wrap gap-2">
-            {[
-              ["verify", "Verificar conexão"],
-              ["status", "Atualizar status"],
-              ["status", "Consultar estado da instância"],
-              ["qr", "Exibir QR Code"],
-            ].map(([action, label]) => (
+            {(workspaceId
+              ? [
+                  ["verify", "Verificar conexão"],
+                  ["status", "Atualizar status"],
+                  ["qr", "Exibir QR Code"],
+                ]
+              : [
+                  ["verify", "Verificar infraestrutura central"],
+                  ["status", "Atualizar status"],
+                ]
+            ).map(([action, label]) => (
               <button
                 key={label}
                 className="cf-btn-secondary px-4 py-2"
@@ -344,23 +350,25 @@ function EvolutionForm({ workspaceId }: { workspaceId?: string }) {
                 Configurar webhook no servidor
               </button>
             )}
-            <button
-              className="cf-btn-secondary px-4 py-2"
-              disabled={!canControl}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Desconectar esta instância do WhatsApp? Nenhuma mensagem será enviada.",
-                  )
-                ) {
-                  setQr(null);
-                  setResult("");
-                  control.mutate("disconnect");
-                }
-              }}
-            >
-              Desconectar
-            </button>
+            {workspaceId && (
+              <button
+                className="cf-btn-secondary px-4 py-2"
+                disabled={!canControl}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Desconectar esta instância do WhatsApp? Nenhuma mensagem será enviada.",
+                    )
+                  ) {
+                    setQr(null);
+                    setResult("");
+                    control.mutate("disconnect");
+                  }
+                }}
+              >
+                Desconectar
+              </button>
+            )}
           </div>
           {dirty && <p className="text-sm">Salve as alterações antes de consultar a instância.</p>}
           {pending && <p role="status">Aguardando confirmação...</p>}

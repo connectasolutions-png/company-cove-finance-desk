@@ -88,20 +88,36 @@ export async function handleRequest(req: Request): Promise<Response> {
       let partnerManaged = false;
       let partnerInstanceStatus = "";
       let partnerPhone = "";
+      let partnerLastSeen: string | null = null;
+      let partnerLastError: string | null = null;
       if (partnerLink?.partner_id) {
         const [{ data: pcfg }, { data: pinst }] = await Promise.all([
           admin
             .from("cf_partner_evolution_config")
-            .select("mode, active")
+            .select("mode, active, base_url, api_key_ciphertext")
             .eq("partner_id", partnerLink.partner_id)
             .maybeSingle(),
           admin
             .from("cf_evolution_instances")
-            .select("status, phone_number, instance_name")
+            .select("status, phone_number, instance_name, last_seen_at, last_error")
             .eq("workspace_id", auth.workspaceId)
             .maybeSingle(),
         ]);
-        partnerManaged = Boolean(pcfg && pcfg.active !== false && pcfg.mode === "own");
+        partnerLastSeen = pinst?.last_seen_at ? String(pinst.last_seen_at) : null;
+        partnerLastError = pinst?.last_error ? String(pinst.last_error) : null;
+        const partnerActive = !pcfg || pcfg.active !== false;
+        const partnerMode = pcfg?.mode === "own" ? "own" : "platform";
+        let credsReady = false;
+        if (partnerActive) {
+          if (partnerMode === "own") {
+            credsReady = Boolean(pcfg?.base_url && pcfg?.api_key_ciphertext);
+          } else {
+            // Modo plataforma (padrão): infraestrutura central configurada pelo administrador principal.
+            const { centralEvolutionAvailable } = await import("./advanced/partner-evolution.server");
+            credsReady = await centralEvolutionAvailable(admin);
+          }
+        }
+        partnerManaged = Boolean(partnerActive && credsReady);
         partnerInstanceStatus = String(pinst?.status ?? "not_connected");
         partnerPhone = String(pinst?.phone_number ?? "");
       }
@@ -112,12 +128,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           partner_instance_status: partnerInstanceStatus,
           partner_phone: partnerPhone,
           ...(partnerManaged
+            ? { last_checked_at: partnerLastSeen, last_error: partnerLastError }
+            : {}),
+          ...(partnerManaged
             ? { base_url: "", selected_instance: "", has_api_key: false, has_auth_token: false, api_key_masked: "" }
             : {}),
           workspace_id: auth.workspaceId,
-          global_config_available: Boolean(
-            globalConfig?.base_url && globalConfig?.selected_instance,
-          ),
+          global_config_available: await (async () => {
+            const { centralEvolutionAvailable } = await import("./advanced/partner-evolution.server");
+            return centralEvolutionAvailable(admin);
+          })(),
           base_url: partnerManaged ? "" : (cfg?.base_url ?? ""),
           has_api_key: partnerManaged ? false : Boolean(cfg?.api_key_ciphertext),
           api_key_masked: partnerManaged ? "" : cfg?.api_key_ciphertext ? "Configurada" : "",
@@ -203,13 +223,13 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (req.method === "POST" && ["verify", "status", "qr", "disconnect"].includes(action)) {
       // Etapa 67 — empresa cliente de comprador White Label com Evolution API própria:
       // gera QR Code real na infraestrutura do parceiro, em instância exclusiva da empresa.
-      if (action === "qr" || action === "status" || action === "disconnect") {
+      if (action === "qr" || action === "status" || action === "disconnect" || action === "verify") {
         const { workspacePartnerEvolutionAction } = await import("./advanced/partner-evolution.server");
         const partnerOutcome = await workspacePartnerEvolutionAction(
           admin,
           auth.workspaceId,
           auth.userId,
-          action,
+          action === "verify" ? "status" : action,
         );
         if (partnerOutcome) {
           return jsonResponse(req, {

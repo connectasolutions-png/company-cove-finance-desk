@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sealIntegration, openIntegration } from "./integration-secrets.server";
-import { safeEvolutionUrl, evolutionApiBaseUrl, evolutionControl } from "./evolution-control.server";
+import {
+  safeEvolutionUrl,
+  evolutionApiBaseUrl,
+  evolutionControl,
+  evolutionPlatformProbe,
+} from "./evolution-control.server";
 import { ResponseError } from "./supabase.server";
 
 export function validateEvolutionConfiguration(row: Record<string, unknown> | null) {
@@ -11,7 +16,7 @@ export function validateEvolutionConfiguration(row: Record<string, unknown> | nu
     missing.push("token da instância ou API Key");
   if (missing.length)
     throw new ResponseError(
-      `Configuração incompleta neste ambiente: informe ${missing.join(", ")}. Em Administração, selecione a empresa; o ambiente global não é usado pelo envio da empresa.`,
+      `Configuração incompleta neste ambiente: informe ${missing.join(", ")}. Em Administração → Integrações → Evolution API, selecione a empresa ou salve a infraestrutura central da plataforma.`,
       400,
     );
   safeEvolutionUrl(String(row?.base_url));
@@ -32,7 +37,9 @@ export async function saveEvolutionConfiguration(
   if (body.revision !== undefined && body.revision !== revision)
     throw new ResponseError("A configuração mudou. Atualize a página antes de salvar.", 409);
   const base = String(body.base_url ?? existing?.base_url ?? "").trim();
-  const instance = String(body.selected_instance ?? existing?.selected_instance ?? "").trim();
+  let instance = String(body.selected_instance ?? existing?.selected_instance ?? "").trim();
+  // Infraestrutura central da plataforma: não há instância única — cada empresa recebe a sua.
+  if (!workspaceId && !instance) instance = "platform";
   if (base.length > 500 || instance.length > 80 || !/^[\w.-]*$/.test(instance))
     throw new ResponseError(
       "Confira a URL e o nome da instância (letras, números, ponto, hífen ou sublinhado).",
@@ -106,19 +113,31 @@ export async function controlEvolutionConfiguration(
   existing: Record<string, unknown> | null,
   action: string,
 ) {
-  validateEvolutionConfiguration(existing);
+  const normalized = !workspaceId
+    ? { ...(existing ?? {}), selected_instance: String(existing?.selected_instance ?? "") || "platform" }
+    : existing;
+  validateEvolutionConfiguration(normalized);
+  const isCentral = !workspaceId && String(normalized?.selected_instance ?? "") === "platform";
+  if (isCentral && (action === "qr" || action === "disconnect")) {
+    throw new ResponseError(
+      "A infraestrutura central não possui instância única. Selecione a empresa para gerar QR Code ou desconectar.",
+      400,
+    );
+  }
   let failure: ResponseError | null = null;
-  let outcome: { state: string; qr_code: string | null };
+  let outcome: { state: string; qr_code: string | null; instances?: number };
   try {
     const credential = await openIntegration(
-      String(existing?.auth_token_ciphertext || existing?.api_key_ciphertext),
+      String(normalized?.auth_token_ciphertext || normalized?.api_key_ciphertext),
     );
-    outcome = await evolutionControl(
-      String(existing?.base_url),
-      String(existing?.selected_instance),
-      credential,
-      action,
-    );
+    outcome = isCentral
+      ? await evolutionPlatformProbe(String(normalized?.base_url), credential)
+      : await evolutionControl(
+          String(normalized?.base_url),
+          String(normalized?.selected_instance),
+          credential,
+          action,
+        );
   } catch (err) {
     failure =
       err instanceof ResponseError

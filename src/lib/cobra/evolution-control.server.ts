@@ -95,3 +95,31 @@ export async function evolutionControl(
     throw new ResponseError("O servidor retornou um estado de instância não reconhecido.", 502);
   return { state: String(state), qr_code: null };
 }
+
+/**
+ * Verifica a infraestrutura central da plataforma (sem instância única): valida URL e API Key
+ * consultando a lista de instâncias. As instâncias são criadas por empresa no modo plataforma.
+ */
+export async function evolutionPlatformProbe(baseUrl: string, credential: string) {
+  const base = evolutionApiBaseUrl(baseUrl);
+  if (!credential)
+    throw new ResponseError("Salve a API Key da Evolution API central antes de verificar.", 400);
+  const response = await fetch(`${base}/instance/fetchInstances`, {
+    method: "GET",
+    redirect: "error",
+    headers: { apikey: credential, Accept: "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok)
+    throw new ResponseError(
+      `Evolution API retornou HTTP ${response.status}. Verifique URL e API Key da infraestrutura central.`,
+      502,
+    );
+  const raw = (await response.json().catch(() => null)) as unknown;
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray((raw as Record<string, unknown> | null)?.["instances"])
+      ? ((raw as Record<string, unknown>)["instances"] as unknown[])
+      : [];
+  return { state: "open", qr_code: null, instances: list.length };
+}

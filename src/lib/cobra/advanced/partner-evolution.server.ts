@@ -84,6 +84,7 @@ export async function resolvePartnerEvolutionCredentials(
     .eq("partner_id", partnerId)
     .maybeSingle();
   const row = (data ?? null) as Record<string, unknown> | null;
+  if (row && row["active"] === false) return null;
   const mode = normalizeEvolutionMode(row?.["mode"]);
   if (mode === "own") {
     const urlCheck = validateEvolutionBaseUrl(row?.["base_url"]);
@@ -97,7 +98,36 @@ export async function resolvePartnerEvolutionCredentials(
     if (!apiKey) return null;
     return { mode: "own", baseUrl: urlCheck.normalized, apiKey, partnerId };
   }
-  // Modo plataforma: usa a infraestrutura central configurada pelo administrador principal.
+  // Modo plataforma (padrão): usa a infraestrutura central configurada pelo administrador principal.
+  const central = await loadCentralEvolutionCredentials(admin);
+  if (!central) return null;
+  return { mode: "platform", baseUrl: central.baseUrl, apiKey: central.apiKey, partnerId };
+}
+
+/** Credenciais fixadas por secrets do servidor (EVOLUTION_API_URL / EVOLUTION_API_KEY). */
+function envCentralEvolution(): { baseUrl: string; apiKey: string } | null {
+  if (typeof process === "undefined") return null;
+  const rawUrl = String(
+    process.env["EVOLUTION_API_URL"] ?? process.env["EVOLUTION_BASE_URL"] ?? "",
+  ).trim();
+  const apiKey = String(
+    process.env["EVOLUTION_API_KEY"] ?? process.env["EVOLUTION_APIKEY"] ?? "",
+  ).trim();
+  if (!rawUrl || !apiKey) return null;
+  const check = validateEvolutionBaseUrl(rawUrl);
+  if (!check.valid) return null;
+  return { baseUrl: check.normalized, apiKey };
+}
+
+/**
+ * Credenciais da Evolution API central da plataforma.
+ * Prioridade: configuração cifrada salva pelo administrador principal em
+ * cf_platform_evolution_config (id = 'global'); se ausente, usa os secrets fixados
+ * EVOLUTION_API_URL / EVOLUTION_API_KEY. Nunca é exposta ao frontend.
+ */
+export async function loadCentralEvolutionCredentials(
+  admin: SupabaseClient,
+): Promise<{ baseUrl: string; apiKey: string } | null> {
   const { data: globalRow } = await admin
     .from("cf_platform_evolution_config")
     .select("base_url, api_key_ciphertext, auth_token_ciphertext")
@@ -105,15 +135,22 @@ export async function resolvePartnerEvolutionCredentials(
     .maybeSingle();
   const g = (globalRow ?? null) as Record<string, unknown> | null;
   const urlCheck = validateEvolutionBaseUrl(g?.["base_url"]);
-  if (!urlCheck.valid) return null;
-  let apiKey = "";
-  try {
-    apiKey = await openIntegration(String(g?.["api_key_ciphertext"] || g?.["auth_token_ciphertext"] || ""));
-  } catch {
-    return null;
+  if (urlCheck.valid) {
+    try {
+      const apiKey = await openIntegration(
+        String(g?.["api_key_ciphertext"] || g?.["auth_token_ciphertext"] || ""),
+      );
+      if (apiKey) return { baseUrl: urlCheck.normalized, apiKey };
+    } catch {
+      /* credencial do banco indisponível: tenta os secrets fixados */
+    }
   }
-  if (!apiKey) return null;
-  return { mode: "platform", baseUrl: urlCheck.normalized, apiKey, partnerId };
+  return envCentralEvolution();
+}
+
+/** Indica se a infraestrutura central está pronta para uso no modo plataforma. */
+export async function centralEvolutionAvailable(admin: SupabaseClient): Promise<boolean> {
+  return Boolean(await loadCentralEvolutionCredentials(admin));
 }
 
 export async function savePartnerEvolutionConfig(
@@ -461,7 +498,7 @@ export async function generateInstanceQr(
 ): Promise<{ instance: PartnerInstanceRow; qr_code: string | null; state: InstanceStatus }> {
   let instance = await ensureWorkspaceInstance(admin, partnerId, workspaceId, userId);
   const creds = await resolvePartnerEvolutionCredentials(admin, partnerId);
-  if (!creds) throw new ResponseError("Configure a Evolution API do parceiro.", 400);
+  if (!creds) throw new ResponseError("Configure a Evolution API do parceiro ou a infraestrutura central da plataforma.", 400);
   const name = instance.instance_name;
   const encoded = encodeURIComponent(name);
   try {
@@ -482,7 +519,7 @@ export async function generateInstanceQr(
           })
           .eq("id", instance.id);
         throw new ResponseError(
-          `Evolution API retornou HTTP ${createRes.status} ao criar a instância. Verifique a infraestrutura do parceiro.`,
+          `Evolution API retornou HTTP ${createRes.status} ao criar a instância. Verifique a infraestrutura Evolution configurada.`,
           502,
         );
       }
@@ -707,7 +744,10 @@ export async function workspacePartnerEvolutionAction(
     .select("mode, active")
     .eq("partner_id", partnerId)
     .maybeSingle();
-  if (!cfg || cfg.active === false || cfg.mode !== "own") return null;
+  if (cfg && cfg.active === false) return null;
+  // Modo plataforma (padrão) e modo próprio usam a mesma instância lógica exclusiva da empresa.
+  const creds = await resolvePartnerEvolutionCredentials(admin, partnerId);
+  if (!creds) return null;
   if (action === "qr") {
     const res = await generateInstanceQr(admin, partnerId, workspaceId, userId);
     return {
