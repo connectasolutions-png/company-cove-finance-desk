@@ -161,12 +161,20 @@ export async function loadMemberAccess(
   userId: string,
   legacyRole: AuthContext["role"],
 ): Promise<MemberAccess> {
-  const { data } = await admin
-    .from("cf_workspace_members")
-    .select("job_role, permissions, status, role")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", userId)
-    .maybeSingle();
+  let data: Record<string, unknown> | null = null;
+  try {
+    const res = await admin
+      .from("cf_workspace_members")
+      .select("job_role, permissions, status, role")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) ?? null;
+  } catch (err) {
+    // Degradação segura: falha técnica ao ler o perfil não pode derrubar a API.
+    console.error("[access] falha ao carregar perfil do membro:", err);
+    data = null;
+  }
 
   const status = String(data?.status ?? "active");
   const effectiveLegacy = (data?.role as AuthContext["role"]) ?? legacyRole;

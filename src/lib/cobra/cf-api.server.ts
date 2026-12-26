@@ -167,58 +167,84 @@ export async function handleRequest(req: Request): Promise<Response> {
     // DASHBOARD SUMMARY
     // =========================================================================
     if (resource === "dashboard" && req.method === "GET") {
+      type SafeRows = { data: Array<Record<string, unknown>> };
+      const safe = (p: PromiseLike<unknown>): Promise<SafeRows> =>
+        Promise.resolve(p)
+          .then((res) => res as SafeRows)
+          .catch((err) => {
+            console.error("[cf-api] falha em consulta do dashboard:", err);
+            return { data: [] as Array<Record<string, unknown>> };
+          });
       const [clientsRes, chargesRes, txRes, leadsRes, apptsRes, msgsRes, contractsRes, scheduledRes, paymentsRes] = await Promise.all([
-        admin
-          .from("cf_clients")
-          .select("id, name, email, phone_sanitized, company_name, status, created_at")
-          .eq("workspace_id", auth.workspaceId),
-        admin
-          .from("cf_charges")
-          .select(
-            "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
-          )
-          .eq("workspace_id", auth.workspaceId)
-          .order("due_date", { ascending: false })
-          .limit(500),
-        admin
-          .from("cf_transactions")
-          .select("*")
-          .eq("workspace_id", auth.workspaceId)
-          .order("occurred_at", { ascending: false })
-          .limit(500),
-        admin
-          .from("cf_leads")
-          .select("id, stage, estimated_value_cents")
-          .eq("workspace_id", auth.workspaceId),
-        admin
-          .from("cf_appointments")
-          .select("*, cf_leads(name), cf_clients(name)")
-          .eq("workspace_id", auth.workspaceId)
-          .eq("status", "agendado")
-          .order("scheduled_at", { ascending: true })
-          .limit(8),
-        admin
-          .from("cf_messages")
-          .select("id, status, event_type, created_at, error_detail, client_id, charge_id, phone_sanitized, message")
-          .eq("workspace_id", auth.workspaceId)
-          .order("created_at", { ascending: false })
-          .limit(200),
-        admin
-          .from("cf_contracts")
-          .select("id, status, amount_cents, next_billing_date, name, client_id")
-          .eq("workspace_id", auth.workspaceId),
-        admin
-          .from("cf_scheduled_messages")
-          .select("id, status, scheduled_for, template_key, charge_id, cf_charges(charge_code, title, due_date, cf_clients(name))")
-          .eq("workspace_id", auth.workspaceId)
-          .order("scheduled_for", { ascending: true })
-          .limit(120),
-        admin
-          .from("cf_charge_payments")
-          .select("id, charge_id, amount_cents, paid_at, method, source, status, created_at, cf_charges(charge_code, title, cf_clients(name))")
-          .eq("workspace_id", auth.workspaceId)
-          .order("created_at", { ascending: false })
-          .limit(80),
+        safe(
+          admin
+            .from("cf_clients")
+            .select("id, name, email, phone_sanitized, company_name, status, created_at")
+            .eq("workspace_id", auth.workspaceId),
+        ),
+        safe(
+          admin
+            .from("cf_charges")
+            .select(
+              "*, cf_clients(id, name, email, phone_sanitized, cpf_masked, cpf_ciphertext, company_name)",
+            )
+            .eq("workspace_id", auth.workspaceId)
+            .order("due_date", { ascending: false })
+            .limit(500),
+        ),
+        safe(
+          admin
+            .from("cf_transactions")
+            .select("*")
+            .eq("workspace_id", auth.workspaceId)
+            .order("occurred_at", { ascending: false })
+            .limit(500),
+        ),
+        safe(
+          admin
+            .from("cf_leads")
+            .select("id, stage, estimated_value_cents")
+            .eq("workspace_id", auth.workspaceId),
+        ),
+        safe(
+          admin
+            .from("cf_appointments")
+            .select("*, cf_leads(name), cf_clients(name)")
+            .eq("workspace_id", auth.workspaceId)
+            .eq("status", "agendado")
+            .order("scheduled_at", { ascending: true })
+            .limit(8),
+        ),
+        safe(
+          admin
+            .from("cf_messages")
+            .select("id, status, event_type, created_at, error_detail, client_id, charge_id, phone_sanitized, message")
+            .eq("workspace_id", auth.workspaceId)
+            .order("created_at", { ascending: false })
+            .limit(200),
+        ),
+        safe(
+          admin
+            .from("cf_contracts")
+            .select("id, status, amount_cents, next_billing_date, name, client_id")
+            .eq("workspace_id", auth.workspaceId),
+        ),
+        safe(
+          admin
+            .from("cf_scheduled_messages")
+            .select("id, status, scheduled_for, template_key, charge_id, cf_charges(charge_code, title, due_date, cf_clients(name))")
+            .eq("workspace_id", auth.workspaceId)
+            .order("scheduled_for", { ascending: true })
+            .limit(120),
+        ),
+        safe(
+          admin
+            .from("cf_charge_payments")
+            .select("id, charge_id, amount_cents, paid_at, method, source, status, created_at, cf_charges(charge_code, title, cf_clients(name))")
+            .eq("workspace_id", auth.workspaceId)
+            .order("created_at", { ascending: false })
+            .limit(80),
+        ),
       ]);
 
       return jsonResponse(req, {
@@ -1830,6 +1856,26 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (err instanceof ResponseError) {
       return jsonResponse(req, { data: null, error: err.message }, err.status);
     }
-    return jsonResponse(req, { data: null, error: "Erro interno no servidor." }, 500);
+    // Diagnóstico: registra a causa real no log do servidor sem expor segredos ao cliente.
+    console.error("[cf-api] erro interno:", err);
+    const raw = err instanceof Error ? err.message : "";
+    // Falhas de infraestrutura conhecidas recebem mensagem clara e status 503.
+    if (/Missing Supabase environment variable|Missing runtime service key/i.test(raw)) {
+      return jsonResponse(
+        req,
+        {
+          data: null,
+          error: "Serviço temporariamente indisponível. Tente novamente em instantes.",
+        },
+        503,
+      );
+    }
+    const { sanitizeErrorText } = await import("./advanced/health-utils");
+    const detail = sanitizeErrorText(raw, 240);
+    return jsonResponse(
+      req,
+      { data: null, error: detail || "Erro interno no servidor." },
+      500,
+    );
   }
 }

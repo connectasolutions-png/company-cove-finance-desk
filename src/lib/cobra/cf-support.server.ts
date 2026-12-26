@@ -180,6 +180,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (err instanceof ResponseError) {
       return jsonResponse(req, { data: null, error: err.message }, err.status);
     }
-    return jsonResponse(req, { data: null, error: "Erro interno no servidor." }, 500);
+    console.error("[cf-support] erro interno:", err);
+    return jsonResponse(
+      req,
+      { data: null, error: "Não foi possível concluir a solicitação de suporte. Tente novamente." },
+      500,
+    );
   }
 }

@@ -1415,13 +1415,22 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (err instanceof ResponseError) {
       return jsonResponse(req, { data: null, error: err.message }, err.status);
     }
+    console.error("[cf-collection] erro interno:", err);
+    const raw = err instanceof Error ? err.message : "";
+    if (/Missing Supabase environment variable|Missing runtime service key/i.test(raw)) {
+      return jsonResponse(
+        req,
+        { data: null, error: "Serviço temporariamente indisponível. Tente novamente em instantes." },
+        503,
+      );
+    }
     // Etapa 47 — auditoria: erro interno nunca devolve detalhe técnico/segredo ao cliente.
     const { sanitizeErrorText } = await import("./advanced/health-utils");
     return jsonResponse(
       req,
       {
         data: null,
-        error: sanitizeErrorText(err instanceof Error ? err.message : "Erro interno no servidor."),
+        error: sanitizeErrorText(raw, 240) || "Erro interno no servidor.",
       },
       500,
     );

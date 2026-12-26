@@ -129,7 +129,12 @@ const DashboardPage: React.FC = () => {
         setScheduled(data.scheduled_messages ?? []);
         setPayments(data.payments ?? []);
       } catch (err) {
-        notify(err instanceof Error ? err.message : "Erro ao carregar painel.", "bad");
+        const raw = err instanceof Error ? err.message : "";
+        const friendly =
+          !raw || /erro interno no servidor/i.test(raw)
+            ? "Não foi possível carregar o painel agora. Tente novamente em instantes."
+            : raw;
+        notify(friendly, "bad");
       } finally {
         setLoading(false);
         setRefreshing(false);

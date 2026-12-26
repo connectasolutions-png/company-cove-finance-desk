@@ -141,6 +141,48 @@ export async function loadWorkspaceFeatureContext(
   userId?: string,
   options: { fresh?: boolean } = {},
 ): Promise<WorkspaceFeatureContext> {
+  try {
+    return await loadWorkspaceFeatureContextUnsafe(admin, workspaceId, userId, options);
+  } catch (err) {
+    // Degradação segura: uma falha técnica na matriz de recursos não pode derrubar
+    // toda a API da empresa (dashboard, clientes, cobranças etc.).
+    console.error("[feature-access] falha ao carregar matriz de recursos:", err);
+    const features: Record<string, EffectiveFeature> = {};
+    for (const def of FEATURE_CATALOG) {
+      features[def.key] = {
+        key: def.key,
+        label: def.label,
+        category: def.category,
+        special: def.special,
+        planState: "included",
+        override: null,
+        overrideExpiresAt: null,
+        temporary: false,
+        userEffect: null,
+        enabled: true,
+        reason: "Matriz de recursos indisponível no momento.",
+      };
+    }
+    return {
+      workspaceId,
+      planSlug: "gratuito",
+      planName: "Gratuito",
+      subscriptionStatus: "active",
+      suspended: false,
+      memberBlocked: false,
+      features,
+      enabledKeys: [...FEATURE_KEYS],
+      loadedAt: Date.now(),
+    };
+  }
+}
+
+async function loadWorkspaceFeatureContextUnsafe(
+  admin: SupabaseClient,
+  workspaceId: string,
+  userId?: string,
+  options: { fresh?: boolean } = {},
+): Promise<WorkspaceFeatureContext> {
   const cacheKey = `${workspaceId}:${userId ?? "anon"}`;
   const cached = cache.get(cacheKey);
   if (!options.fresh && cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) return cached;

@@ -35,14 +35,38 @@ export async function requireAuthenticatedUser(req: Request): Promise<{
   if (!token) {
     throw new ResponseError("Sessão não informada. Faça login para continuar.", 401);
   }
-  const admin = await createAdminClient();
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data?.user || !data.user.email_confirmed_at) {
+  let admin: SupabaseClient;
+  try {
+    admin = await createAdminClient();
+  } catch (err) {
+    console.error("[auth] cliente administrativo indisponível:", err);
+    throw new ResponseError(
+      "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      503,
+    );
+  }
+  let user: { id: string; email?: string | null; email_confirmed_at?: string | null } | null = null;
+  try {
+    const { data, error } = await admin.auth.getUser(token);
+    if (error || !data?.user) {
+      throw new ResponseError("Sessão expirada ou inválida. Entre novamente.", 401);
+    }
+    user = data.user;
+  } catch (err) {
+    if (err instanceof ResponseError) throw err;
+    // Falha de rede/serviço de autenticação: devolve 503 legível em vez de erro interno genérico.
+    console.error("[auth] falha ao validar sessão:", err);
+    throw new ResponseError(
+      "Não foi possível validar sua sessão agora. Tente novamente em instantes.",
+      503,
+    );
+  }
+  if (!user.email_confirmed_at) {
     throw new ResponseError("Sessão expirada ou inválida. Entre novamente.", 401);
   }
   return {
-    userId: data.user.id,
-    email: data.user.email ?? "",
+    userId: user.id,
+    email: user.email ?? "",
     admin,
   };
 }
@@ -53,13 +77,25 @@ export async function requireAuthContext(req: Request): Promise<{
 }> {
   const { userId, email, admin } = await requireAuthenticatedUser(req);
 
-  const { data: membership, error } = await admin
-    .from("cf_workspace_members")
-    .select("workspace_id, role, display_name, status, job_role")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  let membership: Record<string, unknown> | null = null;
+  let error: unknown = null;
+  try {
+    const res = await admin
+      .from("cf_workspace_members")
+      .select("workspace_id, role, display_name, status, job_role")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    membership = (res.data as Record<string, unknown> | null) ?? null;
+    error = res.error;
+  } catch (err) {
+    console.error("[auth] falha ao consultar vínculo do usuário:", err);
+    throw new ResponseError(
+      "Não foi possível carregar seu acesso agora. Tente novamente em instantes.",
+      503,
+    );
+  }
 
   // Etapa 32 — vínculo inativo/desativado não opera pela API (o cliente admin ignora RLS).
   if (membership && ["inactive", "disabled"].includes(String((membership as Record<string, unknown>)["status"] ?? "active"))) {
@@ -71,10 +107,14 @@ export async function requireAuthContext(req: Request): Promise<{
 
   if (error || !membership) {
     // Duplo contexto: administrador global sem empresa própria recebe uma automaticamente
-    const { data: isAdmin } = await admin.rpc("has_role", {
-      _user_id: userId,
-      _role: "global_admin",
-    });
+    let isAdmin: unknown = null;
+    try {
+      const res = await admin.rpc("has_role", { _user_id: userId, _role: "global_admin" });
+      isAdmin = res.data;
+    } catch (err) {
+      console.error("[auth] falha ao verificar papel global_admin:", err);
+      isAdmin = null;
+    }
     if (isAdmin === true) {
       const { data: ensured } = await admin.rpc("cf_ensure_admin_workspace");
       const ws = (ensured as { workspace?: { id?: string } } | null)?.workspace;
@@ -95,16 +135,28 @@ export async function requireAuthContext(req: Request): Promise<{
   }
 
   // Fase 16 — empresa suspensa administrativamente não opera (exceto administrador global).
-  const { data: wsStatus } = await admin
-    .from("cf_workspaces")
-    .select("admin_status")
-    .eq("id", membership.workspace_id)
-    .maybeSingle();
-  if (wsStatus && String((wsStatus as Record<string, unknown>)["admin_status"] ?? "active") === "suspended") {
-    const { data: isGlobalAdmin } = await admin.rpc("has_role", {
-      _user_id: userId,
-      _role: "global_admin",
-    });
+  const workspaceId = String(membership["workspace_id"] ?? "");
+  let wsStatus: Record<string, unknown> | null = null;
+  try {
+    const res = await admin
+      .from("cf_workspaces")
+      .select("admin_status")
+      .eq("id", workspaceId)
+      .maybeSingle();
+    wsStatus = (res.data as Record<string, unknown> | null) ?? null;
+  } catch (err) {
+    console.error("[auth] falha ao consultar status da empresa:", err);
+    wsStatus = null;
+  }
+  if (wsStatus && String(wsStatus["admin_status"] ?? "active") === "suspended") {
+    let isGlobalAdmin: unknown = null;
+    try {
+      const res = await admin.rpc("has_role", { _user_id: userId, _role: "global_admin" });
+      isGlobalAdmin = res.data;
+    } catch (err) {
+      console.error("[auth] falha ao verificar papel global_admin:", err);
+      isGlobalAdmin = null;
+    }
     if (isGlobalAdmin !== true) {
       throw new ResponseError(
         "Esta empresa está suspensa administrativamente. Entre em contato com o suporte do Connect Finance.",
@@ -116,8 +168,8 @@ export async function requireAuthContext(req: Request): Promise<{
   // Etapa 46 — perfil funcional restrito (financeiro, cobrança, atendimento, leitura) nunca
   // herda privilégio administrativo do papel legado: ações de administrador exigem
   // job_role proprietário/administrador (ou papel legado owner/admin sem job_role definido).
-  const jobRole = String((membership as Record<string, unknown>)["job_role"] ?? "").trim();
-  const legacyRole = membership.role as "owner" | "admin" | "operator";
+  const jobRole = String(membership["job_role"] ?? "").trim();
+  const legacyRole = (membership["role"] as "owner" | "admin" | "operator") ?? "operator";
   const restrictedJobRole =
     jobRole.length > 0 && !["proprietario", "administrador"].includes(jobRole);
 
@@ -126,9 +178,9 @@ export async function requireAuthContext(req: Request): Promise<{
     auth: {
       userId,
       email,
-      workspaceId: membership.workspace_id,
+      workspaceId,
       role: restrictedJobRole ? "operator" : legacyRole,
-      displayName: membership.display_name || email.split("@")[0] || "Usuário",
+      displayName: String(membership["display_name"] ?? "") || email.split("@")[0] || "Usuário",
     },
   };
 }
