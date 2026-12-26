@@ -46,6 +46,15 @@
 - [x] Base do aplicativo mobile: PWA instalável com atalhos rápidos, `display_override`, safe-area e navegação mobile (drawer lateral) prontos para empacotamento (Capacitor/WebView) ou uso como app instalado.
 - [ ] Pendências externas: chave VAPID de produção para Web Push real; credenciais Pagar.me/Stripe por empresa; revisão jurídica dos documentos por profissional habilitado; Publish → Update no Lovable.
 
+## Etapa 72 — Rate limit público persistente, saúde PWA/rate limit, testes Pagar.me/Stripe e bloqueio por plano
+- [x] Rate limit persistente no endpoint público de promoções/indicações (`api.public.cf-promo.ts`): passa a usar o contador no banco (`cf_rate_limit_hit`) compartilhado entre instâncias, com fallback automático para memória.
+- [x] Saúde do PWA/Web Push e do rate limit persistente no painel administrativo: `admin-health.server.ts` consulta `cf_push_subscriptions`, `cf_push_sent` e `cf_rate_limit_hits` e devolve os blocos `pwa` e `rate_limit`; `AdminHealthPanel.tsx` exibe assinaturas ativas, empresas com push, envios 24h, chaves VAPID e requisições contabilizadas por origem.
+- [x] Testes automatizados dos adaptadores Pagar.me (API v5 / Orders) e Stripe (Payment Intents em BRL) em `src/test/psp-pagarme-stripe.test.ts`, cobrindo criação PIX/boleto, status pago, erros HTTP, consulta, cancelamento, estorno e verificação de credencial com respostas simuladas.
+- [x] Bloqueio efetivo dos novos recursos por plano: `push` exige `pwa_push` no servidor; API v2 exige `int_api_v2`; fila offline do PWA respeita `pwa_offline`; 2FA na tela de segurança respeita `sec_2fa`; botão de notificações push oculto quando o recurso não está incluído.
+- [x] Nova migration `20261029120000_etapa72_bloqueio_recursos_planos.sql`: `int_api_v2` bloqueado em Gratuito/Básico/Pro e incluído em Business/Vitalício; `pwa_push`, `pwa_offline` e `sec_2fa` incluídos em todos os planos; função de limpeza do rate limit reforçada.
+- [x] Matriz pública de comparação de planos (`planComparison.ts`) atualizada com os novos recursos e suas categorias.
+- [ ] Pendências externas: Publish → Update no Lovable; chaves VAPID de produção; credenciais reais dos PSPs secundários; revisão jurídica dos documentos.
+
 ## Etapa 71 — Auditoria final consolidada
 - [x] Nova migration `20261028120000_etapa71_auditoria_final_consolidada.sql`: função somente leitura `cf_final_audit_consolidated()` (RLS, policies, chaves primárias, funções SECURITY DEFINER sem search_path, integridade financeira em centavos, vínculos órfãos, planos/catálogo, PWA/push, rate limit, integrações, webhooks, backup, privacidade e auditoria) e tabela `cf_final_audit_runs` para histórico, com acesso exclusivo do backend.
 - [x] Novo `src/lib/cobra/advanced/final-audit.server.ts`: consolida a sonda do banco, o relatório de prontidão (Etapa 60) e o checklist de validação (Etapa 39) em um único relatório com bloqueadores, pendências externas e situação geral; ações `central-final-audit`, `central-final-audit-run` e `central-final-audit-history` roteadas em `cf-admin.server.ts`.

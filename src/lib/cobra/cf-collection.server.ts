@@ -186,7 +186,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         commercial: ["adm_audit", "fin_dashboard"],
         notifications: ["col_notifications", "adm_users"],
         // Etapa 69 — assinaturas de Web Push do PWA.
-        push: ["col_notifications"],
+        // Etapa 72 — bloqueio efetivo pelo recurso pwa_push do plano/empresa.
+        push: ["pwa_push"],
         activity: ["adm_audit"],
         onboarding: ["adm_users"],
         health: ["adm_audit"],

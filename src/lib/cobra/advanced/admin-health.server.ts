@@ -64,6 +64,9 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
     wsEvoRes,
     wsDomRes,
     wsCronRes,
+    pushSubsRes,
+    pushSentRes,
+    rateHitsRes,
   ] = await Promise.all([
     admin.from("cf_workspaces").select("id", { count: "exact", head: true }),
     admin.storage.listBuckets().then(
@@ -140,6 +143,21 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
       .eq("trigger", "cron")
       .order("created_at", { ascending: false })
       .limit(300),
+    // Etapa 72 — saúde do PWA/Web Push e do rate limit persistente no painel administrativo.
+    admin
+      .from("cf_push_subscriptions")
+      .select("id, workspace_id, active, last_seen_at")
+      .limit(2000),
+    admin
+      .from("cf_push_sent")
+      .select("id, workspace_id, sent_at")
+      .gte("sent_at", since24)
+      .limit(2000),
+    admin
+      .from("cf_rate_limit_hits")
+      .select("bucket_key, hit_at")
+      .gte("hit_at", since24)
+      .limit(5000),
   ]);
   const dbLatency = Date.now() - dbStart;
 
@@ -401,6 +419,65 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
     },
   });
 
+  // PWA e notificações push (Etapa 72) — assinaturas ativas, envios 24h e chave VAPID.
+  const { isWebPushConfigured } = await import("../push.server");
+  const vapidConfigured = isWebPushConfigured();
+  const pushSubs = (pushSubsRes.data ?? []) as Array<Record<string, unknown>>;
+  const pushSubsError = pushSubsRes.error ? sanitizeErrorText(pushSubsRes.error.message) : "";
+  const pushActive = pushSubs.filter((s) => s["active"] === true).length;
+  const pushWorkspaces = new Set(pushSubs.filter((s) => s["active"] === true).map((s) => String(s["workspace_id"]))).size;
+  const pushSent24 = ((pushSentRes.data ?? []) as Array<Record<string, unknown>>).length;
+  const pushSentError = pushSentRes.error ? sanitizeErrorText(pushSentRes.error.message) : "";
+  const pwaStatus: HealthStatus = pushSubsError || pushSentError
+    ? "unverified"
+    : !vapidConfigured
+      ? "not_configured"
+      : pushActive === 0
+        ? "unverified"
+        : "operational";
+  push({
+    key: "pwa_push",
+    label: "PWA e notificações push",
+    group: "Comunicação",
+    status: pwaStatus,
+    detail: pushSubsError || pushSentError
+      ? `Não foi possível ler as assinaturas de push: ${pushSubsError || pushSentError}`
+      : !vapidConfigured
+        ? "Chaves VAPID não configuradas no servidor (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY). O app instalável funciona, mas o envio com o app fechado fica desativado."
+        : `${pushActive} assinatura(s) ativa(s) em ${pushWorkspaces} empresa(s) · ${pushSent24} notificação(ões) enviada(s) nas últimas 24h.`,
+    evidence: {
+      vapid_configured: vapidConfigured,
+      active_subscriptions: pushActive,
+      total_subscriptions: pushSubs.length,
+      workspaces_with_push: pushWorkspaces,
+      sent_24h: pushSent24,
+    },
+  });
+
+  // Rate limit persistente (Etapa 72) — uso real do contador compartilhado no banco.
+  const rateHits = (rateHitsRes.data ?? []) as Array<Record<string, unknown>>;
+  const rateError = rateHitsRes.error ? sanitizeErrorText(rateHitsRes.error.message) : "";
+  const rateBuckets = new Set(rateHits.map((r) => String(r["bucket_key"] ?? ""))).size;
+  const rateByScope = new Map<string, number>();
+  for (const r of rateHits) {
+    const scope = String(r["bucket_key"] ?? "").split(":")[0] || "outros";
+    rateByScope.set(scope, (rateByScope.get(scope) ?? 0) + 1);
+  }
+  const rateTop = Array.from(rateByScope.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([scope, hits]) => ({ scope, hits }));
+  push({
+    key: "rate_limit",
+    label: "Rate limit persistente",
+    group: "Plataforma",
+    status: rateError ? "unverified" : "operational",
+    detail: rateError
+      ? `Não foi possível ler o contador persistente: ${rateError}`
+      : `${rateHits.length} requisição(ões) contabilizada(s) em ${rateBuckets} chave(s) nas últimas 24h (contador compartilhado entre instâncias).`,
+    evidence: { hits_24h: rateHits.length, buckets_24h: rateBuckets, top_scopes: rateTop },
+  });
+
   // Alertas derivados (idempotentes por dedupe_key diário)
   const byKey = new Map<string, HealthComponent>(components.map((c) => [c.key, c] as const));
   const derived: Array<{ key: string; severity: HealthAlert["severity"]; title: string; detail: string }> = [];
@@ -541,6 +618,18 @@ export async function buildPlatformHealth(admin: SupabaseClient) {
         })),
     },
     workspaces: workspaceRows,
+    pwa: {
+      vapid_configured: vapidConfigured,
+      active_subscriptions: pushActive,
+      total_subscriptions: pushSubs.length,
+      workspaces_with_push: pushWorkspaces,
+      sent_24h: pushSent24,
+    },
+    rate_limit: {
+      hits_24h: rateHits.length,
+      buckets_24h: rateBuckets,
+      top_scopes: rateTop,
+    },
   };
 }
 

@@ -1,17 +1,21 @@
 import React from "react";
 import { BellRing, BellOff } from "lucide-react";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 
 /**
  * Alterna as notificações push do PWA (cobrança paga, vencimento, mensagens recebidas).
- * Aparece apenas quando o navegador suporta notificações e o usuário não bloqueou.
+ * Aparece apenas quando o navegador suporta notificações, o usuário não bloqueou
+ * e o recurso pwa_push está incluído no plano/empresa (Etapa 72).
  */
 export const PushNotificationToggle: React.FC<{ className?: string }> = ({ className = "" }) => {
   const { supported, permission, enabled, busy, webPush, enable, disable, sendTest } =
     usePushNotifications();
+  const { canFeature } = useMemberAccess();
   const [testMsg, setTestMsg] = React.useState("");
 
   if (!supported || permission === "denied" || permission === "unsupported") return null;
+  if (!canFeature("pwa_push")) return null;
 
   const onTest = async () => {
     try {

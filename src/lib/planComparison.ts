@@ -95,10 +95,15 @@ export const FEATURE_COMPARISON_CATEGORY: Record<string, ComparisonCategory> = {
   pt_panel: "Parceiros e revenda",
   int_public_api: "API e Webhooks",
   int_webhooks: "API e Webhooks",
+  int_api_v2: "API e Webhooks",
   adm_users: "Administração",
   adm_advanced_permissions: "Administração",
   adm_audit: "Administração",
   adm_advanced_settings: "Administração",
+  // Etapa 72 — novos recursos do catálogo (PWA, offline e 2FA) na comparação pública.
+  pwa_push: "Automação e campanhas",
+  pwa_offline: "Automação e campanhas",
+  sec_2fa: "Administração",
 };
 
 export interface ComparisonFeatureRow {
@@ -150,6 +155,7 @@ export function buildComparisonGroups(catalog: PublicCatalogEntry[] | null): Com
 const GRATUITO_INCLUDED = [
   "fin_dashboard", "fin_clients", "fin_charges", "fin_receipts", "col_manual_charges",
   "portal_basic", "portal_charges", "portal_payments", "adm_users", "adm_audit",
+  "pwa_push", "pwa_offline", "sec_2fa",
 ];
 
 const BASICO_INCLUDED = [
@@ -157,6 +163,7 @@ const BASICO_INCLUDED = [
   "fin_reconciliation", "fin_export", "col_manual_charges", "col_dunning", "col_auto_reminders",
   "col_contracts", "col_recurrence", "int_mercadopago", "int_whatsapp", "portal_basic",
   "portal_charges", "portal_payments", "portal_support", "portal_receipts", "adm_users", "adm_audit",
+  "pwa_push", "pwa_offline", "sec_2fa",
 ];
 
 const PRO_INCLUDED = [
@@ -168,11 +175,12 @@ const PRO_INCLUDED = [
   "int_ai_reports", "portal_basic", "portal_charges", "portal_payments",
   "portal_discount_requests", "portal_due_date_requests", "portal_installment_requests",
   "portal_support", "portal_contracts", "portal_receipts", "adm_users", "adm_audit", "adm_exports",
+  "pwa_push", "pwa_offline", "sec_2fa",
 ];
 
 const BUSINESS_INCLUDED = [
   ...PRO_INCLUDED,
-  "int_public_api", "int_webhooks", "int_external", "portal_customization",
+  "int_public_api", "int_webhooks", "int_api_v2", "int_external", "portal_customization",
   "adm_advanced_permissions", "adm_advanced_settings",
 ];
 

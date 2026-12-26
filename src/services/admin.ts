@@ -143,6 +143,19 @@ export interface PlatformHealthPayload {
     cron: PlatformHealthStatus;
     overall: PlatformHealthStatus;
   }>;
+  /** Etapa 72 — saúde do PWA/Web Push e do rate limit persistente. */
+  pwa?: {
+    vapid_configured: boolean;
+    active_subscriptions: number;
+    total_subscriptions: number;
+    workspaces_with_push: number;
+    sent_24h: number;
+  };
+  rate_limit?: {
+    hits_24h: number;
+    buckets_24h: number;
+    top_scopes: Array<{ scope: string; hits: number }>;
+  };
 }
 // Etapa 45 — Backup, integridade e recuperação
 export interface BackupCheckRow {

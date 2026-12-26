@@ -154,6 +154,60 @@ export function AdminHealthPanel() {
 
       {data ? (
         <>
+          {/* Etapa 72 — resumo de PWA/Web Push e do rate limit persistente. */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <section className="cf-card p-4 space-y-2">
+              <p className="text-[10px] uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>
+                PWA e notificações push
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <p style={{ color: "var(--ink-3)" }}>Assinaturas ativas</p>
+                  <p className="font-semibold">{data.pwa?.active_subscriptions ?? 0}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--ink-3)" }}>Empresas com push</p>
+                  <p className="font-semibold">{data.pwa?.workspaces_with_push ?? 0}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--ink-3)" }}>Envios em 24h</p>
+                  <p className="font-semibold">{data.pwa?.sent_24h ?? 0}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--ink-3)" }}>Chaves VAPID</p>
+                  <p className="font-semibold" style={{ color: data.pwa?.vapid_configured ? "var(--good)" : "var(--warn)" }}>
+                    {data.pwa?.vapid_configured ? "Configuradas" : "Pendentes"}
+                  </p>
+                </div>
+              </div>
+            </section>
+            <section className="cf-card p-4 space-y-2">
+              <p className="text-[10px] uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>
+                Rate limit persistente (24h)
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <p style={{ color: "var(--ink-3)" }}>Requisições contabilizadas</p>
+                  <p className="font-semibold">{data.rate_limit?.hits_24h ?? 0}</p>
+                </div>
+                <div>
+                  <p style={{ color: "var(--ink-3)" }}>Chaves distintas</p>
+                  <p className="font-semibold">{data.rate_limit?.buckets_24h ?? 0}</p>
+                </div>
+              </div>
+              {(data.rate_limit?.top_scopes ?? []).length > 0 ? (
+                <p className="text-[11px]" style={{ color: "var(--ink-2)" }}>
+                  Principais origens:{" "}
+                  {(data.rate_limit?.top_scopes ?? []).map((s) => `${s.scope} (${s.hits})`).join(" · ")}
+                </p>
+              ) : (
+                <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
+                  Nenhuma requisição contabilizada nas últimas 24h.
+                </p>
+              )}
+            </section>
+          </div>
+
           <section className="cf-card p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4" style={{ color: "var(--accent)" }} />

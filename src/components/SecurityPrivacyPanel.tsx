@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { supabaseAuthClient } from "@/services/supabaseClient";
 import { advancedApi } from "@/services/advanced";
 import { PageHeader } from "@/components/advanced/PageHeader";
+import { FeatureGate } from "@/components/FeatureGate";
 
 /**
  * Etapa 69 — Segurança e privacidade (self-service).
@@ -144,6 +145,8 @@ export const SecurityPrivacyPanel: React.FC = () => {
         description="Ative a verificação em duas etapas (2FA) e exerça seus direitos de titular da LGPD diretamente pelo painel."
       />
 
+      {/* Etapa 72 — o 2FA só é liberado quando o recurso sec_2fa está incluído no plano/empresa. */}
+      <FeatureGate featureKey="sec_2fa">
       <section className="cf-card p-5 space-y-4">
         <div className="flex items-start gap-3">
           <div
@@ -233,6 +236,7 @@ export const SecurityPrivacyPanel: React.FC = () => {
           </button>
         )}
       </section>
+      </FeatureGate>
 
       <section className="cf-card p-5 space-y-4">
         <div className="flex items-start gap-3">

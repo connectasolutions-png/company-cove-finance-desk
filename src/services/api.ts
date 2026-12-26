@@ -266,6 +266,14 @@ async function invokeEdge<T>(
     // em IndexedDB e são reenviadas automaticamente quando a conexão volta.
     const method = (options.method ?? "GET").toUpperCase();
     if (method !== "GET" && !options.formData && typeof navigator !== "undefined" && navigator.onLine === false) {
+      // Etapa 72 — o modo offline do PWA só funciona se o recurso pwa_offline estiver liberado no plano.
+      const { cachedFeatureEnabled } = await import("@/hooks/useMemberAccess");
+      if (!cachedFeatureEnabled("pwa_offline")) {
+        throw new ApiError(
+          "Sem conexão. O modo offline não está incluído no seu plano atual; conecte-se para concluir a ação.",
+          0,
+        );
+      }
       const { enqueueAction } = await import("@/lib/offlineQueue");
       await enqueueAction({
         label: `${fnName}${options.query?.["resource"] ? ` · ${options.query["resource"]}` : ""}`,

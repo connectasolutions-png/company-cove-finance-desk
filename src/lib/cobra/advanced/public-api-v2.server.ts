@@ -44,6 +44,12 @@ async function handleV2Inner(req: Request): Promise<Response> {
     key = auth.key;
     const ws = key.workspace_id;
     const version = "v2";
+    // Etapa 72 — a API v2 exige o recurso int_api_v2 habilitado para a empresa
+    // (plano contratado, liberação/restrição administrativa e permissão do usuário).
+    {
+      const { assertFeature } = await import("../feature-access.server");
+      await assertFeature(admin, ws, "int_api_v2");
+    }
 
     if (path === "openapi.json" && req.method === "GET") {
       const { openApiDocument } = await import("./developer.server");

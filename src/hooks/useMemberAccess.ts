@@ -30,6 +30,17 @@ export function invalidateMemberAccess() {
   inflight = null;
 }
 
+/**
+ * Etapa 72 — consulta síncrona do cache de recursos efetivos (plano + liberações + usuário).
+ * Usada por camadas fora de componentes React (ex.: fila offline do PWA).
+ * Sem cache carregado retorna true para não bloquear a operação antes da primeira leitura.
+ */
+export function cachedFeatureEnabled(featureKey: string): boolean {
+  const map = cached?.features;
+  if (!map) return true;
+  return map[featureKey] === true;
+}
+
 export function useMemberAccess() {
   const [access, setAccess] = useState<MemberAccess>(cached ?? FULL_ACCESS);
   const [loading, setLoading] = useState(!cached);

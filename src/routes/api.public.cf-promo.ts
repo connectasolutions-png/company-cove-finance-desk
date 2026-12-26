@@ -11,8 +11,17 @@ async function handle({ request }: { request: Request }) {
   };
   if (request.method === "POST") {
     // Rate limiting por IP para conter abuso em endpoints públicos de indicação.
+    // Etapa 72 — contador persistente no banco (compartilhado entre instâncias serverless),
+    // com fallback automático para memória caso a função SQL não responda.
     const { checkRateLimitPersistent, rateLimitKey } = await import("@/lib/cobra/rate-limit.server");
-    const rl = await checkRateLimitPersistent(null, rateLimitKey(request, "cf-promo"), {
+    const { createAdminClient } = await import("@/lib/cobra/supabase.server");
+    let rateAdmin: Awaited<ReturnType<typeof createAdminClient>> | null = null;
+    try {
+      rateAdmin = await createAdminClient();
+    } catch {
+      rateAdmin = null;
+    }
+    const rl = await checkRateLimitPersistent(rateAdmin, rateLimitKey(request, "cf-promo"), {
       limit: 60,
       windowMs: 60_000,
     });
