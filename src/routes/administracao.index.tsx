@@ -117,7 +117,7 @@ const WlLicensingPanel = lazy(() =>
 );
 import { ADMIN_GROUPS, findAdminSection } from "@/components/admin/adminSections";
 import { useGlobalAdminAccess } from "@/components/GlobalAdminAccess";
-import { ADMIN_TIER_LABEL, canAccessAdminSection, type AdminTier } from "@/lib/adminTiers";
+import { ADMIN_TIER_LABEL, ADMIN_TIER_CAPABILITIES, ADMIN_TIER_DESCRIPTION, canAccessAdminSection, lockedSectionsFor, type AdminTier } from "@/lib/adminTiers";
 
 export const Route = createFileRoute("/administracao/")({
   validateSearch: (s: Record<string, unknown>): { section?: string; page?: number } => ({
@@ -244,25 +244,61 @@ function AdminPage() {
             </div>
           ) : null}
           {tier === "basic" ? (
-            <div className="cf-card p-4 text-xs" style={{ color: "var(--ink-2)" }}>
-              <strong className="block text-sm" style={{ color: "var(--ink)" }}>
-                Acesso básico à configuração da plataforma
-              </strong>
-              Sua conta não possui licença White Label ativa. Estão liberadas apenas as configurações
-              básicas da plataforma (visão geral, configurações gerais, integrações, suporte,
-              auditoria, acessos, saúde e diagnóstico). Usuários, planos, assinaturas, parceiros,
-              campanhas, White Label, backup e publicação ficam disponíveis somente para contas com
-              o plano White Label.
+            <div className="cf-card p-4 space-y-3">
+              <div>
+                <strong className="block text-sm" style={{ color: "var(--ink)" }}>
+                  Acesso básico à configuração da plataforma
+                </strong>
+                <p className="text-xs mt-1" style={{ color: "var(--ink-2)" }}>
+                  {ADMIN_TIER_DESCRIPTION.basic}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg p-3" style={{ backgroundColor: "var(--card-2)", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--good)" }}>
+                    Liberado no seu acesso
+                  </p>
+                  <ul className="mt-1.5 space-y-1 text-xs" style={{ color: "var(--ink-2)" }}>
+                    {ADMIN_TIER_CAPABILITIES.basic.map((item) => (
+                      <li key={item}>• {item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-lg p-3" style={{ backgroundColor: "var(--card-2)", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--warn)" }}>
+                    Exclusivo do plano White Label
+                  </p>
+                  <ul className="mt-1.5 space-y-1 text-xs" style={{ color: "var(--ink-2)" }}>
+                    {ADMIN_TIER_CAPABILITIES.full.slice(1).map((item) => (
+                      <li key={item}>• {item}</li>
+                    ))}
+                  </ul>
+                  <p className="text-[11px] mt-2" style={{ color: "var(--ink-3)" }}>
+                    {lockedSectionsFor(tier).length} seções bloqueadas neste nível.
+                  </p>
+                </div>
+              </div>
             </div>
           ) : null}
           {!canAccessAdminSection(tier, requested) ? (
-            <section className="cf-card p-6 space-y-2">
+            <section className="cf-card p-6 space-y-3">
               <h2 className="text-lg font-bold">Seção disponível apenas no plano White Label</h2>
               <p className="text-sm" style={{ color: "var(--ink-2)" }}>
                 A seção “{findAdminSection(requested)?.label ?? requested}” faz parte das
                 configurações avançadas da plataforma. Contrate ou ative a licença White Label para
                 liberar todas as configurações.
               </p>
+              <div className="grid gap-2 sm:grid-cols-2 text-xs" style={{ color: "var(--ink-2)" }}>
+                {ADMIN_TIER_CAPABILITIES.full.map((item) => (
+                  <p key={item} className="inline-flex items-start gap-1.5">
+                    <span aria-hidden="true" style={{ color: "var(--good)" }}>✓</span>
+                    {item}
+                  </p>
+                ))}
+              </div>
+              <Link to="/assinatura" className="cf-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+                Ver planos e ativar White Label
+              </Link>
             </section>
           ) : (
             <LazyBoundary label="Carregando seção administrativa...">

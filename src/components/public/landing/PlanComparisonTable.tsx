@@ -48,6 +48,53 @@ const LIMIT_ROWS: Array<{ label: string; value: (plan: (typeof OFFICIAL_PLANS)[n
   { label: "Limite de usuários", value: (plan) => limitText(plan.memberLimit) },
   { label: "Limite de cobranças", value: (plan) => limitText(plan.chargeLimit) },
   { label: "Limite de mensagens", value: (plan) => limitText(plan.messageLimit) },
+  {
+    label: "Instâncias de WhatsApp",
+    value: (plan) =>
+      plan.whatsappInstances === null || plan.whatsappInstances === undefined
+        ? "Ilimitado"
+        : `${plan.whatsappInstances}`,
+  },
+  {
+    label: "Consumo de IA por mês",
+    value: (plan) => {
+      if (plan.isUnlimited) return "Ilimitado";
+      if (!plan.aiLimitMonth) return "Não incluído";
+      return formatPlanLimit(plan.aiLimitMonth);
+    },
+  },
+  {
+    label: "Evolution API própria",
+    value: (plan) => (plan.allowOwnEvolution ? "Incluído" : "Não incluído"),
+  },
+  {
+    label: "White Label e domínio próprio",
+    value: (plan) => (plan.allowWhiteLabel ? "Mediante liberação" : "Não incluído"),
+  },
+  {
+    label: "Acesso administrativo",
+    value: (plan) => (plan.allowWhiteLabel ? "Completo (White Label)" : "Básico da plataforma"),
+  },
+];
+
+/** Diferenças essenciais entre os planos, exibidas sempre (sem precisar expandir). */
+const ESSENTIAL_DIFFS: Array<{ title: string; text: string }> = [
+  {
+    title: "Gratuito → Básico",
+    text: "Sai do teste de 7 dias e passa a ter 100 clientes, 100 cobranças/mês, 300 mensagens e régua de cobrança com contratos recorrentes.",
+  },
+  {
+    title: "Básico → Pro",
+    text: "Libera automação no WhatsApp (2 instâncias), campanhas, recuperação de inadimplência, acordos, agente de IA (500 usos/mês) e 2 usuários.",
+  },
+  {
+    title: "Pro → Business",
+    text: "Sobe para 5 usuários, 5 instâncias de WhatsApp, 2.000 cobranças, 5.000 mensagens, API pública v1/v2, webhooks e White Label mediante liberação.",
+  },
+  {
+    title: "Business → Vitalício",
+    text: "Pagamento único de R$ 99,90: usuários, clientes, cobranças, mensagens e WhatsApp ilimitados, sem mensalidade e sem renovação.",
+  },
 ];
 
 export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix, catalog }) => {
@@ -56,6 +103,18 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({ matrix
 
   return (
     <div className="mt-10">
+      <div className="cf-plan-diff-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-4">
+        {ESSENTIAL_DIFFS.map((diff) => (
+          <div key={diff.title} className="cf-plan-diff-item p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: "var(--accent)" }}>
+              {diff.title}
+            </p>
+            <p className="text-xs mt-1.5 leading-relaxed" style={{ color: "var(--ink-2)" }}>
+              {diff.text}
+            </p>
+          </div>
+        ))}
+      </div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

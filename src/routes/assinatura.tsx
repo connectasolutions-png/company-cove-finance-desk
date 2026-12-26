@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CreditCard, Gift, RefreshCw, ShieldCheck } from "lucide-react";
 import { subscriptionApi } from "@/services/subscription";
-import { OFFICIAL_PLANS, formatPlanLimit, requestPlanCheckout } from "@/lib/plans";
+import { OFFICIAL_PLANS, formatPlanLimit, isUpgrade, requestPlanCheckout } from "@/lib/plans";
 import { formatCurrencyBRL } from "@/utils/validators";
 import { useApp } from "@/context/AppContext";
 import { PromoNoticeBanner } from "@/components/engagement/PromoNoticeBanner";
@@ -176,24 +176,71 @@ function SubscriptionPage() {
             <h2 className="font-display text-xl font-bold">Upgrade e downgrade</h2>
             <p className="text-sm text-muted-foreground">
               Escolha outro plano para contratar. A ativação ocorre somente após a confirmação do pagamento.
+              Planos superiores incluem todos os recursos dos anteriores.
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {OFFICIAL_PLANS.map((p) => (
-                <div key={p.slug} className="cf-card p-4 flex flex-col gap-1">
-                  <p className="font-semibold">{p.name}</p>
-                  <p className="text-lg font-bold">{p.priceLabel}</p>
-                  <p className="text-xs text-muted-foreground">{p.periodLabel}</p>
-                  <button
-                    type="button"
-                    disabled={p.slug === plan.planSlug}
-                    onClick={() => requestPlanCheckout(p.slug)}
-                    className={`${p.slug === plan.planSlug ? "cf-btn-secondary opacity-60" : "cf-btn-primary"} px-3 py-2 text-xs mt-2`}
+              {OFFICIAL_PLANS.map((p) => {
+                const isCurrent = p.slug === plan.planSlug;
+                const upgrade = isUpgrade(plan.planSlug, p.slug);
+                return (
+                  <div
+                    key={p.slug}
+                    className={`cf-card cf-plan-card p-4 flex flex-col gap-1 ${isCurrent ? "cf-landing-plan-highlight" : ""}`}
                   >
-                    {p.slug === plan.planSlug ? "Plano atual" : p.ctaLabel}
-                  </button>
-                </div>
-              ))}
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold">{p.name}</p>
+                      {isCurrent ? (
+                        <span className="cf-plan-tag">Atual</span>
+                      ) : upgrade ? (
+                        <span className="cf-plan-tag">Upgrade</span>
+                      ) : null}
+                    </div>
+                    {p.tagline ? (
+                      <p className="text-[11px]" style={{ color: "var(--accent)" }}>
+                        {p.tagline}
+                      </p>
+                    ) : null}
+                    <p className="text-lg font-bold font-mono-num">{p.priceLabel}</p>
+                    <p className="text-xs text-muted-foreground">{p.periodLabel}</p>
+                    <ul className="text-[11px] mt-1 space-y-0.5" style={{ color: "var(--ink-2)" }}>
+                      <li>Clientes: {p.clientLimit === null ? "Ilimitado" : formatPlanLimit(p.clientLimit)}</li>
+                      <li>Usuários: {p.memberLimit === null ? "Ilimitado" : formatPlanLimit(p.memberLimit)}</li>
+                      <li>Cobranças: {p.chargeLimit === null ? "Ilimitado" : formatPlanLimit(p.chargeLimit)}</li>
+                      <li>Mensagens: {p.messageLimit === null ? "Ilimitado" : formatPlanLimit(p.messageLimit)}</li>
+                      <li>
+                        WhatsApp:{" "}
+                        {p.whatsappInstances === null || p.whatsappInstances === undefined
+                          ? "Ilimitado"
+                          : `${p.whatsappInstances} instância${p.whatsappInstances > 1 ? "s" : ""}`}
+                      </li>
+                      <li>
+                        IA/mês:{" "}
+                        {p.isUnlimited
+                          ? "Ilimitado"
+                          : p.aiLimitMonth
+                            ? formatPlanLimit(p.aiLimitMonth)
+                            : "Não incluído"}
+                      </li>
+                      <li>
+                        White Label: {p.allowWhiteLabel ? "Mediante liberação" : "Não incluído"}
+                      </li>
+                    </ul>
+                    <button
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => requestPlanCheckout(p.slug)}
+                      className={`${isCurrent ? "cf-btn-secondary opacity-60" : "cf-btn-primary"} px-3 py-2 text-xs mt-2`}
+                    >
+                      {isCurrent ? "Plano atual" : p.ctaLabel}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
+            <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+              Contas com licença White Label ativa têm acesso completo à Central Administrativa. Os demais
+              planos mantêm o acesso básico de configuração da plataforma.
+            </p>
             {!isLifetime && sub?.status !== "cancelled" && (
               <button
                 type="button"

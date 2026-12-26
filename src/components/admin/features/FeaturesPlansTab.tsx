@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { centralApi, type FeaturePlanRow, type FeaturesOverview } from "@/services/admin";
 import { FEATURE_CATEGORIES, FEATURE_STATE_LABEL, type FeatureState } from "@/lib/features";
+import { OFFICIAL_PLANS } from "@/lib/plans";
 
 function money(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -117,7 +118,7 @@ function PlanCommercialEditor({ plan }: { plan: FeaturePlanRow }) {
           <input className="cf-input text-xs w-full" type="number" min={0} value={whatsappInstances} onChange={(e) => setWhatsappInstances(e.target.value)} />
         </label>
         <label className="text-xs space-y-1">
-          <span>Limite de IA/mês (0 = sem limite)</span>
+          <span>Limite de IA/mês (0 = não incluído; ilimitado só no plano ilimitado)</span>
           <input className="cf-input text-xs w-full" type="number" min={0} value={aiLimit} onChange={(e) => setAiLimit(e.target.value)} />
         </label>
       </div>
@@ -227,12 +228,56 @@ export function FeaturesPlansTab({ data }: { data: FeaturesOverview }) {
               <span>Clientes: {limitLabel(plan.client_limit, "")}</span>
               <span>Cobranças: {limitLabel(plan.charge_limit, "")}</span>
               <span>Mensagens/mês: {limitLabel(plan.monthly_message_limit, "")}</span>
+              <span>
+                WhatsApp:{" "}
+                {plan.max_whatsapp_instances && plan.max_whatsapp_instances > 0
+                  ? `${plan.max_whatsapp_instances} instância${plan.max_whatsapp_instances > 1 ? "s" : ""}`
+                  : "Ilimitado"}
+              </span>
+              <span>
+                IA/mês:{" "}
+                {plan.is_unlimited
+                  ? "Ilimitado"
+                  : plan.ai_limit_month
+                    ? limitLabel(plan.ai_limit_month, "")
+                    : "Não incluído"}
+              </span>
+              <span>White Label: {plan.allow_white_label ? "Permitido" : "Não incluído"}</span>
+              <span>Domínio próprio: {plan.allow_custom_domain ? "Permitido" : "Não incluído"}</span>
             </div>
           </div>
           <p className="text-xs text-muted-foreground mt-2">
             Recursos incluídos: <strong>{includedCount}</strong> · Somente com liberação administrativa:{" "}
             <strong>{adminOnlyCount}</strong>. Os limites acima não são alterados por esta matriz.
           </p>
+          {(() => {
+            const official = OFFICIAL_PLANS.find((p) => p.slug === plan.slug);
+            if (!official) return null;
+            return (
+              <div className="mt-3 rounded-lg p-3 text-xs" style={{ backgroundColor: "var(--card-2)", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+                <p className="font-semibold" style={{ color: "var(--ink)" }}>
+                  Posicionamento comercial exibido na página pública
+                </p>
+                {official.tagline ? (
+                  <p className="mt-1" style={{ color: "var(--accent)" }}>
+                    {official.tagline}
+                    {official.badge ? ` · selo: ${official.badge}` : ""}
+                  </p>
+                ) : null}
+                {official.audience ? (
+                  <p className="mt-1" style={{ color: "var(--ink-2)" }}>
+                    Indicado para: {official.audience}
+                  </p>
+                ) : null}
+                {official.inheritsFrom ? (
+                  <p className="mt-1" style={{ color: "var(--ink-2)" }}>
+                    Inclui todos os recursos do plano{" "}
+                    {OFFICIAL_PLANS.find((p) => p.slug === official.inheritsFrom)?.name ?? official.inheritsFrom}.
+                  </p>
+                ) : null}
+              </div>
+            );
+          })()}
         </section>
       ) : null}
 

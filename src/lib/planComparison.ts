@@ -196,7 +196,7 @@ export const DEFAULT_PLAN_FEATURE_MATRIX: PlanFeatureMatrix = {
     basico: { included: BASICO_INCLUDED, admin_only: [] },
     pro: { included: PRO_INCLUDED, admin_only: [] },
     business: { included: BUSINESS_INCLUDED, admin_only: SPECIAL_KEYS },
-    vitalicio: { included: BUSINESS_INCLUDED, admin_only: SPECIAL_KEYS },
+    vitalicio: { included: [...BUSINESS_INCLUDED, ...SPECIAL_KEYS], admin_only: [] },
   },
 };
 
@@ -265,16 +265,17 @@ export const PLAN_HIGHLIGHTS: Record<string, PlanHighlight[]> = {
     { key: "fin_dashboard", text: "Usuários, clientes, cobranças e mensagens ilimitados" },
     { key: "fin_dashboard", text: "Recursos financeiros conforme a matriz de funcionalidades" },
     { key: "adm_advanced_settings", text: "Recursos administrativos conforme a matriz de funcionalidades" },
-    { key: "wl_white_label", text: "White Label, revenda e sub-revenda somente mediante autorização do administrador geral" },
+    { key: "wl_white_label", text: "White Label, revenda e sub-revenda incluídos" },
+    { key: "pt_program", text: "Programa de parceiros e comissões incluído" },
   ],
 };
 
 export const PLAN_NOTES: Record<string, string> = {
-  gratuito: "Sem White Label, revenda, sub-revenda ou API pública.",
-  basico: "Sem White Label, gestão de parceiros ou sub-revenda.",
-  pro: "White Label e revenda somente quando liberados pelo administrador.",
+  gratuito: "Sem White Label, revenda, sub-revenda, IA ou API pública.",
+  basico: "Sem White Label, gestão de parceiros, IA ou API pública.",
+  pro: "Sem White Label, parceiros ou API pública. IA incluída até o limite mensal do plano.",
   business: "White Label, parceiros e revenda somente quando autorizados pelo administrador.",
-  vitalicio: "White Label, revenda e sub-revenda somente mediante autorização do administrador geral.",
+  vitalicio: "White Label, revenda e sub-revenda incluídos, sem mensalidade e sem renovação.",
 };
 
 /** Recursos de maior apelo comercial usados para listar o que não está incluído no plano. */

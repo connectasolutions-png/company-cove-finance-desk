@@ -19,7 +19,7 @@ const TRANSPARENCY_ITEMS = [
   {
     icon: Sparkles,
     title: "Gratuito com trial de 7 dias",
-    text: "Teste o Connect Finance por 7 dias com até 10 clientes, 50 cobranças e 100 mensagens.",
+    text: "Teste o Connect Finance por 7 dias com até 10 clientes, 50 cobranças e 100 mensagens, sem cartão.",
   },
   {
     icon: CalendarClock,
@@ -33,8 +33,8 @@ const TRANSPARENCY_ITEMS = [
   },
   {
     icon: ShieldCheck,
-    title: "Recursos sujeitos à autorização",
-    text: "White Label, parceiros, revenda e sub-revenda são liberados pelo administrador da plataforma.",
+    title: "White Label e acesso completo",
+    text: "Contas com licença White Label ativa liberam todas as configurações da plataforma; as demais ficam com o acesso básico de configuração.",
   },
 ];
 
@@ -70,6 +70,9 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
         isUnlimited: db.is_unlimited,
         whatsappInstances: db.max_whatsapp_instances > 0 ? db.max_whatsapp_instances : null,
         allowOwnEvolution: db.allow_own_evolution,
+        aiLimitMonth: db.ai_limit_month ?? base.aiLimitMonth ?? 0,
+        allowWhiteLabel: db.allow_white_label ?? base.allowWhiteLabel ?? false,
+        allowCustomDomain: db.allow_custom_domain ?? base.allowCustomDomain ?? false,
       };
     });
   }, [officialPlans]);
@@ -90,9 +93,9 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
             Uma solução para cada momento da sua operação.
           </h2>
           <p style={{ color: "var(--ink-2)" }}>
-            Compare os cinco planos oficiais do Connect Finance: preços, limites e recursos incluídos.
-            Escolha um plano para abrir o checkout público com pagamento PIX. A conta da sua empresa é
-            criada logo após a confirmação.
+            Compare os cinco planos oficiais do Connect Finance: preços, limites, recursos de IA,
+            instâncias de WhatsApp e nível de acesso. Escolha um plano para abrir o checkout público
+            com pagamento PIX. A conta da sua empresa é criada logo após a confirmação.
           </p>
         </div>
 
@@ -111,7 +114,7 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
           </div>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 items-stretch">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 items-stretch cf-plan-grid">
           {plans.map((plan) => (
             <PlanCard
               key={plan.slug}
@@ -163,10 +166,10 @@ export const LandingPlans: React.FC<LandingPlansProps> = ({ onPurchase }) => {
         </div>
 
         <p className="text-xs mt-5" style={{ color: "var(--ink-3)" }}>
-          Os limites de clientes, usuários, cobranças e mensagens de cada plano são aplicados pela
-          plataforma. O plano Vitalício é pagamento único, sem mensalidade e sem renovação. Recursos
-          especiais de White Label, parceiros e revenda são liberados pelo administrador da plataforma
-          conforme a matriz de funcionalidades vigente.
+          Os limites de clientes, usuários, cobranças, mensagens, instâncias de WhatsApp e consumo de
+          IA de cada plano são aplicados pela plataforma. O plano Vitalício é pagamento único, sem
+          mensalidade e sem renovação. Recursos especiais de White Label, parceiros e revenda são
+          liberados pelo administrador da plataforma conforme a matriz de funcionalidades vigente.
         </p>
       </div>
     </section>
