@@ -6,7 +6,9 @@ import {
   Bot,
   CalendarDays,
   CreditCard,
+  Globe,
   Kanban,
+  Megaphone,
   LayoutDashboard,
   Moon,
   PanelLeft,
@@ -123,8 +125,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
         icon: Settings,
         onSelect: () => navigate("/integracoes"),
       },
+      {
+        id: "nav-vendas",
+        label: "Página de vendas (pública)",
+        section: "Navegação",
+        hint: "Abrir em nova aba",
+        icon: Megaphone,
+        onSelect: () => {
+          if (typeof window !== "undefined") window.open("/vendas", "_blank", "noopener,noreferrer");
+          onClose();
+        },
+      },
+      {
+        id: "nav-site",
+        label: "Site institucional (público)",
+        section: "Navegação",
+        hint: "Abrir em nova aba",
+        icon: Globe,
+        onSelect: () => {
+          if (typeof window !== "undefined") window.open("/site", "_blank", "noopener,noreferrer");
+          onClose();
+        },
+      },
     ],
-    [navigate, theme, toggleTheme, setSidebarCollapsed],
+    [navigate, theme, toggleTheme, setSidebarCollapsed, onClose],
   );
 
   const filtered = useMemo(() => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@/lib/router-compat";
-import { BookOpen, ChevronDown, LogOut, Search, Settings, X } from "lucide-react";
+import { BookOpen, ChevronDown, Globe, LogOut, Megaphone, Search, Settings, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { isItemActive, normalizeText, type NavGroup } from "./navConfig";
 import { useOpenGroups, useSidebarNav } from "./useSidebarNav";
@@ -241,6 +241,28 @@ export const MobileSidebarDrawer: React.FC<MobileSidebarDrawerProps> = ({ open, 
                 {user?.email}
               </p>
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <a
+              href="/vendas"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col items-center justify-center gap-1 h-14 rounded-xl text-[10.5px] font-semibold transition-colors hover:bg-white/[0.07]"
+              style={{ backgroundColor: "var(--noir-2)", color: "rgba(244,244,240,0.82)" }}
+            >
+              <Megaphone className="w-4 h-4" />
+              Página de vendas
+            </a>
+            <a
+              href="/site"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col items-center justify-center gap-1 h-14 rounded-xl text-[10.5px] font-semibold transition-colors hover:bg-white/[0.07]"
+              style={{ backgroundColor: "var(--noir-2)", color: "rgba(244,244,240,0.82)" }}
+            >
+              <Globe className="w-4 h-4" />
+              Site institucional
+            </a>
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             <a

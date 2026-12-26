@@ -4,7 +4,9 @@ import {
   BookOpen,
   ChevronDown,
   ChevronLeft,
+  Globe,
   LogOut,
+  Megaphone,
   Search,
   Settings,
   X,
@@ -412,6 +414,36 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed, onToggleColla
         className={`py-2.5 border-t shrink-0 ${collapsed ? "px-2 flex flex-col items-center gap-1.5" : "px-3 space-y-1.5"}`}
         style={{ borderColor: "var(--noir-line)" }}
       >
+        <a
+          href="/vendas"
+          target="_blank"
+          rel="noopener noreferrer"
+          title={collapsed ? "Página de vendas" : undefined}
+          aria-label="Abrir página de vendas pública"
+          className={`flex items-center gap-2.5 rounded-[10px] h-9 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+            collapsed ? "w-10 justify-center" : "px-2.5"
+          }`}
+          style={{ color: "rgba(244,244,240,0.72)" }}
+        >
+          <Megaphone className="w-[16px] h-[16px] shrink-0" />
+          {!collapsed ? <span className="text-[12.5px] font-medium">Página de vendas</span> : null}
+        </a>
+
+        <a
+          href="/site"
+          target="_blank"
+          rel="noopener noreferrer"
+          title={collapsed ? "Site institucional" : undefined}
+          aria-label="Abrir site institucional"
+          className={`flex items-center gap-2.5 rounded-[10px] h-9 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+            collapsed ? "w-10 justify-center" : "px-2.5"
+          }`}
+          style={{ color: "rgba(244,244,240,0.72)" }}
+        >
+          <Globe className="w-[16px] h-[16px] shrink-0" />
+          {!collapsed ? <span className="text-[12.5px] font-medium">Site institucional</span> : null}
+        </a>
+
         <a
           href="/guia.html"
           target="_blank"

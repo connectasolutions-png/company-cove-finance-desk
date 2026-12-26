@@ -95,6 +95,11 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
             </p>
             <ul className="space-y-2 text-sm">
               <li>
+                <Link to="/vendas" className="hover:underline font-semibold" style={{ color: "var(--accent)" }}>
+                  Página de vendas
+                </Link>
+              </li>
+              <li>
                 <Link to="/blog" className="hover:underline">Blog</Link>
               </li>
               <li>

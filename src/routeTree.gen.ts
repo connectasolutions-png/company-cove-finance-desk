@@ -45,10 +45,12 @@ import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SegurancaRouteImport } from './routes/seguranca'
+import { Route as SiteRouteImport } from './routes/site'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SolicitacoesPortalRouteImport } from './routes/solicitacoes-portal'
 import { Route as SugestoesRouteImport } from './routes/sugestoes'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as VendasRouteImport } from './routes/vendas'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
 import { Route as ApiCfAdminRouteImport } from './routes/api.cf-admin'
 import { Route as ApiCfApiRouteImport } from './routes/api.cf-api'
@@ -265,6 +267,11 @@ const SegurancaRoute = SegurancaRouteImport.update({
   path: '/seguranca',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SiteRoute = SiteRouteImport.update({
+  id: '/site',
+  path: '/site',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -283,6 +290,11 @@ const SugestoesRoute = SugestoesRouteImport.update({
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendasRoute = VendasRouteImport.update({
+  id: '/vendas',
+  path: '/vendas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoIndexRoute = AdministracaoIndexRouteImport.update({
@@ -501,10 +513,12 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/seguranca': typeof SegurancaRoute
+  '/site': typeof SiteRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
   '/termos': typeof TermosRoute
+  '/vendas': typeof VendasRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
@@ -577,10 +591,12 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/seguranca': typeof SegurancaRoute
+  '/site': typeof SiteRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
   '/termos': typeof TermosRoute
+  '/vendas': typeof VendasRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
@@ -655,10 +671,12 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/seguranca': typeof SegurancaRoute
+  '/site': typeof SiteRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
   '/termos': typeof TermosRoute
+  '/vendas': typeof VendasRoute
   '/api/cf-admin': typeof ApiCfAdminRoute
   '/api/cf-api': typeof ApiCfApiRoute
   '/api/cf-auth': typeof ApiCfAuthRoute
@@ -734,10 +752,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/seguranca'
+    | '/site'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
     | '/termos'
+    | '/vendas'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
@@ -810,10 +830,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/seguranca'
+    | '/site'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
     | '/termos'
+    | '/vendas'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
@@ -887,10 +909,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/seguranca'
+    | '/site'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
     | '/termos'
+    | '/vendas'
     | '/api/cf-admin'
     | '/api/cf-api'
     | '/api/cf-auth'
@@ -965,10 +989,12 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SegurancaRoute: typeof SegurancaRoute
+  SiteRoute: typeof SiteRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SolicitacoesPortalRoute: typeof SolicitacoesPortalRoute
   SugestoesRoute: typeof SugestoesRoute
   TermosRoute: typeof TermosRoute
+  VendasRoute: typeof VendasRoute
   ApiCfAdminRoute: typeof ApiCfAdminRoute
   ApiCfApiRoute: typeof ApiCfApiRoute
   ApiCfAuthRoute: typeof ApiCfAuthRoute
@@ -1258,6 +1284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SegurancaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/site': {
+      id: '/site'
+      path: '/site'
+      fullPath: '/site'
+      preLoaderRoute: typeof SiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -1284,6 +1317,13 @@ declare module '@tanstack/react-router' {
       path: '/termos'
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendas': {
+      id: '/vendas'
+      path: '/vendas'
+      fullPath: '/vendas'
+      preLoaderRoute: typeof VendasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/': {
@@ -1586,10 +1626,12 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SegurancaRoute: SegurancaRoute,
+  SiteRoute: SiteRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SolicitacoesPortalRoute: SolicitacoesPortalRoute,
   SugestoesRoute: SugestoesRoute,
   TermosRoute: TermosRoute,
+  VendasRoute: VendasRoute,
   ApiCfAdminRoute: ApiCfAdminRoute,
   ApiCfApiRoute: ApiCfApiRoute,
   ApiCfAuthRoute: ApiCfAuthRoute,
