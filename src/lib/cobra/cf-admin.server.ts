@@ -384,6 +384,11 @@ export async function handleRequest(req: Request) {
       const { handleAdminReadiness } = await import("./advanced/production-readiness.server");
       return await handleAdminReadiness(admin, req, url, userId);
     }
+    // Etapa 71 — Auditoria final consolidada (evidências reais do banco + prontidão + validação).
+    if (action.startsWith("central-final-audit")) {
+      const { handleAdminFinalAudit } = await import("./advanced/final-audit.server");
+      return await handleAdminFinalAudit(admin, req, url, userId);
+    }
     // Etapa 70 — Gestão de usuários e planos pelo administrador global.
     if (
       action === "central-users-list" ||

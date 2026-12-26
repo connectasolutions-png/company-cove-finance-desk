@@ -603,6 +603,45 @@ export interface ReadinessItem {
   evidence: Record<string, unknown>;
 }
 
+export interface FinalAuditItem {
+  key: string;
+  area: string;
+  label: string;
+  status: "approved" | "reproved" | "partial" | "external_pending" | "not_tested";
+  blocking: boolean;
+  detail: string;
+  evidence: Record<string, unknown>;
+}
+
+export interface FinalAuditPayload {
+  generated_at: string;
+  overall_status: FinalAuditItem["status"];
+  ready_for_production: boolean;
+  summary: {
+    total: number;
+    counts: Record<FinalAuditItem["status"], number>;
+    blocking_pending: string[];
+    pending_external: string[];
+    warnings: string[];
+  };
+  items: FinalAuditItem[];
+  probe: Record<string, unknown>;
+  readiness: {
+    overall_status: string;
+    ready_for_production: boolean;
+    summary: Record<string, unknown>;
+  };
+  history: Array<{
+    id: string;
+    overall_status: string;
+    ready_for_production: boolean;
+    summary: Record<string, unknown>;
+    executed_at: string;
+  }>;
+  run_id?: string | null;
+  executed_at?: string | null;
+}
+
 export interface ReadinessPayload {
   generated_at: string;
   overall_status: "ready" | "ready_with_pending" | "not_ready";
@@ -750,6 +789,13 @@ export const centralApi = {
   readiness: () => adminRequest<ReadinessPayload>("central-readiness"),
   runReadiness: () =>
     adminRequest<ReadinessPayload>("central-readiness-run", { method: "POST", body: {} }),
+
+  // Etapa 71 — Auditoria final consolidada
+  finalAudit: () => adminRequest<FinalAuditPayload>("central-final-audit"),
+  runFinalAudit: () =>
+    adminRequest<FinalAuditPayload>("central-final-audit-run", { method: "POST", body: {} }),
+  finalAuditHistory: () =>
+    adminRequest<FinalAuditPayload["history"]>("central-final-audit-history"),
 
   // Etapa 39 — Validação de produção e testes controlados
   validation: () => adminRequest<ValidationPayload>("central-validation"),

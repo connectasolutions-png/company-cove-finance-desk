@@ -483,7 +483,7 @@ export async function buildValidationItems(admin: SupabaseClient): Promise<Valid
     label: "Política de privacidade, termos e canal do titular",
     status: publishedDocs > 0 && dpoConfigured ? (legalReviewed ? "approved" : "partial") : publishedDocs > 0 || dpoConfigured ? "partial" : "external_pending",
     blocking: false,
-    detail: `${publishedDocs} documento(s) publicado(s) · canal do titular ${dpoConfigured ? "configurado" : "não configurado"} · revisão jurídica ${legalReviewed ? "registrada" : "pendente"}. Documentos jurídicos exigem revisão profissional antes da publicação.`,
+    detail: `${publishedDocs} documento(s) publicado(s) · canal do titular ${dpoConfigured ? "configurado" : "não configurado"} · revisão jurídica ${legalReviewed ? "registrada" : "pendente"}. Registre a revisão profissional no checklist de prontidão.`,
     evidence: { published_docs: publishedDocs, dpo_configured: dpoConfigured, legal_review: legalReviewed },
   });
   push({
@@ -499,14 +499,14 @@ export async function buildValidationItems(admin: SupabaseClient): Promise<Valid
     evidence: { privacy_requests: privacyRequests },
   });
 
-  // 8) Publicação (não autorizada nesta etapa)
+  // 8) Publicação (ação manual do titular no Lovable)
   push({
     key: "publish_authorization",
     area: "Publicação",
-    label: "Publicação autorizada pelo titular",
+    label: "Publicação final no Lovable (Publish → Update)",
     status: "external_pending",
     blocking: true,
-    detail: "Esta etapa não autoriza publicação. Publique somente após aprovar todos os itens bloqueantes.",
+    detail: "A publicação é uma ação manual do titular no Lovable. Publique somente após aprovar todos os itens bloqueantes.",
     evidence: { env_public_url: envPresent("PUBLIC_APP_URL") || envPresent("VITE_SITE_URL") },
   });
 

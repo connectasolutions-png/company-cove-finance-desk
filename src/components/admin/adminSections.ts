@@ -93,6 +93,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     icon: Rocket,
     sections: [
       { key: "launch", label: "Prontidão para publicação", hint: "Checklist de go-live", icon: Rocket },
+      { key: "finalaudit", label: "Auditoria final", hint: "Consolidação de todas as evidências", icon: ShieldCheck },
       { key: "readiness", label: "Homologação final", hint: "Evidências de produção", icon: ShieldCheck },
       { key: "validation", label: "Validação de produção", hint: "Verificações automáticas", icon: ShieldCheck },
       { key: "functional", label: "Testes funcionais", hint: "Testes controlados", icon: ShieldCheck },

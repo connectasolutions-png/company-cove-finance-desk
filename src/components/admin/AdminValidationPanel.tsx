@@ -80,7 +80,7 @@ export function AdminValidationPanel() {
             <p className="text-sm font-semibold">Checklist de prontidão para produção</p>
             <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>
               {data
-                ? `Leitura em ${new Date(data.generated_at).toLocaleString("pt-BR")} · esta etapa não autoriza publicação.`
+                ? `Leitura em ${new Date(data.generated_at).toLocaleString("pt-BR")} · a publicação é uma ação manual do titular no Lovable.`
                 : "Carregando verificações..."}
             </p>
           </div>

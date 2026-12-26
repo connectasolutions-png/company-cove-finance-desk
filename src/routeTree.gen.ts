@@ -44,6 +44,7 @@ import { Route as RelacionamentoRouteImport } from './routes/relacionamento'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SegurancaRouteImport } from './routes/seguranca'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SolicitacoesPortalRouteImport } from './routes/solicitacoes-portal'
 import { Route as SugestoesRouteImport } from './routes/sugestoes'
@@ -73,6 +74,7 @@ import { Route as ApiPublicCfPlanCheckoutRouteImport } from './routes/api.public
 import { Route as ApiPublicCfPlansRouteImport } from './routes/api.public.cf-plans'
 import { Route as ApiPublicCfPortalRouteImport } from './routes/api.public.cf-portal'
 import { Route as ApiPublicCfPromoRouteImport } from './routes/api.public.cf-promo'
+import { Route as ApiPublicCfPushRouteImport } from './routes/api.public.cf-push'
 import { Route as ApiPublicCfReportFileRouteImport } from './routes/api.public.cf-report-file'
 import { Route as ApiPublicCfWebhookCommRouteImport } from './routes/api.public.cf-webhook-comm'
 import { Route as ApiPublicCfWebhookEvoRouteImport } from './routes/api.public.cf-webhook-evo'
@@ -258,6 +260,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SegurancaRoute = SegurancaRouteImport.update({
+  id: '/seguranca',
+  path: '/seguranca',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -405,6 +412,11 @@ const ApiPublicCfPromoRoute = ApiPublicCfPromoRouteImport.update({
   path: '/api/public/cf-promo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCfPushRoute = ApiPublicCfPushRouteImport.update({
+  id: '/api/public/cf-push',
+  path: '/api/public/cf-push',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCfReportFileRoute = ApiPublicCfReportFileRouteImport.update({
   id: '/api/public/cf-report-file',
   path: '/api/public/cf-report-file',
@@ -488,6 +500,7 @@ export interface FileRoutesByFullPath {
   '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/seguranca': typeof SegurancaRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
@@ -517,6 +530,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-push': typeof ApiPublicCfPushRoute
   '/api/public/cf-report-file': typeof ApiPublicCfReportFileRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
@@ -562,6 +576,7 @@ export interface FileRoutesByTo {
   '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/seguranca': typeof SegurancaRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
@@ -591,6 +606,7 @@ export interface FileRoutesByTo {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-push': typeof ApiPublicCfPushRoute
   '/api/public/cf-report-file': typeof ApiPublicCfReportFileRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
@@ -638,6 +654,7 @@ export interface FileRoutesById {
   '/relatorios': typeof RelatoriosRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/seguranca': typeof SegurancaRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solicitacoes-portal': typeof SolicitacoesPortalRoute
   '/sugestoes': typeof SugestoesRoute
@@ -667,6 +684,7 @@ export interface FileRoutesById {
   '/api/public/cf-plans': typeof ApiPublicCfPlansRoute
   '/api/public/cf-portal': typeof ApiPublicCfPortalRoute
   '/api/public/cf-promo': typeof ApiPublicCfPromoRoute
+  '/api/public/cf-push': typeof ApiPublicCfPushRoute
   '/api/public/cf-report-file': typeof ApiPublicCfReportFileRoute
   '/api/public/cf-webhook-comm': typeof ApiPublicCfWebhookCommRoute
   '/api/public/cf-webhook-evo': typeof ApiPublicCfWebhookEvoRoute
@@ -715,6 +733,7 @@ export interface FileRouteTypes {
     | '/relatorios'
     | '/reset-password'
     | '/robots.txt'
+    | '/seguranca'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
@@ -744,6 +763,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-push'
     | '/api/public/cf-report-file'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
@@ -789,6 +809,7 @@ export interface FileRouteTypes {
     | '/relatorios'
     | '/reset-password'
     | '/robots.txt'
+    | '/seguranca'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
@@ -818,6 +839,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-push'
     | '/api/public/cf-report-file'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
@@ -864,6 +886,7 @@ export interface FileRouteTypes {
     | '/relatorios'
     | '/reset-password'
     | '/robots.txt'
+    | '/seguranca'
     | '/sitemap.xml'
     | '/solicitacoes-portal'
     | '/sugestoes'
@@ -893,6 +916,7 @@ export interface FileRouteTypes {
     | '/api/public/cf-plans'
     | '/api/public/cf-portal'
     | '/api/public/cf-promo'
+    | '/api/public/cf-push'
     | '/api/public/cf-report-file'
     | '/api/public/cf-webhook-comm'
     | '/api/public/cf-webhook-evo'
@@ -940,6 +964,7 @@ export interface RootRouteChildren {
   RelatoriosRoute: typeof RelatoriosRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SegurancaRoute: typeof SegurancaRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SolicitacoesPortalRoute: typeof SolicitacoesPortalRoute
   SugestoesRoute: typeof SugestoesRoute
@@ -967,6 +992,7 @@ export interface RootRouteChildren {
   ApiPublicCfPlansRoute: typeof ApiPublicCfPlansRoute
   ApiPublicCfPortalRoute: typeof ApiPublicCfPortalRoute
   ApiPublicCfPromoRoute: typeof ApiPublicCfPromoRoute
+  ApiPublicCfPushRoute: typeof ApiPublicCfPushRoute
   ApiPublicCfReportFileRoute: typeof ApiPublicCfReportFileRoute
   ApiPublicCfWebhookCommRoute: typeof ApiPublicCfWebhookCommRoute
   ApiPublicCfWebhookEvoRoute: typeof ApiPublicCfWebhookEvoRoute
@@ -1225,6 +1251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/seguranca': {
+      id: '/seguranca'
+      path: '/seguranca'
+      fullPath: '/seguranca'
+      preLoaderRoute: typeof SegurancaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -1428,6 +1461,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCfPromoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cf-push': {
+      id: '/api/public/cf-push'
+      path: '/api/public/cf-push'
+      fullPath: '/api/public/cf-push'
+      preLoaderRoute: typeof ApiPublicCfPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cf-report-file': {
       id: '/api/public/cf-report-file'
       path: '/api/public/cf-report-file'
@@ -1545,6 +1585,7 @@ const rootRouteChildren: RootRouteChildren = {
   RelatoriosRoute: RelatoriosRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SegurancaRoute: SegurancaRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SolicitacoesPortalRoute: SolicitacoesPortalRoute,
   SugestoesRoute: SugestoesRoute,
@@ -1572,6 +1613,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCfPlansRoute: ApiPublicCfPlansRoute,
   ApiPublicCfPortalRoute: ApiPublicCfPortalRoute,
   ApiPublicCfPromoRoute: ApiPublicCfPromoRoute,
+  ApiPublicCfPushRoute: ApiPublicCfPushRoute,
   ApiPublicCfReportFileRoute: ApiPublicCfReportFileRoute,
   ApiPublicCfWebhookCommRoute: ApiPublicCfWebhookCommRoute,
   ApiPublicCfWebhookEvoRoute: ApiPublicCfWebhookEvoRoute,

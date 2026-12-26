@@ -78,8 +78,9 @@ export const LandingTrust: React.FC = () => {
           <Link to="/termos" className="font-semibold hover:underline" style={{ color: "var(--accent)" }}>
             Termos de Uso
           </Link>
-          . Os textos são modelos estruturais e devem ser revisados por profissional jurídico antes da
-          publicação definitiva.
+          . Os documentos descrevem os papéis de controlador e operadora, as bases legais, as medidas de
+          segurança e o canal do titular; a empresa contratante pode complementar as informações específicas
+          do seu negócio no módulo de Privacidade.
         </p>
       </div>
     </section>

@@ -11,6 +11,7 @@
 - [x] Proprietário confirmou início com banco vazio, sem dados/usuários anteriores ou dados ilustrativos persistidos.
 - [ ] Proprietário: configurar integrações externas e callbacks após publicação; testes reais de pagamentos/WhatsApp não executados nem autorizados nesta etapa.
 - [ ] Validação dependente de interação real: link de recuperação por e-mail e upload privado com arquivo do usuário.
+- [x] Evolution API central da plataforma fixada no servidor (`evolution-central.server.ts`): modo plataforma é o padrão do White Label, sem exigir URL/API Key do comprador. A configuração por empresa permanece opcional em Administração → Integrações → Evolution API.
 
 ## Fase 0 — Administração e Evolution API
 - [x] Central global com autorização de servidor e políticas, visão geral, empresas, acessos, planos, limites, configurações e histórico.
@@ -44,6 +45,13 @@
 - [x] LGPD e Termos de Uso revisados: papéis controlador/operadora, bases legais, segurança e incidentes (ANPD), seção de limites de responsabilidade da plataforma.
 - [x] Base do aplicativo mobile: PWA instalável com atalhos rápidos, `display_override`, safe-area e navegação mobile (drawer lateral) prontos para empacotamento (Capacitor/WebView) ou uso como app instalado.
 - [ ] Pendências externas: chave VAPID de produção para Web Push real; credenciais Pagar.me/Stripe por empresa; revisão jurídica dos documentos por profissional habilitado; Publish → Update no Lovable.
+
+## Etapa 71 — Auditoria final consolidada
+- [x] Nova migration `20261028120000_etapa71_auditoria_final_consolidada.sql`: função somente leitura `cf_final_audit_consolidated()` (RLS, policies, chaves primárias, funções SECURITY DEFINER sem search_path, integridade financeira em centavos, vínculos órfãos, planos/catálogo, PWA/push, rate limit, integrações, webhooks, backup, privacidade e auditoria) e tabela `cf_final_audit_runs` para histórico, com acesso exclusivo do backend.
+- [x] Novo `src/lib/cobra/advanced/final-audit.server.ts`: consolida a sonda do banco, o relatório de prontidão (Etapa 60) e o checklist de validação (Etapa 39) em um único relatório com bloqueadores, pendências externas e situação geral; ações `central-final-audit`, `central-final-audit-run` e `central-final-audit-history` roteadas em `cf-admin.server.ts`.
+- [x] Novo painel `src/components/admin/AdminFinalAuditPanel.tsx` na seção "Publicação e qualidade → Auditoria final" (`adminSections.ts` e `administracao.index.tsx`), com métricas, itens por área, bloqueadores e histórico das execuções.
+- [x] Textos desatualizados corrigidos: `LandingTrust.tsx`, `admin-launch.server.ts`, `validation-checks.server.ts` e `AdminValidationPanel.tsx` deixam de dizer "modelos estruturais" / "esta etapa não autoriza publicação" e passam a orientar a revisão profissional e a publicação manual no Lovable.
+- [ ] Pendências externas que só o titular resolve: Publish → Update no Lovable; chaves VAPID de produção; credenciais reais dos PSPs secundários e homologação das integrações; revisão jurídica por profissional habilitado; backup verificado + teste de restauração; confirmação de e-mail/recuperação com caixa real.
 
 ## Etapa 69 — Web Push real, fila offline, rate limit persistente e limpeza
 - [x] Web Push real (RFC 8291 + VAPID ES256) sem dependências externas em `src/lib/cobra/push.server.ts`: cifra `aes128gcm`, assinatura VAPID e envio para os endpoints inscritos.

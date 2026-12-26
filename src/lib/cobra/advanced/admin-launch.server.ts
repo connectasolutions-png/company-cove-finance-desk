@@ -93,7 +93,7 @@ export const MANUAL_CHECKS: ManualCheckDef[] = [
     key: "legal_review",
     area: "Privacidade",
     label: "Documentos jurídicos revisados por profissional habilitado",
-    hint: "Os textos de /privacidade e /termos são modelos estruturais até a revisão jurídica.",
+    hint: "Confirme a revisão dos textos de /privacidade e /termos por profissional habilitado e registre a evidência.",
     blocking: false,
   },
   {
@@ -319,7 +319,7 @@ async function loadAutoItems(admin: SupabaseClient): Promise<LaunchItem[]> {
     detail:
       publishedDocs > 0
         ? `${publishedDocs} documento(s) publicado(s).`
-        : "Nenhum documento publicado no módulo de privacidade; as páginas públicas usam os modelos estruturais.",
+        : "Nenhum documento publicado no módulo de privacidade; as páginas públicas usam os textos padrão da plataforma.",
     owner: "titular",
   });
 

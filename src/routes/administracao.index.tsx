@@ -18,6 +18,7 @@ import { AdminWhiteLabelPanel } from "@/components/admin/AdminWhiteLabelPanel";
 import { AdminOpsHubPanel } from "@/components/admin/AdminOpsHubPanel";
 import { AdminLaunchPanel } from "@/components/admin/AdminLaunchPanel";
 import { AdminReadinessPanel } from "@/components/admin/AdminReadinessPanel";
+import { AdminFinalAuditPanel } from "@/components/admin/AdminFinalAuditPanel";
 import { AdminFeaturesPanel } from "@/components/admin/AdminFeaturesPanel";
 import { AdminHealthPanel } from "@/components/admin/AdminHealthPanel";
 import { AdminValidationPanel } from "@/components/admin/AdminValidationPanel";
@@ -165,6 +166,7 @@ function AdminSectionContent({ current, page }: { current: string; page: number 
   if (current === "wllicensing") return <WlLicensingPanel />;
   if (current === "opshub") return <AdminOpsHubPanel />;
   if (current === "launch") return <AdminLaunchPanel />;
+  if (current === "finalaudit") return <AdminFinalAuditPanel />;
   if (current === "readiness") return <AdminReadinessPanel />;
   if (current === "validation") return <AdminValidationPanel />;
   if (current === "functional") return <AdminFunctionalTestsPanel />;
