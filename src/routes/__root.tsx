@@ -161,8 +161,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/icon-192.svg", type: "image/svg+xml", sizes: "192x192" },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/favicon.svg" },
+      { rel: "apple-touch-icon", href: "/icon-192.svg", sizes: "192x192" },
+      { rel: "apple-touch-icon", href: "/icon-512.svg", sizes: "512x512" },
       { rel: "preconnect", href: "https://054b8bb7.sslip.io", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
@@ -198,8 +200,23 @@ function RootComponent() {
     if (!("serviceWorker" in navigator)) return;
     if (window.location.protocol !== "https:" && window.location.hostname !== "localhost") return;
     const timer = window.setTimeout(() => {
-      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-    }, 1500);
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then((registration) => {
+          // Atualiza o service worker assim que uma nova versão é publicada.
+          registration.addEventListener("updatefound", () => {
+            const installing = registration.installing;
+            if (!installing) return;
+            installing.addEventListener("statechange", () => {
+              if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                installing.postMessage({ type: "SKIP_WAITING" });
+              }
+            });
+          });
+          void registration.update().catch(() => undefined);
+        })
+        .catch(() => undefined);
+    }, 1200);
     return () => window.clearTimeout(timer);
   }, []);
 

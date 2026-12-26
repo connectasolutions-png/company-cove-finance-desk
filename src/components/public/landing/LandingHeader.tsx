@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import type { PublicBrand } from "@/hooks/usePublicBrand";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
 
 interface LandingHeaderProps {
   brand: PublicBrand | null;
@@ -94,6 +95,7 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
         </nav>
 
         <div className="flex items-center gap-2">
+          <PwaInstallButton />
           <button
             type="button"
             onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}

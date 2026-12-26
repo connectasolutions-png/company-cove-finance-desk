@@ -7,6 +7,7 @@ import { BLOG_CATEGORIES } from "@/lib/seo-blog";
 import { trackEvent } from "@/lib/analytics";
 import { usePublicBrand } from "@/hooks/usePublicBrand";
 import { AnalyticsConsent } from "@/components/public/AnalyticsConsent";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
 
 interface PublicShellProps {
   children: React.ReactNode;
@@ -72,6 +73,7 @@ export const PublicShell: React.FC<PublicShellProps> = ({ children, currentPath 
         </nav>
 
         <div className="flex items-center gap-3">
+          <PwaInstallButton />
           <Link to="/" className="cf-btn-secondary px-3 py-2 text-sm hidden sm:inline-flex">
             Acessar
           </Link>
