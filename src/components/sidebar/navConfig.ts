@@ -79,6 +79,14 @@ export const NAV_GROUPS: NavGroup[] = [
         module: "dashboard",
         feature: "fin_dashboard",
       },
+      {
+        id: "executivo",
+        label: "Dashboard executivo e BI",
+        to: "/executivo",
+        icon: BarChart3,
+        module: "reports",
+        feature: "fin_dashboard",
+      },
     ],
   },
   {

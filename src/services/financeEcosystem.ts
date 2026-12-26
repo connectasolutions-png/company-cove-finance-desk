@@ -1,0 +1,401 @@
+import { supabaseAuthClient, supabasePublishableKey } from "./supabaseClient";
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabaseAuthClient.auth.getSession();
+  const headers: Record<string, string> = { apikey: supabasePublishableKey };
+  if (data.session?.access_token) headers["Authorization"] = `Bearer ${data.session.access_token}`;
+  return headers;
+}
+
+async function call<T>(
+  sub: string,
+  options: {
+    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    query?: Record<string, string | undefined>;
+    body?: unknown;
+  } = {},
+): Promise<T> {
+  const url = new URL("/api/cf-collection", window.location.origin);
+  url.searchParams.set("resource", "advanced");
+  url.searchParams.set("sub", sub);
+  for (const [k, v] of Object.entries(options.query ?? {})) {
+    if (v !== undefined && v !== "") url.searchParams.set(k, v);
+  }
+  const headers = await authHeaders();
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 30000);
+  let resp: Response;
+  try {
+    resp = await fetch(url.toString(), {
+      method: options.method ?? "GET",
+      headers,
+      signal: controller.signal,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("O servidor demorou para responder. Tente novamente.");
+    }
+    throw new Error("Não foi possível conectar ao servidor. Verifique sua conexão.");
+  } finally {
+    window.clearTimeout(timer);
+  }
+  const payload = (await resp.json().catch(() => ({}))) as { data?: T; error?: string | null };
+  if (!resp.ok || payload.error) throw new Error(payload.error ?? `Erro na requisição (${resp.status}).`);
+  return payload.data as T;
+}
+
+// ── Tipos ────────────────────────────────────────────────────────────────────
+
+export interface BankAccount {
+  id: string;
+  name: string;
+  bank_name: string;
+  bank_code: string;
+  agency: string;
+  account_number: string;
+  account_type: string;
+  initial_balance_cents: number;
+  is_active: boolean;
+  notes: string;
+}
+
+export interface BankSummary {
+  accounts_count: number;
+  initial_balance_cents: number;
+  imported_balance_cents: number;
+  received_cents: number;
+  reconciled_cents: number;
+  pending_cents: number;
+  divergent_cents: number;
+  fees_cents: number;
+  refunds_cents: number;
+  unidentified_count: number;
+  duplicate_count: number;
+  movements_count: number;
+}
+
+export interface BankMovement {
+  id: string;
+  bank_account_id: string;
+  movement_date: string;
+  amount_cents: number;
+  direction: "credit" | "debit";
+  kind: string;
+  description: string;
+  document: string;
+  bank_reference: string;
+  status: string;
+  matched_charge_id: string | null;
+  match_confidence: number;
+  match_reason: string;
+  cf_bank_accounts?: { name?: string; bank_name?: string } | null;
+}
+
+export interface BankStatement {
+  id: string;
+  bank_account_id: string;
+  source: string;
+  file_name: string;
+  period_start: string | null;
+  period_end: string | null;
+  total_rows: number;
+  imported_rows: number;
+  duplicate_rows: number;
+  error_rows: number;
+  status: string;
+  created_at: string;
+}
+
+export interface BankOverview {
+  accounts: BankAccount[];
+  summary: BankSummary;
+  statements: BankStatement[];
+}
+
+export interface FiscalSettings {
+  provider: string;
+  environment: string;
+  cnpj: string;
+  razao_social: string;
+  inscricao_municipal: string;
+  inscricao_estadual: string;
+  regime_tributario: string;
+  codigo_servico: string;
+  natureza_operacao: string;
+  serie: string;
+  auto_issue_enabled: boolean;
+  auto_issue_rules: Record<string, unknown>;
+  credentials_configured?: boolean;
+}
+
+export interface FiscalDocument {
+  id: string;
+  charge_id: string | null;
+  doc_type: string;
+  provider: string;
+  environment: string;
+  status: string;
+  amount_cents: number;
+  number: string;
+  series: string;
+  protocol: string;
+  pdf_url: string;
+  xml_url: string;
+  error: string;
+  attempts: number;
+  issued_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+}
+
+export interface IntegrationConnection {
+  id: string;
+  provider: string;
+  category: string;
+  name: string;
+  status: string;
+  config: Record<string, unknown>;
+  is_active: boolean;
+  last_sync_at: string | null;
+  last_error: string;
+}
+
+export interface IntegrationEvent {
+  id: string;
+  provider: string;
+  event: string;
+  direction: string;
+  status: string;
+  attempts: number;
+  error: string;
+  duration_ms: number | null;
+  created_at: string;
+  processed_at: string | null;
+}
+
+export interface IntegrationMonitor {
+  active: number;
+  disconnected: number;
+  processed: number;
+  pending: number;
+  failed: number;
+  avg_duration_ms: number;
+  success_rate: number | null;
+  last_execution_at: string | null;
+}
+
+export interface OpenFinanceConnection {
+  id: string;
+  provider: string;
+  item_id: string;
+  institution_name: string;
+  status: string;
+  consent_url: string;
+  last_sync_at: string | null;
+  last_error: string;
+}
+
+export interface ErpConnection {
+  id: string;
+  provider: string;
+  name: string;
+  status: string;
+  sync_enabled: boolean;
+  last_sync_at: string | null;
+  last_error: string;
+}
+
+export interface BiIndicator {
+  key: string;
+  label: string;
+  value_cents?: number;
+  value_pct?: number | null;
+  formula: string;
+}
+
+export interface BiPayload {
+  executive: {
+    period: { from: string; to: string };
+    revenue: {
+      billed_cents: number;
+      received_cents: number;
+      pending_cents: number;
+      overdue_cents: number;
+      other_income_cents: number;
+      total_received_cents: number;
+    };
+    expenses: { total_cents: number; paid_cents: number; open_cents: number; other_expense_cents: number };
+    result: { operational_cents: number; cash_cents: number };
+    receivables_cents: number;
+    payables_cents: number;
+    recurring: { mrr_cents: number; arr_cents: number; active_contracts: number };
+    indicators: {
+      ticket_cents: number;
+      delinquency_rate_pct: number;
+      conversion_rate_pct: number;
+      overdue_charges: number;
+      charges_count: number;
+      paid_count: number;
+    };
+  };
+  cashflow: {
+    rows: Array<{
+      month: string;
+      confirmed_in_cents: number;
+      confirmed_out_cents: number;
+      projected_in_cents: number;
+      projected_out_cents: number;
+      confirmed_net_cents: number;
+      projected_net_cents: number;
+      cumulative_cents: number;
+      is_projection: boolean;
+    }>;
+    totals: {
+      confirmed_in_cents: number;
+      confirmed_out_cents: number;
+      projected_in_cents: number;
+      projected_out_cents: number;
+    };
+    assumptions: string[];
+  };
+  indicators: { period: { from: string; to: string }; indicators: BiIndicator[]; disclaimer: string };
+  expenses_by_category: Array<{ category: string; amount_cents: number }>;
+}
+
+export interface AiInsight {
+  id: string;
+  kind: string;
+  period_start: string | null;
+  period_end: string | null;
+  summary: string;
+  provider: string;
+  model: string;
+  created_at: string;
+}
+
+// ── Cliente ──────────────────────────────────────────────────────────────────
+
+export const financeEcosystemApi = {
+  bank: {
+    overview: () => call<BankOverview>("bank"),
+    summary: (bank_account_id?: string) => call<BankSummary>("bank", { query: { action: "summary", bank_account_id } }),
+    movements: (query: { status?: string; bank_account_id?: string; from?: string; to?: string } = {}) =>
+      call<BankMovement[]>("bank", { query: { action: "movements", ...query } }),
+    createAccount: (payload: Record<string, unknown>) =>
+      call<BankAccount>("bank", { method: "POST", query: { action: "create-account" }, body: payload }),
+    updateAccount: (id: string, payload: Record<string, unknown>) =>
+      call<BankAccount>("bank", { method: "PATCH", query: { id }, body: payload }),
+    importStatement: (payload: { bank_account_id: string; content: string; format?: string; file_name?: string }) =>
+      call<{ statement_id: string; format: string; layout: string | null; total: number; imported: number; duplicates: number; errors: string[] }>(
+        "bank",
+        { method: "POST", query: { action: "import" }, body: payload },
+      ),
+    autoReconcile: (bank_account_id?: string) =>
+      call<{ linked: number; suggestions: number; duplicates: number; unidentified: number; remaining_pending: number }>("bank", {
+        method: "POST",
+        query: { action: "auto-reconcile" },
+        body: { bank_account_id },
+      }),
+    manualMatch: (movement_id: string, charge_id: string, justification: string) =>
+      call<{ matched: boolean; status: string; difference_cents: number }>("bank", {
+        method: "POST",
+        query: { action: "manual-match" },
+        body: { movement_id, charge_id, justification },
+      }),
+    unmatch: (movement_id: string) =>
+      call<{ unlinked: boolean }>("bank", { method: "POST", query: { action: "unmatch" }, body: { movement_id } }),
+    ignore: (movement_id: string, notes?: string) =>
+      call<{ ignored: boolean }>("bank", { method: "POST", query: { action: "ignore" }, body: { movement_id, notes } }),
+  },
+  fiscal: {
+    get: () => call<{ settings: FiscalSettings | null; providers: Array<{ key: string; label: string; docs: string[] }> }>("fiscal"),
+    save: (payload: Record<string, unknown>) => call<FiscalSettings>("fiscal", { method: "PUT", body: payload }),
+    documents: () => call<FiscalDocument[]>("fiscal", { query: { action: "documents" } }),
+    issue: (payload: { charge_id?: string; doc_type?: string; amount_cents?: number; force?: boolean }) =>
+      call<FiscalDocument>("fiscal", { method: "POST", query: { action: "issue" }, body: payload }),
+    cancel: (document_id: string, reason: string) =>
+      call<{ cancelled: boolean }>("fiscal", { method: "POST", query: { action: "cancel" }, body: { document_id, reason } }),
+    retry: (document_id: string) =>
+      call<FiscalDocument>("fiscal", { method: "POST", query: { action: "retry" }, body: { document_id } }),
+  },
+  integrations: {
+    hub: () =>
+      call<{
+        connections: IntegrationConnection[];
+        catalog: Array<{ provider: string; label: string; category: string; description: string }>;
+        events: string[];
+      }>("integrations"),
+    save: (payload: Record<string, unknown>) => call<IntegrationConnection>("integrations", { method: "PUT", body: payload }),
+    test: (connection_id: string) =>
+      call<{ ok: boolean; error: string }>("integrations", { method: "POST", query: { action: "test" }, body: { connection_id } }),
+    events: () => call<IntegrationEvent[]>("integrations", { query: { action: "events" } }),
+    monitor: () => call<IntegrationMonitor>("integrations", { query: { action: "monitor" } }),
+    dispatch: (event: string, payload: Record<string, unknown>) =>
+      call<{ delivered: number; failed: number; skipped: number }>("integrations", {
+        method: "POST",
+        query: { action: "dispatch" },
+        body: { event, payload },
+      }),
+    reprocess: (event_id: string) =>
+      call<{ delivered: number; failed: number; skipped: number }>("integrations", {
+        method: "POST",
+        query: { action: "reprocess" },
+        body: { event_id },
+      }),
+    createInbound: (provider: string, allowed_events: string[]) =>
+      call<{ id: string; endpoint_key: string; url: string; secret: string; note: string }>("integrations", {
+        method: "POST",
+        query: { action: "inbound-endpoint" },
+        body: { provider, allowed_events },
+      }),
+    openFinance: () =>
+      call<{ connections: OpenFinanceConnection[]; providers: Array<{ key: string; label: string }> }>("integrations", {
+        query: { section: "open-finance" },
+      }),
+    connectOpenFinance: (payload: Record<string, unknown>) =>
+      call<{ id: string; provider: string; status: string; consent_url: string }>("integrations", {
+        method: "POST",
+        query: { section: "open-finance", action: "connect" },
+        body: payload,
+      }),
+    syncOpenFinance: (connection_id: string) =>
+      call<{ synced: number; accounts_created: number }>("integrations", {
+        method: "POST",
+        query: { section: "open-finance", action: "sync" },
+        body: { connection_id },
+      }),
+    revokeOpenFinance: (connection_id: string) =>
+      call<{ revoked: boolean }>("integrations", {
+        method: "POST",
+        query: { section: "open-finance", action: "revoke" },
+        body: { connection_id },
+      }),
+    erp: () =>
+      call<{ connections: ErpConnection[]; providers: Array<{ key: string; label: string }> }>("integrations", {
+        query: { section: "erp" },
+      }),
+    saveErp: (payload: Record<string, unknown>) =>
+      call<ErpConnection>("integrations", { method: "PUT", query: { section: "erp" }, body: payload }),
+    testErp: (connection_id: string) =>
+      call<{ ok: boolean; error: string }>("integrations", {
+        method: "POST",
+        query: { section: "erp", action: "test" },
+        body: { connection_id },
+      }),
+    syncErp: (connection_id: string, entity: string) =>
+      call<{ status: string; total: number; synced: number; skipped: number; failed: number; error: string }>("integrations", {
+        method: "POST",
+        query: { section: "erp", action: "sync" },
+        body: { connection_id, entity },
+      }),
+    erpLogs: () => call<Array<Record<string, unknown>>>("integrations", { query: { section: "erp", action: "logs" } }),
+  },
+  bi: {
+    get: (from?: string, to?: string) => call<BiPayload>("bi", { query: { from, to } }),
+    insights: () => call<AiInsight[]>("bi", { query: { action: "insights" } }),
+    analyze: (from?: string, to?: string) =>
+      call<AiInsight>("bi", { method: "POST", query: { action: "analyze", from, to }, body: { kind: "executive_summary" } }),
+  },
+};

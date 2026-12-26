@@ -188,6 +188,11 @@ export async function handleRequest(req: Request): Promise<Response> {
         activity: ["adm_audit"],
         onboarding: ["adm_users"],
         health: ["adm_audit"],
+        // Fases 55–57 — conciliação bancária, fiscal, integrações e BI executivo.
+        bank: ["fin_reconciliation"],
+        fiscal: ["fin_receipts"],
+        integrations: ["int_public_api", "int_webhooks"],
+        bi: ["fin_dashboard"],
       };
       const requiredFeatures = SUB_FEATURES[sub];
       if (requiredFeatures) {
@@ -289,6 +294,26 @@ export async function handleRequest(req: Request): Promise<Response> {
       if (sub === "psp") {
         const { handlePsp } = await import("./psp/admin.server");
         return await handlePsp(advCtx);
+      }
+      // Fase 55 — conciliação bancária (CSV/OFX/CNAB), contas e movimentações.
+      if (sub === "bank") {
+        const { handleBank } = await import("./advanced/bank/server");
+        return await handleBank(advCtx);
+      }
+      // Fase 55 — emissão fiscal (Focus NFe, PlugNotas, eNotas).
+      if (sub === "fiscal") {
+        const { handleFiscal } = await import("./advanced/fiscal/server");
+        return await handleFiscal(advCtx);
+      }
+      // Fases 55–56 — Open Finance, ERP e Central de Integrações.
+      if (sub === "integrations") {
+        const { handleIntegrations } = await import("./advanced/integrations/server");
+        return await handleIntegrations(advCtx);
+      }
+      // Fase 57 — dashboard executivo, fluxo de caixa projetado, indicadores e IA financeira.
+      if (sub === "bi") {
+        const { handleBi } = await import("./advanced/bi/server");
+        return await handleBi(advCtx);
       }
       return jsonResponse(req, { data: null, error: "Recurso avançado não encontrado." }, 404);
     }
@@ -845,6 +870,19 @@ export async function handleRequest(req: Request): Promise<Response> {
           }
         }
         // ETAPA 4 — webhooks assinados da empresa (charge.paid / payment.confirmed)
+        try {
+          const { afterPaymentConfirmed } = await import("./advanced/payment-hooks.server");
+          await afterPaymentConfirmed({
+            admin,
+            workspaceId: auth.workspaceId,
+            userId: auth.userId,
+            chargeId,
+            amountCents,
+            chargeCode: String(charge.charge_code ?? ""),
+          });
+        } catch {
+          // ganchos fiscais/integrações nunca bloqueiam a confirmação
+        }
         try {
           const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
           const payload = {

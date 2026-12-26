@@ -4,7 +4,7 @@ import { createAdminClient, ResponseError } from "../supabase.server";
 import { sanitizePhoneNumber } from "../validators.server";
 import { dispatchWorkspaceWebhook } from "./webhooks.server";
 
-interface KeyRow {
+export interface KeyRow {
   id: string;
   workspace_id: string;
   scopes: string[];
@@ -14,20 +14,20 @@ interface KeyRow {
   api_version?: string;
 }
 
-const SUPPORTED_API_VERSIONS = ["v1"];
+const SUPPORTED_API_VERSIONS = ["v1", "v2"];
 
-function withVersion(resp: Response, version: string): Response {
+export function withVersion(resp: Response, version: string): Response {
   const headers = new Headers(resp.headers);
   headers.set("X-CF-API-Version", version);
   return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers });
 }
 
-function hasScope(key: KeyRow, scope: string): boolean {
+export function hasScope(key: KeyRow, scope: string): boolean {
   const scopes = Array.isArray(key.scopes) ? key.scopes : [];
   return scopes.includes(scope) || scopes.includes("admin");
 }
 
-async function authenticate(req: Request) {
+export async function authenticate(req: Request) {
   const raw = (req.headers.get("x-api-key") ?? "").trim();
   if (!raw) throw new ResponseError("Informe o header X-API-Key.", 401);
   const admin = await createAdminClient();
@@ -58,7 +58,7 @@ async function authenticate(req: Request) {
   return { admin, key };
 }
 
-async function logUsage(
+export async function logUsage(
   admin: Awaited<ReturnType<typeof createAdminClient>>,
   key: KeyRow,
   req: Request,

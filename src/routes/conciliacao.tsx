@@ -7,6 +7,8 @@ import { advancedApi, type ReconciliationPayload } from "@/services/advanced";
 import { EmptyState, PageHeader, StatCard } from "@/components/advanced/PageHeader";
 import { PixRobustezPanel } from "@/components/pix/PixRobustezPanel";
 import { PspCenterPanel } from "@/components/psp/PspCenterPanel";
+import { BankReconciliationPanel } from "@/components/bank/BankReconciliationPanel";
+import { FiscalPanel } from "@/components/fiscal/FiscalPanel";
 import { formatCurrencyBRL, formatDateBR } from "@/utils/validators";
 
 function ReconciliationPage() {
@@ -139,6 +141,12 @@ function ReconciliationPage() {
 
           {/* Fase 54 — Multi-PSP: provedores, dashboard, PIX Automático e split. */}
           <PspCenterPanel />
+
+          {/* Fase 55 — Conciliação bancária (CSV/OFX/CNAB), contas e movimentações. */}
+          <BankReconciliationPanel />
+
+          {/* Fase 55 — Emissão fiscal (Focus NFe, PlugNotas, eNotas). */}
+          <FiscalPanel />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard

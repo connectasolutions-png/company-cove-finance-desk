@@ -231,6 +231,19 @@ export async function handleRequest(req: Request): Promise<Response> {
         charge,
         new URL(req.url).origin,
       );
+      // Fases 55–56 — emissão fiscal automática (se habilitada) e integrações conectadas.
+      try {
+        const { afterPaymentConfirmed } = await import("./advanced/payment-hooks.server");
+        await afterPaymentConfirmed({
+          admin,
+          workspaceId: String(charge.workspace_id),
+          chargeId: String(charge.id),
+          amountCents: Number(charge.amount_cents ?? 0),
+          chargeCode: String(charge.charge_code ?? ""),
+        });
+      } catch {
+        // ganchos nunca bloqueiam o webhook
+      }
       // ETAPA 4 — webhooks assinados da empresa (charge.paid / payment.confirmed)
       try {
         const { dispatchWorkspaceWebhook } = await import("./advanced/webhooks.server");
